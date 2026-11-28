@@ -429,9 +429,9 @@ describe("the Cells' column", () => {
   it("shows the Cells asleep, the latest first, a timed one by when it wakes", async () => {
     setup(null);
     await using screen = await render(<Column />);
-    // Input and Awake count; Asleep, with 42 here, shows none.
+    // Every stage counts: Asleep the 42 here, the 40 the server keeps back among them.
     await expect.element(screen.getByRole("button", { name: /^Input\s*\d+$/ })).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: "Asleep", exact: true }));
+    await userEvent.click(screen.getByRole("button", { name: /^Asleep\s*42$/ }));
     const asleep = screen.getByRole("list", { name: "Asleep" });
     await expect.element(asleep.getByText("Nightly report")).toBeVisible();
     await expect.element(asleep.getByText("Wakes in 3h")).toBeVisible();
@@ -468,7 +468,7 @@ describe("the Cells' column", () => {
     await expect.element(screen.getByRole("button", { name: /Awake\s*5/ })).toBeVisible();
     await expect.element(awake.getByText("Chat thread-l1")).toBeVisible();
 
-    await userEvent.click(screen.getByRole("button", { name: "Asleep", exact: true }));
+    await userEvent.click(screen.getByRole("button", { name: /^Asleep\s*\d+$/ }));
     const asleep = screen.getByRole("list", { name: "Asleep" });
     await userEvent.hover(asleep.getByText("Nightly report"));
     await userEvent.click(asleep.getByRole("button", { name: "Wake", exact: true }).first());
@@ -480,7 +480,7 @@ describe("the Cells' column", () => {
     setup(null);
     spies.open.mockClear();
     await using screen = await render(<Column />);
-    await userEvent.click(screen.getByRole("button", { name: "Asleep", exact: true }));
+    await userEvent.click(screen.getByRole("button", { name: /^Asleep\s*\d+$/ }));
     await userEvent.click(screen.getByText("Bump dependencies"));
     expect(spies.open).toHaveBeenCalledWith({ environmentId: "env", threadId: "thread-s" });
   });
@@ -558,7 +558,7 @@ describe("swiping the column", () => {
 
     await open(/Awake\s*5/);
     await swipe(column, 1);
-    await open(/^Asleep$/);
+    await open(/^Asleep\s*\d+$/);
     await expect.element(screen.getByText("Nightly report")).toBeInViewport();
     await swipe(column, -1);
     await open(/Awake\s*5/);

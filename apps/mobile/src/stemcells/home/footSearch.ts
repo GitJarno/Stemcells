@@ -12,7 +12,7 @@ interface SearchTab {
 export const SEARCH_BUTTON = 44;
 /** Between the stages' pill and the button. */
 export const BAR_GAP = 8;
-/** How far over the bar's foot the pill stands, centred on the taller button. */
+/** How far over the bar's foot T3's own pill would stand, centred on the taller button: the bar's row hangs this far under it. */
 export const BAR_LIFT = 4;
 
 /** The home's foot: no bar of ours, the stages with the button, or the search in their place. */

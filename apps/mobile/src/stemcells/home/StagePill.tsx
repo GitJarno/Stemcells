@@ -22,6 +22,7 @@ import { useOverKeyboard } from "./overKeyboard";
 import { head } from "./head";
 import { usePillOnTop, useStageRoom } from "./pillPlace";
 import { SearchButton } from "./SearchButton";
+import { StageGlass } from "./StageGlass";
 import {
   HomeInFront,
   HomeStageContext,
@@ -95,6 +96,11 @@ export function StagePill(props: { readonly top: number }) {
     };
   });
   if (home === null) return null;
+  const options = home.options.map(({ id, label, count }) => ({
+    value: id,
+    label: count > 0 ? `${label} ${count}` : label,
+    accessibilityLabel: `${label}, ${count}`,
+  }));
   return (
     <Animated.View
       pointerEvents={bar === "searching" ? "none" : "box-none"}
@@ -119,17 +125,16 @@ export function StagePill(props: { readonly top: number }) {
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
         style={[{ flex: 1, transformOrigin: [middle, "50%", 0] }, bumping]}
       >
-        <SegmentedControl
-          role="tab"
-          options={home.options.map(({ id, label, count }) => ({
-            value: id,
-            // Hundreds asleep say nothing.
-            label: count > 0 && id !== "asleep" ? `${label} ${count}` : label,
-            accessibilityLabel: `${label}, ${count}`,
-          }))}
-          selected={home.tab}
-          onSelect={home.choose}
-        />
+        {bar === "none" ? (
+          <SegmentedControl
+            role="tab"
+            options={options}
+            selected={home.tab}
+            onSelect={home.choose}
+          />
+        ) : (
+          <StageGlass options={options} selected={home.tab} onSelect={home.choose} />
+        )}
       </Animated.View>
       {bar === "none" ? null : <SearchButton />}
     </Animated.View>

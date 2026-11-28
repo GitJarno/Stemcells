@@ -1,7 +1,7 @@
-// Where our buttons stand in the Duo's side rail: over its tab group, the one thing in the rail
-// that stays put. UIKit moves the top group (a screen's own buttons) as it likes: one to four of
-// them by screen, and a Live Activity pushes them all down, with nothing to report where they
-// went; a button placed after them landed among them. Pure.
+// Where our buttons stand in the Duo's side rail when laid over the window: over its tab group,
+// the one thing there that stays put. UIKit moves the top group by screen and under a Live
+// Activity, and reports nothing, so a button laid after it landed among it. Aski's is in that
+// group itself where New Cell is (`railItem.ts`), and here otherwise. Pure.
 
 /** The rail's measure, in points (measured on the Duo, open and closed). */
 export const RAIL = {
@@ -34,6 +34,13 @@ type Metrics = {
   readonly safeArea: { readonly left: number; readonly right: number };
 } | null;
 
+/** Whether the bars run down a side, in a rail wide enough for a button `size` across. */
+export function railHolds(metrics: Metrics, size: number): boolean {
+  const edge = metrics?.verticalBarEdge;
+  if (metrics === null || (edge !== "left" && edge !== "right")) return false;
+  return (edge === "right" ? metrics.safeArea.right : metrics.safeArea.left) >= size;
+}
+
 /** Where the n-th of our `ours` buttons stands in the rail, as a layer's absolute place; null without a rail wide enough. */
 export function railStyle(input: {
   readonly metrics: Metrics;
@@ -43,10 +50,9 @@ export function railStyle(input: {
   readonly size: number;
 }): { readonly top: number; readonly left?: number; readonly right?: number } | null {
   const { metrics, size } = input;
-  const edge = metrics?.verticalBarEdge;
-  if (metrics === null || (edge !== "left" && edge !== "right")) return null;
+  if (metrics === null || !railHolds(metrics, size)) return null;
+  const edge = metrics.verticalBarEdge;
   const rail = edge === "right" ? metrics.safeArea.right : metrics.safeArea.left;
-  if (rail < size) return null;
   const centre = railCentre({
     windowHeight: input.window.height,
     index: input.index,

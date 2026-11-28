@@ -1,12 +1,27 @@
 // Aski's button: a tap swaps the chat in front with Aski through it, as down a pipe; held, it
-// offers a fresh Aski, a new Cell, and the next Cell that asks. In the Duo's side rail with its
-// upper buttons, under the thumb; over the composer elsewhere. Mounted once over the workspace
-// (`Stack.tsx`, `stemcells/seams/mobile.md`).
+// offers a fresh Aski, a new Cell, and the next Cell that asks. On the Duo's side rail it is one
+// of the rail's own, under New Cell (`railItem.ts`), or over the rail's tabs where New Cell
+// isn't; over the composer elsewhere. Mounted once (`Stack.tsx`, `stemcells/seams/mobile.md`).
 
 import * as Haptics from "expo-haptics";
 import * as Linking from "expo-linking";
-import { AppState, Keyboard, Platform, Pressable, useWindowDimensions, View } from "react-native";
-import { Fragment, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import {
+  AppState,
+  Keyboard,
+  PixelRatio,
+  Platform,
+  Pressable,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import Animated, { Easing, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
@@ -26,6 +41,7 @@ import { askiStandsIn } from "../home/copies";
 import { usePlansShown } from "../limits/sheet";
 import { useMachinesShown } from "../machines/sheet";
 import { PHONE_PAGES } from "../chat/placeLinks";
+import { useCellStills } from "../chat/useCellStills";
 import { askMachine } from "../upstream/machines";
 import {
   GlassSurface,
@@ -56,7 +72,10 @@ import {
 import { keyboardShows } from "./keyboard";
 import { standing } from "./plan/standing";
 import { PIPE } from "./pipe";
-import { railStyle, useRail, useRailAski } from "./rail";
+import { railHolds, railStyle, useRail, useRailAski } from "./rail";
+import { askiFace, cellFace } from "./railIcon";
+import { tellRail, useRailHosts } from "./railHost";
+import type { RailAski } from "./railItem";
 import { arrivedAt, beginTurn, keyOf, turning, usePipeStyle, useTurn } from "./turning";
 import { useAskiChat } from "./useAskiChat";
 
@@ -65,6 +84,10 @@ const SIZE = 52;
 /** Over the composer's pill (or the home's search field) and its gap. */
 const OVER_COMPOSER = 76;
 const SIDE = 16;
+
+/** How long no header may hold the rail's button before it stands over the tabs instead. */
+const LEFT_OUT_AFTER = 300;
+const NO_CELLS: ReadonlySet<string> = new Set();
 
 /** Each show is acted on once, however often its chat's items come round. */
 const shown = new Set<string>();
@@ -254,6 +277,57 @@ function Button(props: { readonly here: Where; readonly aski: EnvironmentThreadS
       ? ASKI_BUTTON.back(backShell?.title ?? "the Cell")
       : ASKI_BUTTON.backHome
     : ASKI_BUTTON.toAski;
+  const said = dot ? `${label}, ${ASKI_BUTTON.answered}` : label;
+  const act = (id: string) => {
+    if (id === "fresh") void fresh();
+    else if (id === "cell") startNewCell();
+    else if (id === "input" && next !== undefined)
+      openChat({ environmentId: next.environmentId, id: next.id });
+  };
+
+  // On a side rail the button is one of the rail's own (`railItem.ts`): said here, drawn there.
+  const metrics = useNativeLayoutMetrics();
+  const railed = Platform.OS === "ios" && railHolds(metrics, SIZE);
+  const railCell = railed && face?.kind === "cell" ? face : null;
+  const stills = useCellStills(
+    railCell?.environmentId ?? "",
+    railCell === null ? NO_CELLS : new Set([railCell.threadId]),
+  );
+  const still = railCell === null ? undefined : stills.get(railCell.threadId);
+  const railFace: RailAski["face"] | null = !railed
+    ? null
+    : face === null
+      ? { image: askiFace(dot, PixelRatio.get()), tinted: true }
+      : face.kind === "home"
+        ? { symbol: "house" }
+        : { symbol: "arrow.uturn.backward" };
+  const cellImage = still === undefined ? null : cellFace(still, PixelRatio.get());
+  const told =
+    railFace === null
+      ? null
+      : JSON.stringify({
+          label: said,
+          face: cellImage === null ? railFace : { image: cellImage, tinted: false },
+          actions,
+        });
+  const acts = useRef({ turn, act });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the rail's native button presses long after this render: it calls what the latest render would
+  useEffect(() => {
+    acts.current = { turn, act };
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- says the button to the header that draws it among UIKit's bar buttons, outside React's tree here
+  useEffect(() => {
+    if (told === null) return;
+    tellRail({
+      ...(JSON.parse(told) as Pick<RailAski, "label" | "face" | "actions">),
+      onPress: () => acts.current.turn(),
+      onAction: (id) => acts.current.act(id),
+    });
+  }, [told]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- takes the button off the rail's header as it leaves the rail or the screen
+  useEffect(() => (railed ? () => tellRail(null) : undefined), [railed]);
+  const leftOut = useLeftOut(railed);
+  if (railed && !leftOut) return null;
 
   return (
     <>
@@ -261,16 +335,11 @@ function Button(props: { readonly here: Where; readonly aski: EnvironmentThreadS
         <Menu
           shouldOpenOnLongPress
           actions={actions}
-          onPressAction={({ nativeEvent }) => {
-            if (nativeEvent.event === "fresh") void fresh();
-            else if (nativeEvent.event === "cell") startNewCell();
-            else if (nativeEvent.event === "input" && next !== undefined)
-              openChat({ environmentId: next.environmentId, id: next.id });
-          }}
+          onPressAction={({ nativeEvent }) => act(nativeEvent.event)}
         >
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel={dot ? `${label}, ${ASKI_BUTTON.answered}` : label}
+            accessibilityLabel={said}
             accessibilityHint={inAski ? undefined : ASKI_BUTTON.toAskiHint}
             onPress={turn}
             hitSlop={6}
@@ -312,6 +381,24 @@ function Button(props: { readonly here: Where; readonly aski: EnvironmentThreadS
 }
 
 const HOME: Where = { kind: "home" };
+
+/**
+ * Whether no header holds the rail's button: a screen with no New Cell (another tab's list). It
+ * waits a moment first, since a header takes the button a commit or two after it is said.
+ */
+function useLeftOut(railed: boolean): boolean {
+  const { hosts, turn } = useRailHosts();
+  const unheld = railed && hosts === 0;
+  // The turn of the hosts' count the wait ran out in: a later turn waits again.
+  const [waited, setWaited] = useState(-1);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: the button stands over the tabs only once no header has taken it for a moment
+  useEffect(() => {
+    if (!unheld) return;
+    const timer = setTimeout(() => setWaited(turn), LEFT_OUT_AFTER);
+    return () => clearTimeout(timer);
+  }, [unheld, turn]);
+  return unheld && waited === turn;
+}
 
 /** Where the button stands: in the side rail over its tabs (under the trophy, on Usage) where the bars run down the side, else over the composer. */
 function Place(props: { readonly children: React.ReactNode }) {

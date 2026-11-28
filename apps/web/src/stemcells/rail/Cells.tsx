@@ -498,7 +498,7 @@ const ALL_PROJECTS = "";
 
 /**
  * A stage's row at the foot: a label and a count, its mark in the stage's colour, as T3 marks a
- * thread's status; the open one is lit. Asleep shows no count: hundreds asleep say nothing.
+ * thread's status; the open one is lit. Asleep counts too: how many have landed and been put away.
  */
 function StageRow(props: {
   stage: ColumnStage;
@@ -521,8 +521,8 @@ function StageRow(props: {
       <span data-cells-stage-mark="" aria-hidden />
       <span data-cells-stage-label="">{STAGE_WORDS[props.stage]}</span>
       {held > 0 ? <span data-cells-stage-held="">{held} holding</span> : null}
-      {/* A hop dives in here (Hops.tsx), into Asleep's too, which stays empty. */}
-      <span data-cells-stage-count="">{props.stage === "asleep" ? null : props.count}</span>
+      {/* A hop dives in here (Hops.tsx). */}
+      <span data-cells-stage-count="">{props.count}</span>
     </button>
   );
 }
