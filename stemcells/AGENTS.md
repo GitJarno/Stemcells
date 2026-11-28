@@ -129,7 +129,8 @@ title, body, comments and commits. A pushed commit stays public for good.
   can't read an image, so look at each one before it leaves.
 - `stemcells/scripts/publishable` checks a change against the person's own
   list of private words, kept outside the repository: added lines, commit
-  messages, and each commit's author and committer. Every push runs it
+  messages, each commit's author and committer, and that the branch is on
+  the public history (it refuses one from before the 2026-11-28 restart). Every push runs it
   (`.vite-hooks/pre-push`) and so does `check-local`; pipe a pull request's
   title and body through `stemcells/scripts/publishable -` before opening
   it. Reword what it finds; never skip the hook.
