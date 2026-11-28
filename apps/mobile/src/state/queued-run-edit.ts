@@ -83,7 +83,6 @@ export function useQueuedRunEdit(threadKey: string | null): QueuedRunEdit | null
 function exitQueuedRunEdit(threadKey: string, edit: QueuedRunEdit): void {
   const editDraftKey = queuedEditDraftKey(threadKey, edit.runId);
   const editDraft = getComposerDraftSnapshot(editDraftKey);
-  const threadDraft = getComposerDraftSnapshot(threadKey);
   const editRestorable = editDraft.text.trim().length > 0 || editDraft.attachments.length > 0;
   const modelChanged =
     editDraft.modelSelection !== undefined &&
@@ -94,11 +93,7 @@ function exitQueuedRunEdit(threadKey: string, edit: QueuedRunEdit): void {
       editDraft.text !== edit.originalText ||
       editDraft.attachments.length > 0 ||
       edit.removedExistingAttachment === true,
-    // A cleared edit has nothing to put back, so it can only be discarded.
-    threadDraftEmpty:
-      editRestorable &&
-      threadDraft.text.trim().length === 0 &&
-      threadDraft.attachments.length === 0,
+    editEmpty: !editRestorable,
   });
   if (recovery === "kept") {
     if (modelChanged)

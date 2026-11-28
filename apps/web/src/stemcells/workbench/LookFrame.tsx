@@ -1,0 +1,199 @@
+import { PanelRight, X } from "lucide-react";
+import { useEffect, useEffectEvent } from "react";
+import { createPortal } from "react-dom";
+
+import { asksYou } from "../cell/look";
+import { CellMark } from "../tabs/CellMark";
+import { moodOfStatus } from "../tabs/cellMood";
+import { panesOf, type CellRef, type Tab } from "../tabs/layout";
+import { useCellTitle } from "../upstream/thread";
+import { useCellStatus } from "../upstream/status";
+import { cn, Tooltip, TooltipPopup, TooltipTrigger } from "../upstream/ui";
+import {
+  closeCellPanel,
+  escapeHeldElsewhere,
+  openCellPanel,
+  useCellPanelEmpty,
+  useCellPanelOpen,
+  useCellSurfaceFloats,
+  useCellSurfaceName,
+  useInlinePanels,
+} from "../upstream/workbench";
+import { emptyWorkbenchCell, endLook, escapeMayEndLook, lookPaneId, railPanes } from "./look";
+import "../tokens/stemcells.css";
+import "./look.css";
+
+/**
+ * Look on a tab's page (`look.ts`): rendered before the page's grid and workbench, only while the
+ * tab is in Look; its stylesheet folds the page around it. Only the page on stage fills its
+ * workbench with surfaces; off stage it keeps the panel's frame (`upstream/chatPanel.tsx`), so
+ * nothing jumps as a swipe brings a page on. Outside Look, only an empty workbench keeps its ×.
+ */
+export function Look(props: {
+  tab: Tab;
+  /** Whether this tab's page is the one on screen, which hears the keys. */
+  onStage: boolean;
+  /** The page's workbench, which the focused Cell's surfaces fill while the page is on stage. */
+  workbench: HTMLElement | null;
+  /** Focuses a pane and routes to its Cell. */
+  onFocus: (paneId: string) => void;
+}) {
+  const { tab } = props;
+  const focused = panesOf(tab).find((pane) => pane.id === tab.focusedPaneId) ?? null;
+  const focusedPanelOpen = useCellPanelOpen(focused?.cell ?? null);
+  const inline = useInlinePanels(focused?.cell ?? null);
+  const lookId = lookPaneId(tab, { focusedPanelOpen, inline });
+
+  const end = (goTo: string | null = null) => {
+    if (lookId === null) return;
+    const ending = endLook(tab, lookId, goTo);
+    for (const cell of ending.close) closeCellPanel(cell);
+    if (ending.focus !== null) props.onFocus(ending.focus);
+  };
+  useEndOnEscape(lookId !== null && props.onStage, () => end());
+
+  if (lookId === null) return null;
+  return (
+    <>
+      <nav data-stemcells-look-rail="" aria-label="Other Cells">
+        {railPanes(tab, lookId).map((pane) => (
+          <RailMark key={pane.id} cell={pane.cell} onSelect={() => end(pane.id)} />
+        ))}
+      </nav>
+      {/* Only the page on stage fills its workbench; the × stays out of an empty one. */}
+      {props.onStage && props.workbench !== null
+        ? createPortal(
+            <WorkbenchClose
+              label="Back to watching"
+              tip="Back to watching (Esc)"
+              onClose={() => end()}
+            />,
+            props.workbench,
+          )
+        : null}
+    </>
+  );
+}
+
+/**
+ * The workbench's × outside Look, while the focused Cell's workbench is
+ * open on upstream's picker ("Open a surface"), which has no way out of its
+ * own. The × and Esc close the Cell's panel, as Look's do in Look.
+ */
+export function EmptyWorkbenchClose(props: {
+  tab: Tab;
+  /** Whether this tab's page is the one on screen, which hears the keys. */
+  onStage: boolean;
+  workbench: HTMLElement | null;
+}) {
+  const { tab } = props;
+  const focused = panesOf(tab).find((pane) => pane.id === tab.focusedPaneId) ?? null;
+  const focusedPanelOpen = useCellPanelOpen(focused?.cell ?? null);
+  const focusedPanelEmpty = useCellPanelEmpty(focused?.cell ?? null);
+  const inline = useInlinePanels(focused?.cell ?? null);
+  const cell = emptyWorkbenchCell(tab, { focusedPanelOpen, focusedPanelEmpty, inline });
+  const close = () => {
+    if (cell !== null) closeCellPanel(cell);
+  };
+  useEndOnEscape(props.onStage && cell !== null, close);
+  if (!props.onStage || props.workbench === null || cell === null) return null;
+  return createPortal(
+    <WorkbenchClose label="Close the Surface" tip="Close (Esc)" onClose={close} />,
+    props.workbench,
+  );
+}
+
+/** The workbench's ×, at its top right (`look.css`). */
+function WorkbenchClose(props: { label: string; tip: string; onClose: () => void }) {
+  return (
+    <div data-stemcells-workbench-close="">
+      <Tooltip>
+        <TooltipTrigger
+          render={<button type="button" aria-label={props.label} onClick={props.onClose} />}
+        >
+          <X aria-hidden />
+        </TooltipTrigger>
+        <TooltipPopup side="bottom">{props.tip}</TooltipPopup>
+      </Tooltip>
+    </div>
+  );
+}
+
+/** Another Cell of the tab, on the rail: its mark, and a dot while it asks. Choosing it goes there. */
+function RailMark(props: { cell: CellRef; onSelect: () => void }) {
+  const title = useCellTitle(props.cell) ?? "New Cell";
+  const asking = asksYou(moodOfStatus(useCellStatus(props.cell)));
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <button
+            type="button"
+            data-stemcells-look-mark=""
+            aria-label={asking ? `${title}, asking` : title}
+            onClick={props.onSelect}
+            className="relative flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-accent/60 hover:text-foreground"
+          />
+        }
+      >
+        <CellMark cell={props.cell} />
+        {asking ? <span data-stemcells-look-asking="" /> : null}
+      </TooltipTrigger>
+      <TooltipPopup side="right">{title}</TooltipPopup>
+    </Tooltip>
+  );
+}
+
+/**
+ * After Look, a Cell keeps the name of its workbench's last surface, as a
+ * chip in its header that opens Look again. Not while that surface floats
+ * over the chat or is tucked at its edge: the chat shows it already.
+ */
+export function LookChip(props: { cell: CellRef | null }) {
+  const name = useCellSurfaceName(props.cell);
+  const open = useCellPanelOpen(props.cell);
+  const floats = useCellSurfaceFloats(props.cell);
+  const { cell } = props;
+  if (cell === null || name === null || open || floats) return null;
+  return (
+    <button
+      type="button"
+      data-stemcells-look-chip=""
+      aria-label={`Look at ${name} again`}
+      onClick={() => openCellPanel(cell)}
+      className={cn(
+        "ml-auto flex h-5 min-w-0 max-w-48 shrink cursor-pointer items-center gap-1 rounded-md border border-border px-1.5",
+        "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+      )}
+    >
+      <PanelRight aria-hidden className="size-3 shrink-0" />
+      <span className="min-w-0 truncate">{name}</span>
+    </button>
+  );
+}
+
+/**
+ * Esc ends Look (or closes an empty workbench) when nothing else used it. What was open is read
+ * as the key goes down (window, capture), before anyone answers it; the decision is made as it
+ * comes back up (window, bubble), which a handler that used the key stops it from reaching.
+ */
+function useEndOnEscape(active: boolean, end: () => void) {
+  const onEscape = useEffectEvent(end);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hear Esc on the window while active; remove on change.
+  useEffect(() => {
+    if (!active) return;
+    let heldElsewhere = false;
+    const onKeyDownCapture = (event: KeyboardEvent) => {
+      if (event.key === "Escape") heldElsewhere = escapeHeldElsewhere();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (escapeMayEndLook(event, heldElsewhere)) onEscape();
+    };
+    window.addEventListener("keydown", onKeyDownCapture, true);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("keydown", onKeyDownCapture, true);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [active]);
+}

@@ -1,3 +1,4 @@
+import * as Stemcells from "../stemcells/upstream/mcpClients.ts";
 import {
   AuthAccessWriteScope,
   type AuthMcpApprovalDecision,
@@ -636,14 +637,14 @@ export const layerMcpClientAuthenticator = Layer.effect(
                   environmentId,
                   requestNamespace: `client:${client.sessionId}`,
                   thread: undefined,
-                  client: {
+                  client: Stemcells.withoutHostedApp({
                     sessionId: client.sessionId,
                     label: client.label,
                     access: client.access,
                     linked: client.peerLink,
                     linkExpiresAt: client.linkExpiresAt,
                     ...(client.peerLink ? {} : { hostedAppUrl }),
-                  },
+                  }),
                   capabilities: new Set<McpInvocationContext.McpCapability>([
                     "orchestration",
                     "worktree",

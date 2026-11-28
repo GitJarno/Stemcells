@@ -1,3 +1,4 @@
+import * as Stemcells from "../../stemcells/upstream/seams/chat";
 import { TimelinePendingApprovalRow } from "./TimelinePendingApprovalRow";
 import { WorkLogButton, WorkLogList, WorkLogRow } from "./WorkLog";
 import type { WorktreeSetupSnapshot } from "@t3tools/contracts";
@@ -360,10 +361,10 @@ export function WorkingTimelineRow({ row }: { row: Extract<TimelineRow, { kind: 
     <CompactingLabel createdAt={row.createdAt} />
   ) : row.createdAt ? (
     <T>
-      Working for <WorkingTimer createdAt={row.createdAt} />
+      <Stemcells.CellWorkingWord /> for <WorkingTimer createdAt={row.createdAt} />
     </T>
   ) : (
-    <T>Working...</T>
+    <Stemcells.CellWorkingWord ellipsis />
   );
   return (
     <div className="border-b border-border/60 pb-2 pt-1">

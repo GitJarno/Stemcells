@@ -1,0 +1,97 @@
+/**
+ * The page's one list view and one set of answers, wired to the server's
+ * stream, upstream's commands and the timing tokens.
+ */
+import { sendThreadCommand, unsnoozeCell } from "../upstream/needs";
+import { useSettleCell, useWakeCell } from "../upstream/settle";
+import { timing } from "../tokens/motion";
+import { movedByHand } from "./byHand";
+import { answered, createAnswering, useAnswers } from "./answering";
+import { createPulling, laterOf, usePulling } from "./later";
+import { createLeaving } from "./leaving";
+import { createPage } from "./page";
+import { readNeeds, subscribeNeeds, useNeeds } from "./stream";
+import { tellAsk } from "./told";
+import type { LaterNeed } from "./wire";
+
+export const answering = createAnswering({
+  send: sendThreadCommand,
+  needs: readNeeds,
+  sent: (key) => void tellAsk(key, "answered"),
+});
+
+export const leaving = createLeaving({ needs: readNeeds, subscribeNeeds });
+
+const pulling = createPulling({ needs: readNeeds, subscribeNeeds, unsnooze: unsnoozeCell });
+
+/**
+ * The list the page shows: the server's, less what the person answered or is settling, and
+ * with what they pulled back from Later. Theirs leaves the page as the server's gone ones do,
+ * folding away at once.
+ */
+function needsLeft() {
+  const state = readNeeds();
+  if (state.needs === null) return state;
+  const answers = answering.read();
+  const settling = leaving.read();
+  const left = state.needs.filter(
+    (need) => !answered(answers.get(need.key)) && !settling.has(need.threadId),
+  );
+  const back = [...pulling.read().values()].filter(
+    (need) => !state.needs?.some((each) => each.key === need.key),
+  );
+  return left.length === state.needs.length && back.length === 0
+    ? state
+    : { ...state, needs: [...left, ...back] };
+}
+
+export const page = createPage({
+  needs: needsLeft,
+  subscribeNeeds: (listener) => {
+    const unsubscribes = [
+      subscribeNeeds(listener),
+      answering.subscribe(listener),
+      leaving.subscribe(listener),
+      pulling.subscribe(listener),
+    ];
+    return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
+  },
+  now: () => Date.now(),
+  linger: () => timing("fold"),
+  clearedFor: () => timing("bannerStay"),
+});
+
+/** Sleeps a Cell (upstream's settle), off the column at once while it runs (`leaving.ts`). */
+export function useSettleAtOnce(): (cell: {
+  readonly environmentId: string;
+  readonly threadId: string;
+}) => Promise<boolean> {
+  const settle = useSettleCell();
+  return (cell) => {
+    movedByHand(cell.threadId);
+    return leaving.leaveWhile(cell.threadId, settle(cell));
+  };
+}
+
+/** Wakes a Cell by the person's own hand, so it hops into Awake's count (`byHand.ts`). */
+export function useWakeByHand(): (
+  cell: { readonly environmentId: string; readonly threadId: string },
+  timed: boolean,
+) => Promise<boolean> {
+  const wake = useWakeCell();
+  return (cell, timed) => {
+    movedByHand(cell.threadId);
+    return wake(cell, timed);
+  };
+}
+
+/** What the person put off, soonest back first (`later.ts`). */
+export function useLater(): ReadonlyArray<LaterNeed> {
+  return laterOf(useNeeds(), useAnswers(answering), usePulling(pulling));
+}
+
+/** Brings a put-off ask back now, with upstream's unsnooze. */
+export function pullBack(need: LaterNeed): void {
+  answering.forget(need.key);
+  void pulling.pull(need);
+}

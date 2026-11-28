@@ -1,3 +1,5 @@
+import * as Stemcells from "../stemcells/upstream/peers.ts";
+import { resumeWithTranscript } from "../stemcells/upstream/claudeAccounts.ts";
 import { classifyCodexManagedError } from "../provider/CodexManagedErrors.ts";
 import { modelSelectionsEqual } from "@t3tools/shared/model";
 import { projectComposerContextForProvider } from "@t3tools/shared/composerContextReferences";
@@ -6,7 +8,6 @@ import {
   CommandId,
   PROVIDER_SEND_TURN_MAX_INPUT_CHARS,
   latestProviderTurnForAttempt,
-  withMessageSenderNote,
   type CheckpointId,
   type MessageId,
   type OrchestrationV2DomainEvent,
@@ -1256,12 +1257,11 @@ export const layer: Layer.Layer<
       });
       let effectiveHandoffs = handoffs;
       let resumeFellBack = false;
-      const messageText = withMessageSenderNote(
+      const messageText = yield* Stemcells.text(
+        projectionStore,
+        projects,
+        input.threadId,
         providerMessage,
-        projectComposerContextForProvider({
-          text: providerMessage.text,
-          records: providerMessage.context?.records ?? [],
-        }),
       );
       const slashCommand = isSlashCommandMessage(providerMessage);
       const goalDriver =
@@ -1921,7 +1921,7 @@ export const layer: Layer.Layer<
                       : "Rejected native history",
                 }),
               )
-            : session.resumeThread({
+            : resumeWithTranscript({ session, fileSystem, path })({
                 providerThread,
                 threadId: projection.thread.id,
                 modelSelection: run.modelSelection,

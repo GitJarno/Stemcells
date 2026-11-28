@@ -1,3 +1,4 @@
+import * as Stemcells from "../../stemcells/upstream/seams/chat";
 import type {
   ChatAttachment,
   ChatFileAttachment,
@@ -184,6 +185,7 @@ export function ComposerAttachmentMediaRow({
   const uploadsByImageId = useAttachmentUploadStore((state) => state.uploadsByImageId);
   const pendingSnapShotIdSet = new Set(pendingSnapShotIds);
   const nonPersistedImageIdSet = new Set(nonPersistedImageIds);
+  const label = Stemcells.attachmentLabeller([...images, ...videos], preparingImages);
   return (
     <div
       className={cn(
@@ -212,6 +214,7 @@ export function ComposerAttachmentMediaRow({
             <SnapShotAttachmentFrame
               key={image.id}
               data-chat-composer-expanded-image="true"
+              {...Stemcells.chipCarry(ready, attachmentDraftTarget)}
               aria-hidden={snapShotAnimationPending || undefined}
               inert={snapShotAnimationPending || undefined}
               arrival={snapShotArrival}
@@ -230,7 +233,7 @@ export function ComposerAttachmentMediaRow({
                 <button
                   type="button"
                   className={cn("h-full w-full", ready && "cursor-zoom-in")}
-                  aria-label={gt("Preview {name}", { name: image.name })}
+                  aria-label={gt("Preview {name}", { name: label(image) })}
                   disabled={!ready}
                   onClick={() => {
                     const preview = buildExpandedImagePreview(images, image.id, onCopySnapshot);
@@ -240,7 +243,7 @@ export function ComposerAttachmentMediaRow({
                 >
                   <ComposerImageThumbnail
                     file={image.file}
-                    alt={image.name}
+                    alt={label(image)}
                     className="h-full w-full object-cover"
                     fallback={
                       ready && isHeicImageFile({ name: ready.name, type: ready.mimeType }) ? (
@@ -316,7 +319,7 @@ export function ComposerAttachmentMediaRow({
                         })
                       }
                       disabled={!canOperateThread}
-                      aria-label={gt("Retry upload for {name}", { name: image.name })}
+                      aria-label={gt("Retry upload for {name}", { name: label(image) })}
                     />
                   }
                   label={attachmentUploadFailureText(upload, messages)}
@@ -335,7 +338,7 @@ export function ComposerAttachmentMediaRow({
                   variant="media-close"
                   size="icon-xs"
                   onClick={() => onRemoveImage(image.id)}
-                  aria-label={gt("Remove {name}", { name: image.name })}
+                  aria-label={gt("Remove {name}", { name: label(image) })}
                 >
                   <XIcon />
                 </Button>
@@ -368,12 +371,13 @@ export function ComposerAttachmentMediaRow({
         return (
           <div
             key={file.id}
+            {...Stemcells.chipCarry(file, attachmentDraftTarget)}
             className="relative h-16 w-16 shrink-0 snap-start overflow-hidden rounded-lg border border-border/80 bg-black"
           >
             <button
               type="button"
               className="flex h-full w-full cursor-zoom-in flex-col items-center justify-center gap-1 px-1 text-white"
-              aria-label={gt("Play {name}", { name: file.name })}
+              aria-label={gt("Play {name}", { name: label(file) })}
               onClick={() => {
                 if (file.file !== null) {
                   const preview = buildExpandedImagePreview([file], file.id);
@@ -412,7 +416,7 @@ export function ComposerAttachmentMediaRow({
                       })
                     }
                     disabled={!canOperateThread}
-                    aria-label={gt("Retry upload for {name}", { name: file.name })}
+                    aria-label={gt("Retry upload for {name}", { name: label(file) })}
                   />
                 }
                 label={attachmentUploadFailureText(upload, messages)}
@@ -425,7 +429,7 @@ export function ComposerAttachmentMediaRow({
               size="icon-xs"
               className="absolute right-1 top-1"
               onClick={() => onRemoveFile(file.id)}
-              aria-label={gt("Remove {name}", { name: file.name })}
+              aria-label={gt("Remove {name}", { name: label(file) })}
             >
               <XIcon />
             </Button>
@@ -476,6 +480,7 @@ export function ComposerAttachmentFileList({
         return (
           <div
             key={file.id}
+            {...Stemcells.chipCarry(file, attachmentDraftTarget)}
             className="flex min-w-0 items-center gap-2 py-1 text-sm text-foreground"
           >
             <PierreEntryIcon pathValue={file.name} kind="file" theme={resolvedTheme} />
@@ -610,6 +615,7 @@ export function ComposerRestingImagePreviews({
   const gt = useGT();
   const counts = getRestingComposerImagePreviewCounts(images.length);
   const visibleImages = images.slice(0, counts.visibleCount);
+  const label = Stemcells.attachmentLabeller(allImages);
   return (
     <div data-chat-composer-resting-images="true" className="flex shrink-0 items-center gap-1 ps-1">
       {visibleImages.map((image) => (
@@ -617,7 +623,7 @@ export function ComposerRestingImagePreviews({
           key={image.id}
           type="button"
           className="relative size-7 shrink-0 cursor-zoom-in overflow-hidden rounded-md border border-border/70 bg-muted/60"
-          aria-label={gt("Preview {name}", { name: image.name })}
+          aria-label={gt("Preview {name}", { name: label(image) })}
           onPointerDown={(event) => event.preventDefault()}
           onClick={() => {
             const preview = buildExpandedImagePreview(allImages, image.id, onCopySnapshot);
@@ -689,6 +695,7 @@ export function ComposerQueuedAttachmentRow({
   }>;
   readonly onRemove: (attachmentId: string) => void;
 }) {
+  const label = Stemcells.attachmentLabeller(attachments.map(({ attachment }) => attachment));
   const gt = useGT();
   return (
     <div className="mb-3 flex flex-wrap gap-2">
@@ -698,10 +705,10 @@ export function ComposerQueuedAttachmentRow({
           className="relative h-16 w-16 overflow-hidden rounded-lg border border-border/80 bg-background"
         >
           {attachment.type === "image" && url ? (
-            <img src={url} alt={attachment.name} className="h-full w-full object-cover" />
+            <img src={url} alt={label(attachment)} className="h-full w-full object-cover" />
           ) : (
             <div className="flex h-full w-full items-center justify-center px-1 text-center text-3xs text-secondary-label">
-              {attachment.name}
+              {label(attachment)}
             </div>
           )}
           <Button
@@ -709,7 +716,7 @@ export function ComposerQueuedAttachmentRow({
             size="icon-xs"
             className="absolute right-1 top-1"
             onClick={() => onRemove(attachment.id)}
-            aria-label={gt("Remove {name}", { name: attachment.name })}
+            aria-label={gt("Remove {name}", { name: label(attachment) })}
           >
             <XIcon />
           </Button>

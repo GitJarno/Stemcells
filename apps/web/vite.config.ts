@@ -18,6 +18,7 @@ import { resolveTaggedSourceVersion } from "../../scripts/lib/tagged-source-vers
 import { thirdPartyLicensesPlugin } from "../../scripts/lib/third-party-licenses";
 import { tailwindPlugins } from "./vite/tailwind";
 import { warmBundledDevPlugin } from "./vite/warmBundledDev";
+import { substituteUpstreamModules } from "./src/stemcells/upstream/substitutes/plugin";
 import { formatAppDisplayName, resolveWebAppStageLabel } from "./src/branding.logic";
 
 const repoEnv = loadRepoEnv();
@@ -293,6 +294,7 @@ export default defineConfig(({ command }) => {
     },
     assetsInclude: ["**/*.wasm"],
     plugins: [
+      substituteUpstreamModules(),
       bootstrapTitlePlugin(),
       devCompressionPlugin(),
       chunkCycleGuardPlugin(),
@@ -417,6 +419,9 @@ export default defineConfig(({ command }) => {
     },
     worker: { format: "es" },
     test: {
+      // Stemcells' substitutes resolve a module by who imports it, which Vitest's
+      // on-disk transform cache doesn't key on: a warm run mixes them up.
+      fsModuleCache: false,
       projects: [defineProject(unitTestProject), defineProject(browserTestProject)],
     },
   };

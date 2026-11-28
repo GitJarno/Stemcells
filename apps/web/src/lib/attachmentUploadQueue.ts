@@ -42,6 +42,8 @@ import { m } from "../i18n/messages";
 
 const MAX_UPLOADS_PER_ENVIRONMENT = 3;
 const UPLOAD_TIMEOUT_MS = 5 * 60_000;
+/** Stemcells: the slowest upload let finish, as the server's hour lets a 1 GB file. */
+const SLOWEST_UPLOAD_BYTES_PER_MS = 300;
 
 interface AttachmentUploadStore {
   readonly uploadsByImageId: Readonly<Record<string, AttachmentUploadState>>;
@@ -152,7 +154,7 @@ function uploadBytes(input: {
   const xhr = new XMLHttpRequest();
   return new Promise<void>((resolve, reject) => {
     xhr.open("POST", input.url, true);
-    xhr.timeout = UPLOAD_TIMEOUT_MS;
+    xhr.timeout = Math.max(UPLOAD_TIMEOUT_MS, input.file.size / SLOWEST_UPLOAD_BYTES_PER_MS);
     xhr.setRequestHeader("Content-Type", input.mimeType);
     xhr.upload.addEventListener("progress", (event) => {
       if (event.lengthComputable && event.total > 0) {

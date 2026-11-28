@@ -1,3 +1,4 @@
+import { useOwnsChatWindowInput } from "./chatWindowInput";
 import { msg } from "gt-react";
 import { errorDisplayMessage, thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m } from "~/i18n/messages";
@@ -71,6 +72,7 @@ interface RightPanelActionsInput {
  * requests, device, and terminal tabs.
  */
 export function useRightPanelActions(input: RightPanelActionsInput) {
+  const ownsWindowInput = useOwnsChatWindowInput();
   const {
     activeThreadRef,
     activeProject,
@@ -312,12 +314,12 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the preview action bus to toggle the preview panel
   useEffect(
     () =>
-      embedded
+      embedded || !ownsWindowInput
         ? undefined
         : subscribePreviewAction((action) => {
             if (action === "toggle-panel") togglePreviewPanelStable();
           }),
-    [embedded, togglePreviewPanelStable],
+    [embedded, ownsWindowInput, togglePreviewPanelStable],
   );
 
   const shortcuts = {

@@ -5,6 +5,7 @@ import { useGT } from "gt-react-native";
 
 import { AppText as Text } from "../../components/ui/AppText";
 import { cn } from "../../lib/cn";
+import { useSpeaker } from "../../stemcells/search/speaker";
 
 export function ThreadSearchMatchExcerpt(props: {
   readonly match: EnvironmentThreadSearchMatch;
@@ -15,6 +16,7 @@ export function ThreadSearchMatchExcerpt(props: {
 }) {
   const gt = useGT();
   const isUser = props.match.source === "user";
+  const speaker = useSpeaker(props.match.threadId);
   const parts = splitSearchText(
     props.match.snippet,
     findSearchTokenRanges(props.match.snippet, props.query),
@@ -45,7 +47,7 @@ export function ThreadSearchMatchExcerpt(props: {
       >
         {isUser
           ? gt("You:", { $context: "label before a search snippet the user wrote" })
-          : gt("Agent:", { $context: "label before a search snippet the agent wrote" })}{" "}
+          : `${speaker}:`}{" "}
       </Text>
       {parts.map((part) => (
         <Text

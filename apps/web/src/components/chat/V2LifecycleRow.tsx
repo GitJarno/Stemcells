@@ -8,6 +8,7 @@ import type { SideThreadOpenIntent } from "@t3tools/client-runtime/side-thread";
 import { SideThreadsOpenContext, useSideThreadTrigger } from "../../hooks/useSideThreadTrigger";
 import { useLinkedThreadOpener } from "../../state/linkedThreadView";
 import { SubagentTooltipContent } from "./SubagentTooltipContent";
+import { SubcellMark } from "../../stemcells/cell/SubcellMark";
 import { useAtomValue } from "@effect/atom-react";
 import { scopeThreadRef, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { environmentThreadDetails } from "../../state/threads";
@@ -299,6 +300,7 @@ export function EnvironmentSubagentAvatar({
   providerInstanceId,
   driver,
   remote,
+  subcell,
   ...props
 }: {
   environmentId: EnvironmentId;
@@ -307,6 +309,12 @@ export function EnvironmentSubagentAvatar({
   /** A task in a linked environment runs a provider instance there; its driver here is only a label. */
   remote?: OrchestrationV2RemoteTaskChild | undefined;
   status?: OrchestrationV2TurnItem["status"] | undefined;
+  /**
+   * Stemcells: the subagent's thread id, else its id, to draw it as its
+   * Subcell; and its status for the Subcell's face where upstream gives the
+   * avatar none, keeping its dot off.
+   */
+  subcell?: { readonly name: string; readonly status?: string | undefined } | undefined;
 }) {
   const providerEnvironmentId = remote?.environmentId ?? environmentId;
   const providersAtom = serverEnvironment.providersValueAtom(providerEnvironmentId);
@@ -343,6 +351,17 @@ export function EnvironmentSubagentAvatar({
     (providers) =>
       providers?.find((provider) => provider.instanceId === providerInstanceId)?.iconUrl,
   );
+  if (subcell !== undefined) {
+    const dot = props.status ? subagentStatusVisual(props.status).dotClass : undefined;
+    return (
+      <SubcellMark
+        name={subcell.name}
+        provider={providerDriver ?? (remote === undefined ? driver : undefined)}
+        status={subcell.status ?? props.status}
+        dot={dot}
+      />
+    );
+  }
   return (
     <SubagentAvatar
       {...props}
@@ -500,6 +519,7 @@ function SubagentTimelineLink(props: {
         driver={props.driver}
         remote={remote}
         status={status ?? undefined}
+        subcell={{ name: props.threadId ?? props.subagentId }}
       />
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-2">

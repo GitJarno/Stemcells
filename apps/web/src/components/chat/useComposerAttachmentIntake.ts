@@ -1,3 +1,4 @@
+import * as Stemcells from "../../stemcells/upstream/seams/chat";
 import { msg } from "gt-react";
 import { m } from "~/i18n/messages";
 import type { ChatComposerProps } from "./ChatComposer";
@@ -425,11 +426,11 @@ export function useComposerAttachmentIntake(input: {
       return;
     }
     const confirmation = requestConfirmDialog(
-      image?.name != null
+      image
         ? m(
             msg(
               "Remove {name} from the message?\nIt is referenced in your text; removing it also removes every reference.",
-              { name: image.name },
+              { name: Stemcells.attachmentLabeller(composerImagesRef.current)(image) },
             ),
           )
         : m(

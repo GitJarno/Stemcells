@@ -114,6 +114,7 @@ import Animated, {
 import { useAssetUrl } from "../../state/assets";
 import { PullRequestGlyph } from "../pull-requests/pullRequestGlyphs";
 import { useOpenLinkedThread } from "./useOpenLinkedThread";
+import { DiskFullRow } from "../../stemcells/disk/DiskFullRow";
 import { startShimmerSteps } from "./work-shimmer-steps";
 
 const SHIMMER_WIDTH = 72;
@@ -1003,7 +1004,17 @@ const ThreadWorkLogRow = function ThreadWorkLogRow(
     );
     const verificationUrl = failureItem.failure.verificationUrl;
     return verificationUrl === undefined ? (
-      errorRow
+      warning ||
+      failureItem.failure.code === ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE ? (
+        errorRow
+      ) : (
+        <DiskFullRow
+          entryId={row.id}
+          environmentId={props.environmentId}
+          createdAt={row.createdAt}
+          fallback={errorRow}
+        />
+      )
     ) : (
       <View>
         {errorRow}

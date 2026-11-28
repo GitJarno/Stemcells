@@ -1,0 +1,330 @@
+/* The left column's rail. Colours, radii, spaces and motion are the design
+   tokens; the sizes below are the rail's own geometry, as the Swift app's
+   slim column measured it. The rail sets `data-stemcells-column="rail"` on
+   the root while it shows; the rules on upstream's parts apply only then,
+   apart from the tab strip's room for upstream's sidebar button. */
+
+:root {
+  /* 12 before the plates, 32 of plates, 4 after (at the default 16 px root):
+     with the slate's own 8 px gutter, a plate stands 12 px from either edge. */
+  --stemcells-rail-width: 3rem;
+  --stemcells-rail-plate: 2rem;
+  --stemcells-rail-glyph: 1rem;
+  --stemcells-rail-badge-width: 1.75rem;
+  --stemcells-rail-dot: 0.4375rem;
+}
+
+/* The tokens' spaces and corners in rem, as the column's type is, so
+   Settings › Interface size moves the whole column, not its words alone. */
+[data-stemcells-cells],
+[data-stemcells-rail] {
+  --sc-space-xs: 0.25rem;
+  --sc-space-sm: 0.375rem;
+  --sc-space-md: 0.5rem;
+  --sc-space-lg: 0.625rem;
+  --sc-space-xl: 0.75rem;
+  --sc-space-xxl: 1rem;
+  --sc-radius-chip: 0.5rem;
+  --sc-radius-card: 0.75rem;
+}
+
+/* Upstream's sidebar takes the rail's width. It reads `--sidebar-width` on
+   its gap and its container, both inside this element, so setting it here
+   overrides the width its provider sets above. No resize handle on the
+   rail: it has one width. Nor the edge that drags a hidden sidebar back:
+   it would draw the rail at the drag's width and keep that width for the
+   Cells' column. The sidebar button and its shortcut show the rail. */
+:root[data-stemcells-column="rail"] [data-slot="sidebar"]:has(> [data-app-sidebar]) {
+  --sidebar-width: var(--stemcells-rail-width);
+}
+:root[data-stemcells-column="rail"] [data-app-sidebar] [data-slot="sidebar-rail"],
+:root[data-stemcells-column="rail"] [data-slot="sidebar-restore-edge"] {
+  display: none;
+}
+
+/* The tab strip starts after upstream's sidebar button and the window's
+   controls: past them on the frame while the column is hidden, as
+   upstream's own headers do, and past what of them overhangs the rail.
+   Mid-drag it already stands where letting go leaves the column, as
+   upstream's headers do (`workspaceTitlebar.ts`). */
+[data-sidebar-state="collapsed"]:not([data-sidebar-drag-state="expanded"])
+  [data-stemcells-tab-strip],
+[data-sidebar-drag-state="collapsed"] [data-stemcells-tab-strip] {
+  padding-inline-start: var(--workspace-titlebar-content-left);
+}
+:root[data-stemcells-column="rail"] [data-sidebar-state="expanded"] [data-stemcells-tab-strip] {
+  padding-inline-start: max(
+    var(--stemcells-strip-lead, var(--sc-space-md)),
+    calc(var(--workspace-titlebar-content-left) - var(--stemcells-rail-width))
+  );
+}
+
+[data-stemcells-rail] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  min-height: 0;
+  width: 100%;
+  padding: 0 var(--sc-space-xs) var(--sc-space-md) var(--sc-space-xl);
+  gap: var(--sc-space-xs);
+}
+
+[data-stemcells-rail-titlebar] {
+  flex-shrink: 0;
+  align-self: stretch;
+  height: var(--workspace-topbar-height);
+}
+
+/* The projects scroll between the top and the foot, set off from the top's
+   buttons by air alone: nothing draws a line on the frame. */
+[data-stemcells-rail-projects] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sc-space-xs);
+  min-height: 0;
+  margin-block-start: var(--sc-space-md);
+  overflow-y: auto;
+}
+
+[data-stemcells-rail-foot] {
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sc-space-md);
+}
+
+[data-stemcells-rail-update] {
+  display: contents;
+  list-style: none;
+}
+
+/* A glyph on a plate; lit when it is where you are, as a tab on the strip. */
+[data-stemcells-rail-plate] {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: var(--stemcells-rail-plate);
+  height: var(--stemcells-rail-plate);
+  border-radius: var(--sc-radius-card);
+  color: var(--sc-soft);
+  cursor: pointer;
+  outline: none;
+  transition:
+    background-color var(--sc-motion-flick-duration) var(--sc-motion-flick-easing),
+    color var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-stemcells-rail-plate]:hover {
+  background: color-mix(in srgb, var(--sc-hot) 60%, transparent);
+  color: var(--sc-text);
+}
+[data-stemcells-rail-plate][data-on="true"] {
+  background: var(--sc-hot);
+  color: var(--sc-text);
+}
+[data-stemcells-rail-plate]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sc-accent-ink);
+}
+[data-stemcells-rail-plate] > svg {
+  width: var(--stemcells-rail-glyph);
+  height: var(--stemcells-rail-glyph);
+}
+
+/* A project's badge: its mark, and the dot on its corner. */
+[data-stemcells-badge] {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+/* Its dot, centred on the badge's corner, ringed in what stands behind it. */
+[data-stemcells-badge-dot] {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: var(--stemcells-rail-dot);
+  height: var(--stemcells-rail-dot);
+  border-radius: 50%;
+  transform: translate(50%, -50%);
+  box-shadow: 0 0 0 1.5px var(--sc-field);
+  animation: stemcells-rail-dot-in var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-stemcells-rail-plate]:hover [data-stemcells-badge-dot] {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--sc-hot) 60%, var(--sc-field));
+}
+[data-stemcells-rail-plate][data-on="true"] [data-stemcells-badge-dot] {
+  box-shadow: 0 0 0 1.5px var(--sc-hot);
+}
+[data-stemcells-badge-dot="needsYou"] {
+  background: var(--sc-needs-you);
+}
+@keyframes stemcells-rail-dot-in {
+  from {
+    transform: translate(50%, -50%) scale(0.6);
+    opacity: 0;
+  }
+}
+
+/* The plan's ring (PlanRing.tsx): what its binding window has used, the figure inside. */
+[data-stemcells-gauge] {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--stemcells-rail-badge-width);
+  height: var(--stemcells-rail-badge-width);
+}
+[data-stemcells-gauge] > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+[data-stemcells-gauge-track],
+[data-stemcells-gauge-fill] {
+  fill: none;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+}
+[data-stemcells-gauge-track] {
+  stroke: var(--sc-faint);
+}
+[data-stemcells-gauge-figure] {
+  position: relative;
+  font-family: var(--sc-font-ui);
+  font-size: 0.5625rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+/* Where the plan has a model's own limit, its arc inside the plan's, and a smaller figure. */
+[data-stemcells-gauge-track][data-model],
+[data-stemcells-gauge-fill][data-model] {
+  stroke-width: 1.5;
+}
+[data-stemcells-gauge][data-model] > [data-stemcells-gauge-figure] {
+  font-size: 0.5rem;
+}
+
+/* The Machines face (battery/BatteryFace.tsx): a battery wider than a plate in the column's
+   head, drawn smaller to fit the rail's. The dot on its corner is ringed in what stands behind. */
+[data-stemcells-rail-plate][data-stemcells-machines] {
+  width: auto;
+  min-width: var(--stemcells-rail-plate);
+}
+[data-stemcells-battery],
+[data-stemcells-rail-plate] > [data-stemcells-battery] {
+  flex-shrink: 0;
+  width: 2.0625rem;
+  height: 1rem;
+  overflow: visible;
+  font-family: var(--sc-font-ui);
+}
+[data-stemcells-rail] [data-stemcells-rail-plate] > [data-stemcells-battery] {
+  width: 1.75rem;
+  height: 0.84375rem;
+}
+[data-stemcells-battery-pip] {
+  stroke: var(--sc-field);
+  stroke-width: 1.4;
+}
+[data-stemcells-rail-plate]:hover [data-stemcells-battery-pip] {
+  stroke: color-mix(in srgb, var(--sc-hot) 60%, var(--sc-field));
+}
+[data-stemcells-rail-plate][data-on="true"] [data-stemcells-battery-pip] {
+  stroke: var(--sc-hot);
+}
+
+/* The Machines card (Machines.tsx), on the plan card's frame, rows and bars (limits.css): a
+   machine a block, its battery and charge over its drives. */
+[data-stemcells-machines-list] {
+  display: flex;
+  flex-direction: column;
+}
+[data-stemcells-machine] {
+  display: flex;
+  flex-direction: column;
+  padding: 12px 2px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+[data-stemcells-machine]:first-child {
+  padding-top: 2px;
+  border-top: none;
+}
+[data-stemcells-machine][data-away] {
+  opacity: 0.6;
+}
+[data-stemcells-machine] > header {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  font-weight: 600;
+}
+[data-stemcells-machine] > header > span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-stemcells-machine] > header > small {
+  flex: none;
+  color: var(--sc-dim);
+  font-size: 12px;
+  font-weight: 400;
+}
+[data-stemcells-machine] > ul {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+[data-stemcells-machine] [data-stemcells-plans-used] {
+  font-weight: 400;
+}
+[data-stemcells-machine] [data-low] [data-stemcells-plans-used] {
+  font-weight: 600;
+}
+[data-stemcells-machine] [data-stemcells-plans-bar] {
+  color: var(--sc-dim);
+}
+[data-stemcells-machine] [data-stemcells-plans-bar] > i {
+  background: currentColor;
+}
+[data-stemcells-machine-free] {
+  align-self: flex-start;
+  margin-top: 10px;
+  padding: 5px 11px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--sc-needs-you) 18%, transparent);
+  font-size: 12px;
+  cursor: pointer;
+}
+[data-stemcells-machine-free]:hover {
+  background: color-mix(in srgb, var(--sc-needs-you) 28%, transparent);
+}
+[data-stemcells-machine-free]:disabled {
+  opacity: 0.6;
+}
+[data-stemcells-machines-phones] {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 2px;
+  padding: 0;
+  font-size: 12.5px;
+  list-style: none;
+}
+
+[data-stemcells-rail-tip-detail] {
+  color: var(--sc-dim);
+}

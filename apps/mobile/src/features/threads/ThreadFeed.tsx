@@ -1,3 +1,4 @@
+import * as Stemcells from "../../stemcells/upstream/seams/ThreadFeed";
 import { CollapsibleUserMessageBody } from "./CollapsibleUserMessageBody";
 import { msg, T, useGT, useLocale, useMessages } from "gt-react-native";
 import { m } from "../../i18n/messages";
@@ -2397,7 +2398,7 @@ function renderFeedEntry(
         <Animated.View
           // A prompt sits close to its own response; the answer's margin separates turns.
           className={cn("items-end", props.userMessageGrouping.groupedWithNext ? "mb-1" : "mb-2")}
-          {...(enterAnimated ? { entering: FadeInDown.duration(220) } : {})}
+          {...(enterAnimated ? { entering: Stemcells.entering(FadeInDown.duration(220)) } : {})}
         >
           {presentation.attribution === "t3code" ? (
             <Text className="mb-1 pr-1 font-t3-medium text-2xs text-foreground-muted opacity-60">
@@ -2412,10 +2413,16 @@ function renderFeedEntry(
               className={hasBubble ? "mb-2" : undefined}
               style={{ width: props.duoColumns ? "85%" : props.userBubbleMaxWidth }}
             >
+              <Stemcells.MessageImages
+                environmentId={props.environmentId}
+                attachments={attachments}
+                pending={entry.pendingMessage?.attachments}
+                onPressPreview={props.onPressPreview}
+              />
               <UserMessageMedia
                 messageId={message.id}
-                attachments={mediaAttachments}
-                pendingAttachments={pendingMedia}
+                attachments={Stemcells.withoutPictures(mediaAttachments)}
+                pendingAttachments={Stemcells.withoutPictures(pendingMedia)}
                 environmentId={props.environmentId}
                 maxWidth={props.userBubbleMaxWidth}
                 onPressPreview={props.onPressPreview}
@@ -2469,7 +2476,8 @@ function renderFeedEntry(
             >
               {presentation.attribution === "guest" ? <GuestBubbleTint /> : null}
               {foldRowId !== null ? (
-                <AgentMessageFoldHeader
+                <Stemcells.MailFold
+                  fallback={AgentMessageFoldHeader}
                   environmentId={senderRef?.environmentId ?? props.environmentId}
                   senderThreadId={senderRef?.threadId}
                   {...(message.linkedSender ? { senderTitle: message.linkedSender.title } : {})}
@@ -2678,7 +2686,7 @@ function renderFeedEntry(
             : "mb-1 px-1",
           hasWideBlock && "w-full",
         )}
-        {...(enterAnimated ? { entering: FadeIn.duration(220) } : {})}
+        {...(enterAnimated ? { entering: Stemcells.entering(FadeIn.duration(220)) } : {})}
       >
         {renderedText.trim().length > 0 ? (
           <MarkdownImageAvailableWidthContext value={props.markdownContentWidth}>
@@ -4404,7 +4412,7 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                 ) : null}
               </>
             }
-            ListFooterComponent={
+            ListFooterComponent={Stemcells.withAskAtEnd(
               props.pendingHandoff || props.statusLines?.length ? (
                 <>
                   {props.pendingHandoff ? (
@@ -4420,8 +4428,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                     <ThreadStatusLine key={line.key} line={line} iconColor={iconSubtleColor} />
                   ))}
                 </>
-              ) : null
-            }
+              ) : null,
+            )}
             contentContainerStyle={{
               ...(props.fitShortFeedToViewport ? { minHeight: "100%" } : {}),
               paddingTop: FEED_PADDING_TOP,

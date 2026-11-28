@@ -1,0 +1,23 @@
+{
+  "scene.rain": "There is no tab.",
+  "scene.pond": "Let's do something memorable.",
+  "moment.bits": "Seven bits. All of them.",
+  "moment.back": "Back. Nothing dropped.",
+  "moment.night": "The night shift is theirs.",
+  "moment.news": "{n} landed while you were out.",
+  "moment.many": "Talk to one. Run many.",
+  "moment.haul.one": "An hour of work. No questions asked.",
+  "moment.haul.many": "{n} hours of work. No questions asked.",
+  "moment.zipped": "Zipped into {base}.",
+  "moment.things.one": "One new file. Words became things.",
+  "moment.things.many": "{n} new files. Words became things.",
+  "moment.window.one": "Window's open. A Cell carried on.",
+  "moment.window.many": "Window's open. {n} Cells carried on.",
+  "moment.pages": "Same Cell, fewer pages.",
+  "stays.cant": "You can't {keys} me.",
+  "stays.respawn": "Nice try. I respawn.",
+  "stays.save": "I'm the save point. I stay.",
+  "stays.passive": "Immune to {keys}. It's a passive.",
+  "stays.hub": "No exit from the hub world.",
+  "stays.achievement": "Achievement unlocked: tried to close me."
+}

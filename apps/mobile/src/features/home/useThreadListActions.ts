@@ -10,7 +10,8 @@ import * as Haptics from "expo-haptics";
 import { msg } from "gt-react-native";
 import { useRef } from "react";
 
-import { withThreadDismissal } from "./thread-dismissal";
+import { toward } from "../../stemcells/home/hops";
+import { pinInPlace } from "../../stemcells/home/pins";
 import * as Dialog from "../../components/ui/Dialog";
 import { m } from "../../i18n/messages";
 import { scopedThreadKey } from "../../lib/scopedEntities";
@@ -172,7 +173,7 @@ function useThreadActionExecutor(
       }
       if (action === "unsettle") ThreadUndo.invalidate("settle", key);
       onStarted?.();
-      const result = await withThreadDismissal(
+      const result = await toward(action)(
         key,
         async () =>
           action === "unsettle"
@@ -404,7 +405,7 @@ export function useThreadListActions(): {
 
       selectionHaptic();
       const claim = ThreadUndo.begin("snooze", key);
-      const result = await withThreadDismissal(
+      const result = await toward("snooze")(
         key,
         () =>
           snoozeMutation({
@@ -457,7 +458,7 @@ export function useThreadListActions(): {
 
       selectionHaptic();
       ThreadUndo.invalidate("snooze", key);
-      const result = await withThreadDismissal(
+      const result = await toward("unsnooze")(
         key,
         () =>
           unsnoozeMutation({
@@ -512,7 +513,7 @@ export function useThreadListActions(): {
     // Pinning clears snooze, so older Settled or Snoozed undos would fight this pin.
     ThreadUndo.invalidate("settle", scopedThreadKey(thread.environmentId, thread.id));
     ThreadUndo.invalidate("snooze", scopedThreadKey(thread.environmentId, thread.id));
-    const result = await withThreadDismissal(
+    const result = await pinInPlace(
       scopedThreadKey(thread.environmentId, thread.id),
       () =>
         pinMutation({
@@ -549,7 +550,7 @@ export function useThreadListActions(): {
     selectionHaptic();
     const plan = ThreadUndo.planThreadUndo("unpin", thread);
     const claim = ThreadUndo.begin("pin", scopedThreadKey(thread.environmentId, thread.id));
-    const result = await withThreadDismissal(
+    const result = await pinInPlace(
       scopedThreadKey(thread.environmentId, thread.id),
       () =>
         unpinMutation({

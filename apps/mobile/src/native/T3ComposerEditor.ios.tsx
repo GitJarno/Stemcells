@@ -40,6 +40,7 @@ import {
 } from "./composerEditorRevision";
 import { DEFAULT_COMPOSER_ENTER_BEHAVIOR } from "../lib/composerEnterBehavior";
 import type { ComposerEditorProps, ComposerEditorSelection } from "./T3ComposerEditor.types";
+import { mediaChipLabel } from "../stemcells/upstream/attachments";
 
 const NATIVE_MODULE_NAME = "T3ComposerEditor";
 const EMPTY_SKILLS: NonNullable<ComposerEditorProps["skills"]> = [];
@@ -223,11 +224,14 @@ export function ComposerEditor({
               : model
                 ? model.label
                 : token.type === "context"
-                  ? `${token.label}${props.context?.records.some((record) => record.contextId === token.contextId) ? "" : " · unavailable"}`
+                  ? `${mediaChipLabel(record, props.context?.records) ?? token.label}${props.context?.records.some((record) => record.contextId === token.contextId) ? "" : " · unavailable"}`
                   : token.type === "citation"
                     ? token.value
                     : basename(token.value).normalize("NFC"),
-          detail: token.type === "context" ? composerChipSizeSuffix(record) : "",
+          detail:
+            token.type === "context" && !mediaChipLabel(record, props.context?.records)
+              ? composerChipSizeSuffix(record)
+              : "",
           iconUri: model ? modelChipIconUri(model) : contextChipIconUri(icon),
           tintsIcon: model ? modelChipIcon(model).tintsIcon : icon.kind === "chip",
         };

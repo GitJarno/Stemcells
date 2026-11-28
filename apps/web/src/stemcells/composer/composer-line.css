@@ -1,0 +1,261 @@
+/* The line over a Cell's composer: its own touches, scoped to it, so
+   loading this sheet never restyles upstream's banners. */
+
+/* The line is a ledge on the composer's box, as the Swift app's shelf was:
+   upstream's own tab (`ComposerBanner.Surface`, the stash's: its edge, its
+   corners, and its foot tucked under the box's top edge, cut off past the
+   seam), solid: its surface laid over the page, never glass, so nothing
+   scrolling behind reads through its words. It stands in from the box's
+   sides where upstream's tabs, banners and menus do (the shell's
+   --chat-composer-drawer-inset, which the line, outside the shell, doesn't
+   inherit: `composerStash.contract.test.ts`), so the stash's menu opens
+   over it edge to edge. The Cell stands on its top edge at its left end,
+   its farthest pixel where the name starts (`stand.ts`). */
+[data-stemcells-composer-line] {
+  --ledge-inset: 1.375rem;
+  --ledge-pad: var(--sc-space-md);
+}
+[data-stemcells-composer-line] .composer-line-roof {
+  padding-inline-start: calc(var(--ledge-inset) + var(--ledge-pad) + var(--cell-stands-in));
+}
+/* The Cell and its buds stand above the halo's top (`glow.css`), over the
+   transcript at full strength: a glow in the page's colour hugging each
+   figure's shape keeps it clear of the text behind it, and is nothing over
+   the bare page. Over the ledge the ledge covers it. */
+[data-stemcells-composer-line] .composer-line-roof .character {
+  filter: drop-shadow(0 0 var(--sc-figure-glow) var(--background))
+    drop-shadow(0 0 var(--sc-figure-glow) var(--background));
+}
+[data-stemcells-composer-line] .composer-line-ledge {
+  margin-inline: var(--ledge-inset);
+  margin-block-end: calc(-1 * var(--chat-composer-attachment-overlap));
+  padding: var(--sc-space-sm) var(--ledge-pad)
+    calc(var(--sc-space-sm) + var(--chat-composer-attachment-overlap));
+}
+[data-stemcells-composer-line] .composer-line-ledge::before {
+  background:
+    linear-gradient(var(--chat-composer-attached-surface), var(--chat-composer-attached-surface)),
+    var(--background);
+  backdrop-filter: none;
+}
+[data-stemcells-composer-line] .composer-line-row {
+  height: var(--sc-composer-line);
+}
+
+/* Done: the ledge takes the done green, the stage's colour in Aski's
+   roster, and Settle stands at its right end, before the stash. */
+[data-stemcells-composer-line][data-stage="done"] .composer-line-ledge::before {
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--sc-success) 14%, transparent),
+      color-mix(in srgb, var(--sc-success) 14%, transparent)
+    ),
+    linear-gradient(var(--chat-composer-attached-surface), var(--chat-composer-attached-surface)),
+    var(--background);
+}
+[data-stemcells-composer-line] .composer-line-settle {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sc-space-xs);
+  margin-inline-start: auto;
+  color: color-mix(in oklch, var(--sc-success) 70%, var(--foreground));
+  font-weight: 500;
+}
+[data-stemcells-composer-line] .composer-line-settle svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+[data-stemcells-composer-line]
+  .composer-line-settle
+  + .composer-line-stash-slot
+  .composer-line-stash {
+  margin-inline-start: var(--sc-space-sm);
+}
+
+/* The stash at the ledge's right end (`LineStash.tsx`): it never truncates.
+   What the chat is about gives way first, then the project. */
+[data-stemcells-composer-line] .composer-line-stash-slot {
+  display: contents;
+}
+[data-stemcells-composer-line] .composer-line-stash {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sc-space-xs);
+  margin-inline-start: auto;
+}
+[data-stemcells-composer-line] .composer-line-stash svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+[data-stemcells-composer-line] .composer-line-stash-word {
+  margin-inline-end: var(--sc-space-xs);
+}
+
+/* The Cell's name as a token in the Cell tone (--sc-peer), in the shape
+   every token takes: its plate 1.95 capitals tall with 0.36 of them each
+   side, its corner 0.3 of its height. A token is a wash of its tone at half
+   the skin's tint strength (--token-share), its edge the same share of the
+   tint edge. The name keeps most of the tone and leans to the page's ink,
+   so it reads on a light page and a dark one. */
+[data-stemcells-composer-line] .composer-line-name {
+  --token-share: 50%;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: calc(1cap * 1.95);
+  padding-inline: calc(1cap * 0.36);
+  border: 0.5px solid
+    color-mix(in srgb, var(--sc-peer) calc(var(--sc-tint-edge) * var(--token-share)), transparent);
+  border-radius: calc(1cap * 1.95 * 0.3);
+  background: color-mix(
+    in srgb,
+    var(--sc-peer) calc(var(--sc-tint-fill) * var(--token-share)),
+    transparent
+  );
+  color: color-mix(in oklch, var(--sc-peer) 70%, var(--foreground));
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+[data-stemcells-composer-line] .composer-line-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* What the line does, it does from its words: they are buttons that look
+   like the words they are, and brighten under the pointer. Its marks are
+   upstream's context strip's size. */
+[data-stemcells-composer-line] :is(.composer-line-name, .composer-line-act) {
+  cursor: pointer;
+}
+[data-stemcells-composer-line] .composer-line-act {
+  transition: color var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-stemcells-composer-line] :is(.composer-line-project, .composer-line-parent) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-xs);
+}
+[data-stemcells-composer-line] .composer-line-act:hover {
+  color: var(--foreground);
+}
+[data-stemcells-composer-line] button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+  border-radius: calc(1cap * 1.95 * 0.3);
+}
+/* The branch after the project, "· branch", its ⌄ where it opens
+   upstream's branch toolbar (`LineEnv.tsx`). A long branch keeps its end
+   (upstream's middle truncation) within 18 characters. */
+[data-stemcells-composer-line] .composer-line-env {
+  display: inline-flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--sc-space-xs);
+}
+[data-stemcells-composer-line] .composer-line-branch-name {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 18ch;
+}
+[data-stemcells-composer-line] .composer-line-env svg {
+  flex: none;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+[data-stemcells-composer-line][data-draft] .composer-line-env-dot {
+  display: none;
+}
+/* In its menu, a folder of repositories' checklist (upstream's composer
+   control) stands as one of upstream's panel rows over it, and the branch
+   its worktrees start from as a note under them. */
+[data-stemcells-env-menu] .composer-line-env-repositories > button {
+  width: 100%;
+  height: 2rem;
+  justify-content: flex-start;
+  gap: var(--sc-space-lg);
+  padding-inline: var(--sc-space-lg);
+  border-radius: var(--radius-lg);
+  font-size: 13px;
+  font-weight: 500;
+}
+[data-stemcells-env-menu] .composer-line-env-repositories > button svg {
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted-foreground);
+}
+[data-stemcells-env-menu] .composer-line-env-base {
+  padding: var(--sc-space-xs) var(--sc-space-lg) var(--sc-space-sm);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+
+[data-stemcells-composer-line] .composer-line-runs-on {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sc-space-xs);
+}
+[data-stemcells-composer-line] :is(.composer-line-runs-on, .composer-line-parent) svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+/* The ladder, by the pane's width. Words become marks: the project its
+   mark, the branch its mark, the stash its mark and count. Then what the
+   chat is about, the branch, where it runs and its parent go (a draft
+   keeps its branch, all its ledge holds), and the model in the composer
+   shows its mark alone (upstream folds its own controls into its overflow
+   before that). Last the project and the attach button go (dropping and
+   pasting still attach). The Cell, its name, the stash, the field and
+   send or stop stay at every width; at the last rung a long name ends in
+   an ellipsis before it pushes the stash off the ledge. */
+[data-stemcells-composer-line] :is(.composer-line-project-mark, .composer-line-branch-mark) {
+  display: none;
+}
+@container stemcells-pane (width <= 480px) {
+  [data-stemcells-composer-line]
+    :is(.composer-line-project-name, .composer-line-branch-name, .composer-line-stash-word) {
+    display: none;
+  }
+  [data-stemcells-composer-line] :is(.composer-line-project-mark, .composer-line-branch-mark) {
+    display: inline-flex;
+  }
+}
+@container stemcells-pane (width <= 240px) {
+  [data-stemcells-composer-line]
+    :is(
+      .composer-line-one-liner,
+      .composer-line-runs-on,
+      .composer-line-parent,
+      .composer-line-settle span
+    ) {
+    display: none;
+  }
+  [data-stemcells-composer-line]:not([data-draft]) .composer-line-env {
+    display: none;
+  }
+  [data-chat-composer-footer="true"] [data-chat-provider-model-picker-label] {
+    display: none;
+  }
+}
+@container stemcells-pane (width <= 200px) {
+  [data-stemcells-composer-line] .composer-line-project {
+    display: none;
+  }
+  [data-stemcells-composer-line] .composer-line-name {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+  /* By its icon: its label is in the person's language. */
+  [data-chat-composer-footer="true"] button:has(> .lucide-paperclip) {
+    display: none;
+  }
+  [data-chat-composer-footer="true"] [data-chat-provider-model-picker] {
+    min-width: 0;
+  }
+}

@@ -262,6 +262,7 @@ import {
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
 } from "@t3tools/provider-core/server/subagentProjection";
+import { compactThreshold } from "../../stemcells/compaction/claudeWindow.ts";
 
 export const CLAUDE_PROVIDER = ProviderDriverKind.make("claudeAgent");
 /** The query exited before the turn attached, so the prompt was never offered. */
@@ -294,10 +295,7 @@ function isClaudeEnvTruthy(value: string | undefined): boolean {
 }
 
 function claudeAutoCompactThreshold(autoCompactWindow: string, maxTokens: number | null) {
-  const windowTokens = Number(autoCompactWindow);
-  return windowTokens > 0 && (maxTokens === null || windowTokens < maxTokens)
-    ? { autoCompactThreshold: windowTokens - CLAUDE_AUTO_COMPACT_RESERVE_TOKENS }
-    : {};
+  return compactThreshold(autoCompactWindow, maxTokens, CLAUDE_AUTO_COMPACT_RESERVE_TOKENS);
 }
 
 function optionalClaudeUsageTokenCount(value: unknown): number | undefined {

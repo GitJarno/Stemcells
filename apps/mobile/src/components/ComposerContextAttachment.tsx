@@ -27,6 +27,7 @@ export function ComposerContextAttachment(props: {
   record: Extract<ComposerContextRecord, { attachmentId: string }>;
   environmentId?: EnvironmentId;
   attachment?: DraftComposerAttachment;
+  label?: string | undefined;
 }) {
   const gt = useGT();
   const { record, attachment } = props;
@@ -90,7 +91,7 @@ export function ComposerContextAttachment(props: {
       {record.kind === "image" && uri ? (
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel={gt("Preview {name}", { name: record.name })}
+          accessibilityLabel={gt("Preview {name}", { name: props.label ?? record.name })}
           onPress={() => setPreviewOpen(true)}
         >
           <Image
@@ -101,7 +102,7 @@ export function ComposerContextAttachment(props: {
             }
             style={{ width: "100%", height: 280 }}
             contentFit="contain"
-            accessibilityLabel={record.name}
+            accessibilityLabel={props.label ?? record.name}
           />
         </Pressable>
       ) : null}

@@ -75,6 +75,10 @@ import { cancelledBeforeStart } from "./RestartBackgroundNote.ts";
 import { contextBoundaryOrdinal } from "./contextBoundary.ts";
 import * as LegacyV1ThreadImporter from "./legacy/LegacyV1ThreadImporter.ts";
 import * as ServerSettings from "../serverSettings.ts";
+import {
+  moveCellsOffAskisInstance,
+  refuseAskisInstance,
+} from "../stemcells/upstream/askiInstance.ts";
 import { ThreadWorktreeRestore } from "../workspace/restoreMissingWorktree.ts";
 import { checkOutput, outputRequestProblem } from "./runOutput.ts";
 import { routineSpan } from "@t3tools/shared/observability";
@@ -370,10 +374,14 @@ export class ThreadManagementProviderInstanceDisabledError extends Schema.Tagged
   {
     projectId: ProjectId,
     instanceId: ProviderInstanceId,
+    reason: Schema.optional(Schema.String),
   },
 ) {
   override get message(): string {
-    return `Provider instance "${this.instanceId}" is disabled for project ${this.projectId}.`;
+    return (
+      this.reason ??
+      `Provider instance "${this.instanceId}" is disabled for project ${this.projectId}.`
+    );
   }
 }
 
@@ -502,6 +510,7 @@ export interface ThreadManagementServiceShape {
     readonly projectId: ProjectId;
     readonly commandId: CommandId;
     readonly instanceId: ProviderInstanceId;
+    readonly threadId?: ThreadId;
   }) => Effect.Effect<void, ThreadManagementProviderInstanceDisabledError>;
   readonly isProviderInstanceEnabledForProject: (input: {
     readonly projectId: ProjectId;
@@ -663,7 +672,11 @@ const make = Effect.gen(function* () {
                 Effect.orDie,
                 Effect.flatMap((current) =>
                   resolveProjectProviderInstanceEnabled(current, input.projectId, input.instanceId)
-                    ? Effect.void
+                    ? refuseAskisInstance(
+                        input,
+                        current,
+                        ThreadManagementProviderInstanceDisabledError,
+                      )
                     : new ThreadManagementProviderInstanceDisabledError({
                         projectId: input.projectId,
                         instanceId: input.instanceId,
@@ -812,6 +825,7 @@ const make = Effect.gen(function* () {
               projectId: projection.thread.projectId,
               commandId: command.commandId,
               instanceId: (command.modelSelection ?? projection.thread.modelSelection).instanceId,
+              threadId: command.threadId,
             }),
           ),
         );
@@ -846,10 +860,18 @@ const make = Effect.gen(function* () {
     }
   };
 
-  const dispatch: ThreadManagementServiceShape["dispatch"] = (command) =>
-    ensureCommandTranscripts(command).pipe(
-      Effect.andThen(assertDispatchTargetEnabled(command)),
-      Effect.andThen(orchestrator.dispatch(command)),
+  const moveOffAskisInstance = moveCellsOffAskisInstance({
+    thread: (threadId) => orchestrator.getThreadRecords(threadId, []),
+    settings: serverSettings.getSettings.pipe(Effect.orDie),
+    shells: () => orchestrator.getShellSnapshot(),
+  });
+
+  const dispatch: ThreadManagementServiceShape["dispatch"] = (input) =>
+    ensureCommandTranscripts(input).pipe(
+      Effect.andThen(moveOffAskisInstance(input)),
+      Effect.flatMap((command) =>
+        assertDispatchTargetEnabled(command).pipe(Effect.andThen(orchestrator.dispatch(command))),
+      ),
     );
 
   const getProjectThreadRecords: ThreadManagementServiceShape["getProjectThreadRecords"] = (

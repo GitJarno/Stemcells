@@ -208,5 +208,6 @@ export function fromRunner(name: string, run: Runner): ProviderTextGeneration {
     generateThreadTitle,
     generateReviewGuide,
     generateTranscriptionPostProcessing,
+    runLean: run,
   } satisfies ProviderTextGeneration;
 }

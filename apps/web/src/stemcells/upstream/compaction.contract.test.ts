@@ -1,0 +1,71 @@
+/**
+ * What the auto-compact window relies on in upstream's web: the Claude instance setting its row
+ * writes, the card and search it lives in, and the context bar it fills. A failure after a
+ * sync means the seam moved (`stemcells/seams.md`, Auto-compact window): fix `compaction/` or it.
+ */
+import { ClaudeSettings, ProviderDriverKind } from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { describe, expect, it } from "vite-plus/test";
+
+import providerInstanceCardSource from "../../components/settings/ProviderInstanceCard.tsx?raw";
+import { formatContextWindowCompactionMessage } from "../../components/chat/compaction.logic";
+import { providerClients } from "../../components/settings/providerDriverMeta";
+import { deriveProviderSettingsFields } from "../../components/settings/ProviderSettingsForm";
+import { searchSettings } from "../../components/settings/settingsSearch";
+import { deriveLatestContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
+import { towardCompaction } from "../compaction/meter";
+import { compactWindowIn, DEFAULT_COMPACT_WINDOW, MODEL_OWN_WINDOW } from "../compaction/windows";
+import { SUBSTITUTES } from "./substitutes/plugin";
+
+const decodeClaudeSettings = Schema.decodeSync(ClaudeSettings);
+
+describe("the auto-compact window's contracts with upstream's web", () => {
+  it("upstream's settings form leaves the window to the Cells' row", () => {
+    const claude = providerClients.get(ProviderDriverKind.make("claudeAgent"));
+    expect(claude).toBeDefined();
+    const keys = deriveProviderSettingsFields(claude!).map((field) => field.key);
+    expect(keys).not.toContain("autoCompactWindow");
+  });
+
+  it("an instance that names no window decodes empty, which the row reads as the default", () => {
+    expect(decodeClaudeSettings({}).autoCompactWindow).toBe("");
+    expect(compactWindowIn(decodeClaudeSettings({}))).toBe(DEFAULT_COMPACT_WINDOW);
+  });
+
+  it("upstream's schema takes every window the row writes", () => {
+    for (const window of ["300000", "750000", MODEL_OWN_WINDOW]) {
+      expect(decodeClaudeSettings({ autoCompactWindow: window }).autoCompactWindow).toBe(window);
+    }
+  });
+
+  it("a provider instance's Runtime section renders the row", () => {
+    expect(providerInstanceCardSource).toContain("<CompactWindowRow");
+  });
+
+  it("settings search finds the row by the words people use", () => {
+    for (const query of ["compaction", "auto compact", "autocompact", "context window"]) {
+      expect(searchSettings(query).map((item) => item.id)).toContain("cell-compact-window");
+    }
+  });
+
+  it("the context bar fills toward where the chat compacts", () => {
+    // Upstream's details panel gets the bar through a substitute that hands it
+    // `towardCompaction(usage)` (`substitutes/ThreadDetailsUsage.tsx`).
+    expect(SUBSTITUTES["apps/web/src/components/chat/ThreadDetailsUsage.tsx"]).toBe(
+      "ThreadDetailsUsage.tsx",
+    );
+    const snapshot = deriveLatestContextWindowSnapshot([], {
+      usedTokens: 233_500,
+      maxTokens: 1_000_000,
+      autoCompactThreshold: 467_000,
+      updatedAt: "2026-10-21T00:00:00.000Z",
+    });
+    expect(snapshot).not.toBeNull();
+    const usage = towardCompaction(snapshot!);
+    expect(usage.usedPercentage).toBe(50);
+    expect(usage.maxTokens).toBe(467_000);
+    expect(formatContextWindowCompactionMessage(usage.autoCompactThreshold)).toBe(
+      "Compacts automatically at about 467,000 tokens.",
+    );
+  });
+});

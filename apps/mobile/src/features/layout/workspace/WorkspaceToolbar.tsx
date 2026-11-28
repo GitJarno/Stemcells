@@ -21,6 +21,9 @@ import { useWorkspaceTabs } from "./WorkspaceTabsContext";
 import { shouldRestoreNativeSearch } from "./workspace-tabs-state";
 import { useFloatingWorkspaceTabs, useSidebarWorkspaceTabs } from "./useSystemWorkspaceTabBar";
 import { WorkspaceTabToolbarButtons } from "./WorkspaceSectionToolbar";
+import { oneBarFoot, searchStands } from "../../../stemcells/home/footSearch";
+import { useHomeScopeItems } from "../../../stemcells/home/scope";
+import { closesOnLeave } from "../../../stemcells/home/searchOnLeave";
 import { useWorkspaceCompose } from "./useWorkspaceCompose";
 
 const SEARCH_LABELS = {
@@ -52,6 +55,7 @@ export function WorkspaceToolbar(props: {
   const { layout, togglePrimarySidebar } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
   const searchRef = useRef<SearchBarCommands>(null);
+  const homeScope = useHomeScopeItems();
   const settingsMenu = useSettingsEnvironmentMenu();
   // The Settings list takes the selected tab's place, so search follows it.
   const selectedTab = workspace.settingsOpen ? "settings" : workspace.state.selectedTab;
@@ -63,13 +67,14 @@ export function WorkspaceToolbar(props: {
   // A retained tab slot stays mounted while another is shown.
   const isTabActive = (tab: typeof selectedTab) =>
     tab === "settings" ? tabActive : isListTabActive(tab);
-  const foldedSearch = deviceType === "duo-folded";
+  const foldedSearch = deviceType === "duo-folded" && !oneBarFoot(bottomSearch, selectedTab);
   const primaryColumn = use(NativePrimaryColumnContext);
   // UIKit hosts integrated search outside the sidebar's sliding content.
   // Mount it after native appearance so it cannot precede the pane's reveal.
   const searchVisible = foldedSearch
     ? tab.searchMode !== "resting"
-    : deviceType !== "duo-unfolded" || primaryColumn?.presented !== false;
+    : (deviceType !== "duo-unfolded" || primaryColumn?.presented !== false) &&
+      searchStands(bottomSearch, selectedTab, tab);
   const enterSearch = useCallback(() => {
     workspace.dispatch({
       type: "scroll",
@@ -150,7 +155,10 @@ export function WorkspaceToolbar(props: {
     <>
       <NativeStackScreenOptions
         optionsVersion={[selectedTab, tab.searchMode]}
-        listeners={{ transitionEnd: restoreSearch }}
+        listeners={{
+          transitionEnd: restoreSearch,
+          blur: () => closesOnLeave(tab) && cancelSearch(),
+        }}
         options={{
           // Without Liquid Glass, Settings keeps its search field out instead of a search button,
           // which would take the header's trailing items from the scope filter.
@@ -220,6 +228,7 @@ export function WorkspaceToolbar(props: {
               onPress={focusSearch}
             />
           )}
+          {selectedTab === "threads" ? homeScope : null}
         </Toolbar>
       )}
       <Toolbar placement="bottom">

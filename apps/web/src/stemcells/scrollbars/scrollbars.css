@@ -1,0 +1,34 @@
+/* No scroll bar draws anywhere in the app. Every scroller still scrolls, by
+   wheel, finger, keys or script, and the chat's one indicator is T3's ask
+   marks (scrollIndicator/). upstream/scrollbars.contract.test.ts pins what
+   this leans on in upstream.
+
+   scrollbar-width isn't inherited, so every element gets it. Important,
+   because upstream asks some scrollers for a thin bar in rules that outrank
+   this one (`.chat-markdown pre`). A width set here also turns Chromium's
+   ::-webkit-scrollbar rules off for the element, upstream's included. */
+* {
+  scrollbar-width: none !important;
+}
+
+/* Upstream's ScrollArea draws a bar of its own (Base UI's), and a corner. */
+[data-slot="scroll-area-scrollbar"],
+[data-slot="scroll-area-corner"] {
+  display: none;
+}
+
+/* A bar drawn as an ARIA scrollbar (the terminal's, over its canvas) is
+   seen only while it holds the keyboard's focus: it still scrolls by keys,
+   and focus must show. The hand passes through it to what it covers. */
+[role="scrollbar"]:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The diff and file-tree views draw in shadow roots this sheet doesn't
+   reach. Their bars' size is a property they read from the page, which
+   inherits into them: no size, no bar, and no gutter kept for one. */
+:root {
+  --diffs-scrollbar-gutter-override: 0px;
+  --trees-scrollbar-gutter-override: 0px;
+}

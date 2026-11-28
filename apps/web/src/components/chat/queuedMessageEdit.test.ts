@@ -16,7 +16,6 @@ import {
   type ComposerFileAttachment,
   type ComposerImageAttachment,
 } from "../../composerDraftStore";
-import { readAttachmentUpload, useAttachmentUploadStore } from "../../lib/attachmentUploadQueue";
 import { environmentContextRecord, responseContextRecord } from "../../lib/composerContextRecords";
 import { formatInlineContextReference } from "../../lib/composerContextReferences";
 import {
@@ -316,18 +315,14 @@ describe("queued message file edits", () => {
     ).toBeNull();
   });
 
-  it("does not overwrite a separate draft when the queued run leaves", () => {
+  it("keeps a separate draft and the edit after it when the queued run leaves", () => {
     const store = useComposerDraftStore.getState();
     store.setPrompt(threadTarget, "Separate draft");
+    store.setPrompt(editTarget, "Edited");
     store.addFiles(editTarget, [file]);
-    useAttachmentUploadStore.setState({
-      uploadsByImageId: {
-        [file.id]: { status: "ready", environmentId, attachmentId: uploadedFile.id },
-      },
-    });
-    expect(recoverQueuedMessageEdit({ ...originalMessage, originalText: "" })).toBe("discarded");
-    expect(store.getComposerDraft(threadTarget)?.prompt).toBe("Separate draft");
+    expect(recoverQueuedMessageEdit({ ...originalMessage, originalText: "" })).toBe("kept");
+    expect(store.getComposerDraft(threadTarget)?.prompt).toBe("Separate draft\n\nEdited");
+    expect(store.getComposerDraft(threadTarget)?.files.map(({ id }) => id)).toEqual([file.id]);
     expect(store.getComposerDraft(editTarget)).toBeNull();
-    expect(readAttachmentUpload(file.id)).toBeUndefined();
   });
 });

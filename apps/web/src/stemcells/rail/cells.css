@@ -1,0 +1,893 @@
+/* The left column as the Cells' line. Colours, radii, spaces and motion are
+   the design tokens. It sets `data-stemcells-column="cells"` on the root
+   while it shows. Its width is upstream's sidebar's: its rail resizes it, and
+   a double-click resets it. */
+
+:root {
+  --stemcells-cells-stage-height: 1.875rem;
+}
+
+/* Upstream's type scale, in rem so Settings › Interface size and ⌘± move the
+   column with the chat: titles at text-sm, the rest at text-xs. */
+[data-stemcells-cells] {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  color: var(--sc-text);
+  font-family: var(--sc-font-ui);
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+}
+/* The column is its stages' proxy (tabs/proxy.css), so two fingers swipe them from anywhere
+   on it; the proxy's frame lays the column out. */
+[data-stemcells-cells] > [data-stemcells-proxy-track] > [data-stemcells-proxy-frame] {
+  display: flex;
+  flex-direction: column;
+}
+
+/* The column's sky (Sky.tsx): one progress, 0 none to 1 night, that every layer reads; registered
+   so it transitions, and set from script, which times each turn. */
+@property --sky-night {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+/* Behind the head, as its ground: under everything in the column's frame, which is sticky, so
+   stacks its own. */
+[data-cells-sky] {
+  --sky-moves: 1;
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: calc(
+    var(--workspace-topbar-height) + var(--stemcells-rail-plate) + var(--sc-space-md) +
+      var(--sky-tail)
+  );
+  overflow: hidden;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-cells-sky] {
+    --sky-moves: 0;
+  }
+}
+[data-cells-sky-layer] {
+  position: absolute;
+  inset: 0;
+}
+[data-cells-sky-body] {
+  position: absolute;
+}
+/* A shooting star (Sky.tsx) rests unseen at the corner; its animation places and shows it. */
+[data-cells-sky-visitor] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+}
+
+[data-cells-top] {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--sc-space-xs);
+  padding: 0 var(--sc-space-md) var(--sc-space-md);
+}
+[data-cells-search] {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--sc-space-md);
+  min-width: 0;
+  height: var(--stemcells-rail-plate);
+  padding: 0 var(--sc-space-md);
+  border-radius: var(--sc-radius-card);
+  background: color-mix(in srgb, var(--sc-hot) 45%, transparent);
+  color: var(--sc-dim);
+  cursor: pointer;
+  transition: background-color var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-cells-search]:hover {
+  background: var(--sc-hot);
+  color: var(--sc-soft);
+}
+[data-cells-search] > svg {
+  width: var(--stemcells-rail-glyph);
+  height: var(--stemcells-rail-glyph);
+  flex-shrink: 0;
+}
+[data-cells-search] > kbd {
+  margin-inline-start: auto;
+  font-family: var(--sc-font-ui);
+  font-size: 0.75rem;
+  color: var(--sc-faint);
+}
+
+/* The head's row under the search: which project the column shows, quiet words with a menu on a
+   click, and at its end the capsule. */
+[data-cells-filter] {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--sc-space-xs);
+  padding: 0 var(--sc-space-md) var(--sc-space-xs) var(--sc-space-sm);
+}
+/* The capsule: the Machines face and the plan ring on one ground, each lit as a plate is. */
+[data-cells-capsule] {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 1px;
+  margin-inline-start: auto;
+  padding: 0.125rem;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--sc-hot) 45%, transparent);
+}
+[data-cells-capsule] > [data-stemcells-rail-plate] {
+  width: auto;
+  min-width: var(--stemcells-rail-badge-width);
+  height: var(--stemcells-rail-badge-width);
+  border-radius: 9999px;
+}
+[data-cells-capsule] > [data-stemcells-machines] {
+  padding-inline: 0.3125rem;
+}
+[data-cells-filter-pick] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.125rem var(--sc-space-sm);
+  border-radius: var(--sc-radius-chip);
+  color: var(--sc-dim);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  cursor: pointer;
+  transition:
+    background-color var(--sc-motion-flick-duration) var(--sc-motion-flick-easing),
+    color var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-cells-filter-pick]:hover,
+[data-cells-filter-pick][data-popup-open] {
+  background: color-mix(in srgb, var(--sc-hot) 60%, transparent);
+  color: var(--sc-text);
+}
+[data-cells-filter-pick]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sc-accent-ink);
+  outline: none;
+}
+[data-cells-filter-pick] > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-cells-filter-pick] > svg:last-child {
+  flex-shrink: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+/* The open stage fills the column between the top and the rows. The
+   others wait beside it on one strip, a swipe away (StagePager.tsx). */
+[data-cells-pages] {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: clip;
+}
+[data-cells-strip] {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+[data-cells-page] {
+  position: absolute;
+  inset: 0;
+  overflow-y: auto;
+  /* Up and down only: sideways, the swipe is the column's. */
+  overscroll-behavior-y: contain;
+  /* Rows fade out at the list's edges rather than meeting a cut: the top's fade grows as the
+     list leaves its top, the foot's as it nears its end, both read from the scroll itself. */
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    #000 var(--cells-page-top),
+    #000 calc(100% - var(--cells-page-foot)),
+    transparent
+  );
+  animation:
+    cells-page-top linear both,
+    cells-page-foot linear both;
+  animation-timeline: scroll(self block), scroll(self block);
+  animation-range:
+    0 var(--cells-page-fade),
+    calc(100% - var(--cells-page-fade)) 100%;
+}
+@property --cells-page-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --cells-page-foot {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+:root {
+  --cells-page-fade: 1.75rem;
+}
+@keyframes cells-page-top {
+  to {
+    --cells-page-top: var(--cells-page-fade);
+  }
+}
+@keyframes cells-page-foot {
+  from {
+    --cells-page-foot: var(--cells-page-fade);
+  }
+  to {
+    --cells-page-foot: 0px;
+  }
+}
+[data-cells-page][inert] {
+  pointer-events: none;
+}
+
+[data-cells-head] {
+  display: flex;
+  align-items: center;
+  padding: 0 var(--sc-space-lg) var(--sc-space-xs);
+  color: var(--sc-faint);
+  font-size: 0.75rem;
+}
+/* What holds the Cells under it, and until when: the reset drops to its own line when narrow. */
+[data-cells-holding] {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: var(--sc-space-sm);
+}
+[data-cells-head] > button {
+  margin-inline-start: auto;
+  color: var(--sc-dim);
+}
+[data-cells-head] > button:hover {
+  color: var(--sc-text);
+}
+
+[data-cells-rows] {
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--sc-space-sm) var(--sc-space-md);
+  list-style: none;
+}
+[data-cells-none] {
+  padding: var(--sc-space-md) var(--sc-space-lg);
+  color: var(--sc-faint);
+}
+/* Input's all-clear: what the clearing did, then a fact in quieter ink. */
+[data-cells-cleared] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-xs);
+  color: var(--sc-dim);
+}
+[data-cells-fact] {
+  color: var(--sc-faint);
+}
+/* A Cell's row folds away as it leaves its stage (Sleep, Wake), the lists'
+   leave (`motion/listMotion.ts`): its height and its light go together, once,
+   on the move's curve; with less motion it only fades. */
+[data-cells-row] {
+  display: grid;
+  grid-template-rows: 1fr;
+  list-style: none;
+  transition: opacity var(--sc-motion-recede-duration) var(--sc-motion-recede-easing);
+}
+@media (prefers-reduced-motion: no-preference) {
+  [data-cells-row] {
+    transition:
+      grid-template-rows var(--sc-motion-recede-duration) var(--sc-motion-recede-easing),
+      opacity var(--sc-motion-recede-duration) var(--sc-motion-recede-easing);
+  }
+}
+[data-cells-row-fold] {
+  min-height: 0;
+}
+[data-cells-row][data-leaving] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+[data-cells-row][data-leaving] > [data-cells-row-fold] {
+  overflow: clip;
+}
+/* One line: the Cell, its project's mark, the title, and how long it has
+   been like this. */
+[data-cells-open] {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-sm);
+  width: 100%;
+  /* Room between rows, so each glow ends before the next begins. */
+  padding: 0.4375rem var(--sc-space-md);
+  border-radius: var(--sc-radius-card);
+  text-align: start;
+  cursor: pointer;
+}
+[data-cells-open]:hover,
+[data-cells-open]:focus-within {
+  background: color-mix(in srgb, var(--sc-hot) 60%, transparent);
+}
+[data-cells-open]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sc-accent-ink);
+  outline: none;
+}
+[data-cells-row-title] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* Asleep: no light, and quieter words. */
+[data-cells-open]:not([data-light]) [data-cells-row-title] {
+  color: var(--sc-soft);
+}
+[data-cells-row-project] {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+}
+[data-cells-row-end] {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  min-width: 2rem;
+  color: var(--sc-faint);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+[data-cells-row-age] {
+  white-space: nowrap;
+  transition: opacity var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+/* Sleep or Wake takes the time's place while the row is pointed at, as upstream's Settle. */
+[data-cells-act] {
+  position: absolute;
+  inset-block: -0.25rem;
+  inset-inline-end: -0.25rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.375rem;
+  border-radius: var(--sc-radius-chip);
+  color: var(--sc-dim);
+  opacity: 0;
+  pointer-events: none;
+  cursor: pointer;
+  transition:
+    opacity var(--sc-motion-flick-duration) var(--sc-motion-flick-easing),
+    color var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-cells-act] > svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+[data-cells-act]:hover {
+  color: var(--sc-text);
+}
+[data-cells-open]:hover [data-cells-act],
+[data-cells-act]:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+[data-cells-open]:hover [data-cells-row-age],
+[data-cells-open]:has([data-cells-act]:focus-visible) [data-cells-row-age] {
+  opacity: 0;
+}
+
+/* An awake row's status: T3's icon in a place of its own, kept when empty,
+   and the time right-aligned in three even-width characters, so icons stand
+   in one column and times end together, whether "2m", "12m" or "23h". */
+[data-light] [data-cells-row-age] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3125rem;
+}
+[data-cells-row-status] {
+  display: inline-grid;
+  place-items: center;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+[data-cells-row-status] svg {
+  width: 100%;
+  height: 100%;
+}
+[data-light] [data-cells-row-time] {
+  min-width: 3ch;
+  font-family: var(--sc-font-mono);
+  text-align: end;
+}
+
+/* An awake row's light: only a flying Cell's row is lit, a field of its
+   provider's tone in the row's own shape with the band crossing it, the
+   sense of work going on. Its icon and time already say the rest, so asking
+   and landed rows stay dark. The field stands a little in from the row's top
+   and bottom, so two lit rows never meet. The tone is typed, so a recolour
+   fades. */
+@property --cells-row-tone {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+[data-cells-open][data-light] {
+  position: relative;
+  isolation: isolate;
+  transition: --cells-row-tone var(--sc-motion-fade-duration) var(--sc-motion-fade-easing);
+}
+/* The light clips its band, never the Cell, which may hop out of its box. */
+[data-cells-light] {
+  position: absolute;
+  inset: var(--cells-field-inset) 0;
+  z-index: -1;
+  overflow: clip;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--cells-row-tone) 13%, transparent);
+  pointer-events: none;
+  transition: opacity var(--sc-motion-fade-duration) var(--sc-motion-fade-easing);
+}
+[data-light]:not([data-light="flying"]) > [data-cells-light] {
+  opacity: 0;
+}
+[data-cells-row][data-leaving] [data-cells-light] {
+  opacity: 0;
+}
+/* The band while the Cell flies, crossing on the composer's beat; only its
+   transform moves (`RowBand` in Cells.tsx). At rest it waits off the row. */
+[data-cells-band] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in srgb, var(--cells-row-tone) 28%, transparent),
+    transparent
+  );
+  transform: translateX(-100vw);
+}
+/* A row entering its stage blooms once (`rowMotion.ts` animates
+   `--cells-bloom`): a light over the row's own, then gone. Asleep's rows wear
+   no light of their own, so theirs is the accent's. */
+@property --cells-bloom {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+[data-cells-open] {
+  /* Where a lit row's field stands in from its top and bottom: dark between two. */
+  --cells-field-inset: 2px;
+  position: relative;
+  isolation: isolate;
+}
+[data-cells-open]::before {
+  content: "";
+  position: absolute;
+  inset: var(--cells-field-inset) 0;
+  z-index: -1;
+  border-radius: inherit;
+  /* The row's own field, a little stronger: it settles to the light's level. */
+  background: color-mix(in srgb, var(--cells-bloom-tone) 24%, transparent);
+  opacity: var(--cells-bloom);
+  pointer-events: none;
+  --cells-bloom-tone: var(--cells-row-tone);
+}
+[data-cells-open]:not([data-light])::before {
+  --cells-bloom-tone: var(--sc-accent);
+}
+/* A planned row (Planned.tsx): Aski's plan puts it at Awake's top before the machine lists
+   its Cell. Its Cell condenses in its own box through the spawn's glyphs, which ride with the
+   row as later arrivals push it down. */
+[data-cells-row-cell] {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+[data-cells-row-cell] > .sc-spawn-glyphs-in {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  fill: var(--sc-text);
+  font-family: var(--sc-font-mono);
+  pointer-events: none;
+}
+/* Its birth words, between its project's mark and its title: the Cell's name, then its model
+   and effort as a quiet chip in neutral ink. They stay a while once the Cell is listed, then
+   fade, and the title takes their place. */
+[data-cells-birth] {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--sc-space-sm);
+  transition: opacity var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-cells-birth][data-leaving] {
+  opacity: 0;
+  transition: opacity var(--sc-motion-leave-duration) var(--sc-motion-leave-easing);
+}
+[data-cells-birth-name] {
+  font-weight: 500;
+  white-space: nowrap;
+}
+[data-cells-birth-chip] {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0 0.3125rem;
+  border-radius: var(--sc-radius-chip);
+  box-shadow: inset 0 0 0 1px var(--sc-hairline);
+  color: var(--sc-dim);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  white-space: pre;
+  --cells-settle-ink: var(--sc-dim);
+}
+/* While its line says its birth a row shows no time: its light says it flies, and the words
+   need the room. What fits is chosen by the row's own width, the title always: then the model
+   (not in the narrowest column), its effort, and the name, as the column is drawn wider. */
+[data-cells-row][data-born] {
+  container-type: inline-size;
+  /* A container's track no longer takes the row's width from its words. */
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-cells-row][data-born] [data-cells-row-end] {
+  display: none;
+}
+@container (max-width: 20.5rem) {
+  [data-cells-birth-name] {
+    display: none;
+  }
+}
+@container (max-width: 17.5rem) {
+  [data-cells-birth-effort] {
+    display: none;
+  }
+}
+@container (max-width: 13.5rem) {
+  [data-cells-birth-chip] {
+    display: none;
+  }
+}
+/* Its birth words gone, the title glides into their place (`useTitleGlide`), and only then its time shows. */
+[data-cells-row][data-was-born] [data-cells-row-end] {
+  transition: opacity var(--sc-motion-fade-duration) var(--sc-motion-fade-easing)
+    var(--sc-motion-recede-duration);
+  @starting-style {
+    opacity: 0;
+  }
+}
+/* Its light comes as the machine lists it, rather than standing there at once. */
+[data-cells-row][data-born] [data-cells-light] {
+  @starting-style {
+    opacity: 0;
+  }
+}
+/* The line settles out of glyphs (`settleLine`): while a part settles, script writes what it
+   shows into `data-settling` a beat apart, drawn here over the part's own words, which keep
+   their room unseen. What has settled is a prefix of the words, so no letter moves as it lands. */
+[data-cells-open] {
+  --cells-settle-ink: var(--sc-text);
+}
+[data-settling] {
+  position: relative;
+  overflow: clip;
+  color: transparent;
+}
+[data-settling]::after {
+  content: attr(data-settling);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  color: var(--cells-settle-ink);
+  white-space: pre;
+  pointer-events: none;
+}
+[data-cells-row-project][data-settling] > * {
+  visibility: hidden;
+}
+[data-cells-row-project][data-settling]::after {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--sc-font-mono);
+}
+[data-cells-birth-chip]:has(> [data-settling=""]:first-child) {
+  visibility: hidden;
+}
+[data-cells-more] {
+  padding: var(--sc-space-sm) var(--sc-space-md);
+  color: var(--sc-faint);
+  font-size: 0.75rem;
+}
+[data-cells-more]:hover {
+  color: var(--sc-dim);
+}
+
+/* The stages, each a row with its count; the open one is lit, as a tab on
+   the strip. */
+[data-cells-stages] {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  padding: var(--sc-space-xs) var(--sc-space-sm);
+  border-top: 1px solid var(--sc-hairline);
+}
+/* The undo line (UndoLine.tsx) stands over the list's foot, so nothing moves under it. */
+[data-cells-undo] {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 100%;
+  /* Its words start where the stages' labels do. */
+  padding-inline: calc(var(--sc-space-sm) + var(--sc-space-md));
+  background: var(--sidebar);
+}
+[data-cells-stage] {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-sm);
+  height: var(--stemcells-cells-stage-height);
+  padding: 0 var(--sc-space-md);
+  border-radius: var(--sc-radius-card);
+  color: var(--sc-soft);
+  cursor: pointer;
+  transition:
+    background-color var(--sc-motion-flick-duration) var(--sc-motion-flick-easing),
+    color var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-cells-stage]:hover {
+  background: color-mix(in srgb, var(--sc-hot) 60%, transparent);
+}
+[data-cells-stage][data-open="true"] {
+  background: var(--sc-hot);
+  color: var(--sc-text);
+}
+[data-cells-stage]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sc-accent-ink);
+  outline: none;
+}
+/* Each stage's mark, in its colour as T3 marks a thread's status. */
+[data-cells-stage-mark] {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+}
+span[data-cells-stage-mark]::before {
+  content: "";
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+[data-cells-stage="needs"] [data-cells-stage-mark] {
+  color: var(--sc-input);
+}
+[data-cells-stage="awake"] [data-cells-stage-mark] {
+  color: var(--sc-working);
+}
+[data-cells-stage="asleep"] [data-cells-stage-mark] {
+  color: var(--sc-dim);
+}
+[data-cells-stage-held] {
+  margin-inline-start: auto;
+  color: var(--sc-faint);
+  font-size: 0.75rem;
+}
+[data-cells-stage-held] + [data-cells-stage-count] {
+  margin-inline-start: var(--sc-space-sm);
+}
+[data-cells-stage-count] {
+  min-width: 1.5ch;
+  margin-inline-start: auto;
+  color: var(--sc-dim);
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+[data-cells-stage="asleep"]:not([data-open="true"]) {
+  color: var(--sc-dim);
+}
+
+[data-cells-foot] {
+  display: flex;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sc-space-xs);
+  padding: var(--sc-space-xs) var(--sc-space-sm) var(--sc-space-md);
+}
+[data-cells-foot-gap] {
+  flex: 1;
+}
+
+/* Stemcells' own update and its providers', between the stages and the foot
+   while there's one to take: a gift in the accent's ink, how many changes it
+   brings, and once it's on its way, how far, or what it waits for. */
+[data-cells-better] {
+  flex-shrink: 0;
+  padding: var(--sc-space-xs) var(--sc-space-sm) 0;
+}
+[data-cells-better-open] {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: var(--sc-space-sm);
+  row-gap: 0.125rem;
+  width: 100%;
+  padding: var(--sc-space-sm) var(--sc-space-md);
+  border-radius: var(--sc-radius-card);
+  background: color-mix(in srgb, var(--sc-accent-ink) 12%, transparent);
+  color: var(--sc-text);
+  text-align: start;
+  cursor: pointer;
+  transition: background-color var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-cells-better-open]:hover,
+[data-cells-better-open][data-popup-open] {
+  background: color-mix(in srgb, var(--sc-accent-ink) 20%, transparent);
+}
+[data-cells-better-open]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--sc-accent-ink);
+  outline: none;
+}
+[data-cells-better-open] > svg {
+  width: var(--stemcells-rail-glyph);
+  height: var(--stemcells-rail-glyph);
+  color: var(--sc-accent-ink);
+}
+[data-cells-better-words] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-cells-better-count] {
+  color: var(--sc-accent-ink);
+  font-variant-numeric: tabular-nums;
+}
+[data-cells-better-detail],
+[data-cells-better-bar] {
+  grid-column: 2 / -1;
+}
+[data-cells-better-detail] {
+  color: var(--sc-dim);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+[data-cells-better-bar] {
+  height: 2px;
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--sc-hairline);
+}
+/* Moves only when the download says it got further. */
+[data-cells-better-bar] > span {
+  display: block;
+  height: 100%;
+  background: var(--sc-accent-ink);
+  transform-origin: left;
+  transition: transform var(--sc-motion-fade-duration) var(--sc-motion-fade-easing);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-cells-better-bar] > span {
+    transition: none;
+  }
+}
+/* What got better (UpdateBanner.tsx): a title, then each provider's step and
+   each change as a row that opens its pull request, then the one action. */
+[data-better] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-sm);
+  width: min(20rem, calc(100vw - 2rem));
+}
+[data-better-title] {
+  padding: 0 var(--sc-space-sm);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+[data-better-list] {
+  display: flex;
+  flex-direction: column;
+  max-height: min(24rem, calc(100vh - 12rem));
+  overflow-y: auto;
+}
+[data-better-item] {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sc-space-sm);
+  padding: var(--sc-space-xs) var(--sc-space-sm);
+  border-radius: var(--sc-radius-chip);
+  color: var(--sc-soft);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  text-decoration: none;
+  transition:
+    background-color var(--sc-motion-flick-duration) var(--sc-motion-flick-easing),
+    color var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-better-item] > span {
+  flex: 1;
+  min-width: 0;
+}
+/* The arrow says where a row goes, only once it's pointed at. */
+[data-better-item] > svg {
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: 0.1875rem;
+  opacity: 0;
+  transition: opacity var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+a[data-better-item]:hover,
+a[data-better-item]:focus-visible {
+  background: var(--sc-hot);
+  color: var(--sc-text);
+  outline: none;
+}
+a[data-better-item]:hover > svg,
+a[data-better-item]:focus-visible > svg {
+  opacity: 1;
+}
+/* A provider's step, from the version it runs to the one its installer takes. */
+[data-better-version] {
+  color: var(--sc-dim);
+  font-variant-numeric: tabular-nums;
+}
+[data-better-more] {
+  padding: 0 var(--sc-space-sm);
+  color: var(--sc-dim);
+  font-size: 0.75rem;
+}
+[data-better-act] {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--sc-space-sm);
+  padding: var(--sc-space-sm) var(--sc-space-sm) var(--sc-space-xs);
+  border-top: 1px solid var(--sc-hairline);
+}
+/* Matches the list's width, so a long reason wraps rather than widening the popover. */
+[data-better-note] {
+  max-width: min(20rem, calc(100vw - 2rem));
+  color: var(--sc-dim);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+/* A Cell on its way from one stage to the next (Hops.tsx): drawn over the
+   page, placed by its own transform. */
+[data-cells-hop] {
+  display: flex;
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  pointer-events: none;
+  will-change: transform;
+}
+/* A leaping Cell open-eyed, then shut-eyed past its top (Hops.tsx): one
+   over the other, each shown in turn. */
+[data-cells-hop-eyes] {
+  display: flex;
+}
+[data-cells-hop-eyes] + [data-cells-hop-eyes] {
+  position: absolute;
+  inset: 0;
+}

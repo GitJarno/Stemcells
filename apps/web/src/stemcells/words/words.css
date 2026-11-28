@@ -1,0 +1,389 @@
+/* The composer's ink (`plugin.ts`): the words it read, on the editor's own
+   text. Scoped to editors the plugin joined, so loading this sheet never
+   restyles another composer. */
+
+/* A word the composer read wears the house token plate (`composer-line.css`
+   has its shape and tint share), drawn round the glyphs without moving
+   them: an inline box's block padding and its box-shadow never change the
+   line, so a word never moves when it is read and the caret never drifts.
+   The plate reaches past the word by a third of a space, so it never meets
+   the next word, and rises within the line's leading, so plates on
+   adjacent lines never touch. The edge is an outline round the plate.
+   Neutral by default: colour is state. */
+[data-stemcells-words] .sc-word,
+:is(.sc-readout, .sc-readout-pop) .sc-word,
+.sc-word-flight {
+  --token-share: 50%;
+  --token-tone: var(--sc-text);
+  --token-reach: 0.08em;
+  --token-rise: 0.08em;
+  --token-wash: color-mix(
+    in srgb,
+    var(--token-tone) calc(var(--sc-tint-fill) * var(--token-share)),
+    transparent
+  );
+  --token-edge: color-mix(
+    in srgb,
+    var(--token-tone) calc(var(--sc-tint-edge) * var(--token-share)),
+    transparent
+  );
+  padding-block: var(--token-rise);
+  border-radius: calc(1cap * 1.95 * 0.3);
+  background-color: var(--token-wash);
+  box-shadow: 0 0 0 var(--token-reach) var(--token-wash);
+  outline: 0.5px solid var(--token-edge);
+  outline-offset: var(--token-reach);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* A place is a where you could open: it adds an underline. */
+[data-stemcells-words] .sc-word-place,
+:is(.sc-readout, .sc-readout-pop) .sc-word-place {
+  text-decoration: underline 1px var(--sc-place);
+  text-underline-offset: 0.2em;
+}
+
+/* A live Cell's name, in Aski's chat, in the Cell tone. */
+[data-stemcells-words] .sc-word-cell {
+  --token-tone: var(--sc-peer);
+  color: color-mix(in oklch, var(--sc-peer) 70%, var(--foreground));
+}
+
+/* A model whose provider can't start a Cell now. */
+[data-stemcells-words] .sc-word-warn {
+  outline-color: var(--sc-warning);
+}
+
+/* A project only mentioned: a quiet dotted underline, no plate. */
+[data-stemcells-words] .sc-word-quiet {
+  text-decoration: underline dotted 1px var(--sc-mute);
+  text-underline-offset: 0.22em;
+}
+
+/* "Heard you": the accent blooms once when a word is first read (the wash
+   at the tint's edge strength, the edge in full) and goes back to neutral. The plugin keeps a moving word's bloom at its age. */
+@media (prefers-reduced-motion: no-preference) {
+  [data-stemcells-words] .sc-word-caught {
+    animation: sc-word-caught 600ms var(--sc-motion-fade-easing) both;
+  }
+}
+
+@keyframes sc-word-caught {
+  from {
+    --bloom-wash: color-mix(
+      in srgb,
+      var(--sc-accent) calc(var(--sc-tint-edge) * 100%),
+      transparent
+    );
+    background-color: var(--bloom-wash);
+    box-shadow: 0 0 0 var(--token-reach) var(--bloom-wash);
+    outline-color: var(--sc-accent);
+  }
+}
+
+/* The rest of a name Tab would write, and the key that writes it. */
+[data-stemcells-words] .sc-word-ghost {
+  color: var(--sc-mute);
+  pointer-events: none;
+  user-select: none;
+}
+
+[data-stemcells-words] .sc-word-ghost-key {
+  margin-inline-start: 0.5em;
+  color: var(--sc-faint);
+}
+
+/* A word on its way to the control it set (`flight.ts`): the plate in
+   flight, over everything, never in the way. */
+.sc-word-flight {
+  position: fixed;
+  z-index: 60;
+  color: var(--foreground);
+  white-space: pre;
+  pointer-events: none;
+}
+
+/* While its word is on the way, a control's new value waits for it, gone
+   at once, then settles in as the word lands (`driver.ts`). */
+[data-draft-project-trigger][data-stemcells-from-words],
+[data-chat-provider-model-picker][data-stemcells-from-words]
+  [data-chat-provider-model-picker-label],
+[data-composer-shortcut~="composer.effort"][data-stemcells-from-words]
+  [data-composer-control-label] {
+  transition: opacity var(--sc-motion-settle-duration) var(--sc-motion-settle-easing);
+}
+
+[data-draft-project-trigger][data-stemcells-landing],
+[data-chat-provider-model-picker][data-stemcells-landing] [data-chat-provider-model-picker-label],
+[data-composer-shortcut~="composer.effort"][data-stemcells-landing] [data-composer-control-label] {
+  opacity: 0;
+  transition: none;
+}
+
+/* A control the words set (the hero's project, a picker) says so: its
+   value wears the token plate, as the word does. */
+[data-draft-project-trigger][data-stemcells-from-words],
+[data-chat-provider-model-picker][data-stemcells-from-words]
+  [data-chat-provider-model-picker-label],
+[data-composer-shortcut~="composer.effort"][data-stemcells-from-words]
+  [data-composer-control-label] {
+  --token-share: 50%;
+  --token-reach: 0.08em;
+  --token-wash: color-mix(
+    in srgb,
+    var(--sc-text) calc(var(--sc-tint-fill) * var(--token-share)),
+    transparent
+  );
+  border-radius: calc(1cap * 1.95 * 0.3);
+  background-color: var(--token-wash);
+  box-shadow: 0 0 0 var(--token-reach) var(--token-wash);
+  outline: 0.5px solid
+    color-mix(in srgb, var(--sc-text) calc(var(--sc-tint-edge) * var(--token-share)), transparent);
+  outline-offset: var(--token-reach);
+}
+
+/* A read word's menu: under the word, never wider than the composer. */
+.sc-word-menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 10rem;
+  padding: var(--sc-space-xs);
+  overflow-y: auto;
+  border: 1px solid var(--sc-edge);
+  border-radius: var(--sc-radius-card);
+  background: var(--sc-raised);
+  color: var(--sc-text);
+  font-size: var(--text-sm, 0.875rem);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.24);
+}
+
+.sc-word-menu-item {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-sm);
+  padding: var(--sc-space-xs) var(--sc-space-md);
+  border-radius: var(--sc-radius-chip);
+  color: var(--sc-soft);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.sc-word-menu-item:hover {
+  background: var(--sc-hot);
+  color: var(--sc-text);
+}
+
+.sc-word-menu-item[data-current] {
+  color: var(--sc-text);
+}
+
+.sc-word-menu-item[data-rule] {
+  margin-top: var(--sc-space-xs);
+  border-top: 1px solid var(--sc-hairline);
+  border-radius: 0;
+  padding-top: var(--sc-space-sm);
+}
+
+.sc-word-menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sc-word-menu-mark,
+.sc-word-menu-check {
+  display: inline-flex;
+  flex: none;
+  color: var(--sc-dim);
+}
+
+/* Several Cells: the words read back as one sentence (`Readout.tsx`), in
+   the model picker's place in the controls row. A typed word wears its
+   plate and opens its menu; a default is dim. When the row can't hold the
+   sentence beside its other controls at full size, it folds to its places
+   (`Readout.tsx`), and it is never narrower than its count and caret. */
+.sc-readout {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  min-width: calc(var(--sc-readout-least, 0px) + var(--sc-space-xs) + 1em);
+  color: var(--sc-soft);
+  font-size: var(--text-sm, 0.875rem);
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+.sc-readout-head {
+  flex: none;
+}
+
+/* Its padding keeps a last token's plate inside what it clips. */
+.sc-readout-sentence {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding-inline-end: 0.1em;
+  overflow: hidden;
+}
+
+/* Folded, the sentence leaves the row, unseen, to be measured. */
+.sc-readout[data-folded] .sc-readout-sentence {
+  position: absolute;
+  inset-inline-start: 0;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* Folded: the places, standing for the sentence, open it whole. */
+.sc-readout-fold {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  gap: var(--sc-space-xs);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sc-readout-places {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sc-readout-caret {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  opacity: 0.6;
+}
+
+.sc-readout-pop {
+  position: fixed;
+  z-index: 50;
+  margin-bottom: var(--sc-space-xs);
+  padding: var(--sc-space-sm) var(--sc-space-md);
+  border: 1px solid var(--sc-edge);
+  border-radius: var(--sc-radius-card);
+  background: var(--sc-raised);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.24);
+  color: var(--sc-soft);
+  font-size: var(--text-sm, 0.875rem);
+  line-height: 1.7;
+}
+
+/* A token here is a button: its plate takes the glyphs' height, as a
+   word's in the text does, not the line's. */
+:is(.sc-readout, .sc-readout-pop) .sc-word {
+  padding-inline: 0;
+  border: 0;
+  color: var(--sc-text);
+  font: inherit;
+  line-height: normal;
+  cursor: pointer;
+}
+
+.sc-readout-default,
+.sc-readout-share {
+  color: var(--sc-mute);
+}
+
+.sc-readout-total {
+  color: var(--sc-text);
+}
+
+/* Past the most Cells: the count wears the warning edge, and says so. */
+.sc-readout-total[data-over] {
+  border-radius: var(--sc-radius-chip);
+  outline: 1px solid var(--sc-warning);
+  outline-offset: 0.08em;
+}
+
+.sc-readout-warning {
+  color: var(--sc-warning);
+}
+
+/* A place Aski picked for an open Cell: neither your word nor a default. */
+.sc-readout-aski {
+  color: var(--sc-accent-ink);
+}
+
+/* A plan running short, in the rail ring's tones (rail/PlanRing.tsx). */
+.sc-readout-limit[data-tone="low"],
+.sc-readout-fold[data-tone="low"] .sc-readout-caret {
+  color: var(--sc-needs-you);
+}
+.sc-readout-limit[data-tone="out"],
+.sc-readout-fold[data-tone="out"] .sc-readout-caret {
+  color: var(--sc-error);
+}
+
+/* Folded, the caret keeps a plan's tone when its note is cut short. */
+.sc-readout-fold[data-tone] .sc-readout-caret {
+  opacity: 1;
+}
+
+/* Send carries the count, so Enter visibly starts 3. */
+button[type="submit"][data-stemcells-cells] {
+  width: auto;
+  gap: var(--sc-space-xs);
+  padding-inline: var(--sc-space-sm);
+}
+
+button[type="submit"][data-stemcells-cells]::before {
+  content: attr(data-stemcells-cells);
+  font-size: var(--text-sm, 0.875rem);
+  font-variant-numeric: tabular-nums;
+}
+
+button[type="submit"][data-stemcells-over] {
+  box-shadow: 0 0 0 1.5px var(--sc-warning);
+}
+
+/* The hero names every place the words start Cells in (heroPlaces.ts), in
+   the page's ink, as the draft's own project shows in its picker. */
+[data-stemcells-hero-place] {
+  color: var(--sc-content-strong-ink);
+  font-weight: 500;
+}
+
+/* The spawn's layer over the page (`spawn/play.ts`): the sent words'
+   letters, each Cell's stream of readout words, and the glyphs they
+   condense into over the Cell's box. No pointer meets it. */
+.sc-spawn-layer {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.sc-spawn-letter {
+  position: absolute;
+  white-space: pre;
+  will-change: transform, opacity;
+}
+
+/* Aski's copy (aski/copies.ts): placed by its middle, moved on the compositor. */
+.sc-aski-copy {
+  position: absolute;
+  /* Centred on where it stands, as its flight's keyframes centre it. */
+  transform: translate(-50%, -50%);
+  will-change: transform, opacity;
+}
+
+.sc-spawn-glyphs {
+  position: absolute;
+  overflow: visible;
+  fill: var(--sc-text);
+  font-family: var(--sc-font-mono);
+}

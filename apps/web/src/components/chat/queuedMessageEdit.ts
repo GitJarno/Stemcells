@@ -132,10 +132,7 @@ export function recoverQueuedMessageEdit(input: {
       !Equal.equals(draft?.replyTo ?? null, input.originalReplyTo) ||
       (draft !== null &&
         (draft.prompt !== input.originalText || draft.images.length > 0 || draft.files.length > 0)),
-    // A cleared edit has nothing to put back, so it can only be discarded.
-    threadDraftEmpty:
-      composerDraftHasUserContent(recoveredDraft) &&
-      !composerDraftHasUserContent(store.getComposerDraft(input.threadTarget)),
+    editEmpty: !composerDraftHasUserContent(recoveredDraft),
   });
   if (recovery === "kept") {
     if (draft && strippedPrompt !== undefined && strippedPrompt !== draft.prompt) {

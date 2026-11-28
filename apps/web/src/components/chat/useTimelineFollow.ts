@@ -1,4 +1,5 @@
 import { useStableCallback } from "../../hooks/useStableCallback";
+import { useOwnsChatWindowInput } from "./chatWindowInput";
 import { type MessageId, type RunId } from "@t3tools/contracts";
 import { CHAT_LIST_ANCHOR_OFFSET } from "@t3tools/shared/chatList";
 import { Debouncer } from "@tanstack/react-pacer";
@@ -164,6 +165,7 @@ interface TimelineFollowInput {
  * ChatView unless the follow mode flips.
  */
 export function useTimelineFollow(input: TimelineFollowInput) {
+  const ownsWindowInput = useOwnsChatWindowInput();
   const {
     legendListRef,
     composerTimelineInset,
@@ -339,6 +341,7 @@ export function useTimelineFollow(input: TimelineFollowInput) {
   }, [composerTimelineInset, readCurrentFollow, scrollToEndStable]);
 
   const handleNavigation = (navigation: TimelineNavigation) => {
+    if (navigation.source === "key" && !ownsWindowInput) return;
     const awayFromEnd = () => resolveTimelineIsAtEnd(legendListRef.current?.getState()) === false;
     const releases = navigationReleasesFollow(navigation, {
       contentScrollsUp: timelineRealContentOverflowsViewport,

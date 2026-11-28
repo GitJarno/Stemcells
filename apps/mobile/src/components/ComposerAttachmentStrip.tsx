@@ -31,6 +31,7 @@ import {
   retryComposerAttachmentUpload,
   useComposerAttachmentUploadState,
 } from "../state/composer-attachment-uploads";
+import { attachmentLabeller } from "../stemcells/upstream/attachments";
 
 export interface ComposerAttachmentStripProps {
   readonly environmentId?: EnvironmentId;
@@ -52,6 +53,7 @@ export interface ComposerAttachmentStripProps {
 type ComposerAttachmentThumbnailProps = {
   readonly environmentId?: EnvironmentId;
   readonly attachment: DraftComposerAttachment;
+  readonly label?: string;
   readonly size: number;
   readonly borderRadius: number;
   readonly compact?: boolean;
@@ -81,9 +83,9 @@ export function ComposerAttachmentThumbnail(props: ComposerAttachmentThumbnailPr
           accessibilityRole={upload.status === "failed" ? "button" : "text"}
           accessibilityLabel={
             upload.status === "failed"
-              ? gt("Retry uploading {name}", { name: props.attachment.name })
+              ? gt("Retry uploading {name}", { name: props.label ?? props.attachment.name })
               : gt("Uploading {name}, {percent}%", {
-                  name: props.attachment.name,
+                  name: props.label ?? props.attachment.name,
                   percent: Math.floor(upload.progress * 100),
                 })
           }
@@ -156,7 +158,7 @@ function ComposerImageAttachment(
     <PresentationSource identifier={sourceIdentifier}>
       <Pressable
         accessibilityRole="imagebutton"
-        accessibilityLabel={gt("Open {name}", { name: attachment.name })}
+        accessibilityLabel={gt("Open {name}", { name: props.label ?? attachment.name })}
         disabled={!props.onPressPreview}
         onPress={() =>
           props.onPressPreview?.(
@@ -265,6 +267,7 @@ function ComposerFileAttachment(
 
 function ComposerVideoAttachment(props: {
   readonly attachment: DraftComposerFileAttachment;
+  readonly label?: string;
   readonly size: number;
   readonly borderRadius: number;
   readonly compact?: boolean;
@@ -285,7 +288,7 @@ function ComposerVideoAttachment(props: {
 
   return (
     <VideoAttachmentTile
-      name={attachment.name}
+      name={props.label ?? attachment.name}
       sourceIdentifier={sourceIdentifier}
       thumbnailSource={attachment}
       compact={props.compact}
@@ -299,6 +302,7 @@ function ComposerVideoAttachment(props: {
 export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
   const gt = useGT();
   const gallery = composerImageGallery(props.attachments);
+  const label = attachmentLabeller(props.attachments);
   const size = props.imageSize ?? 72;
   const radius = props.imageBorderRadius ?? 16;
   const removeButtonPlacement = props.removeButtonPlacement ?? "overlay";
@@ -330,6 +334,7 @@ export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
               <ComposerAttachmentThumbnail
                 environmentId={props.environmentId}
                 attachment={attachment}
+                label={label(attachment)}
                 size={size}
                 borderRadius={radius}
                 onPressPreview={props.onPressPreview}
@@ -338,7 +343,7 @@ export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
               />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={gt("Remove {name}", { name: attachment.name })}
+                accessibilityLabel={gt("Remove {name}", { name: label(attachment) })}
                 className="absolute h-[22px] w-[22px] items-center justify-center rounded-[11px] bg-black/55"
                 style={{
                   top: removeButtonPlacement === "gutter" ? 0 : 4,

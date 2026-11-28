@@ -1,3 +1,4 @@
+import { ComposerLight } from "../stemcells/glow/ComposerLight";
 import { useState, type ReactNode } from "react";
 import { I18nManager, Platform, type ViewStyle } from "react-native";
 import Animated, {
@@ -219,6 +220,7 @@ export function ComposerSurface(props: {
       >
         {null}
       </AnimatedGlassSurface>
+      <ComposerLight />
       <Animated.View
         collapsable={false}
         layout={layoutTransition}

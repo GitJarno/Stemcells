@@ -10,6 +10,9 @@ import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+import * as StemcellsBattery from "../stemcells/upstream/battery.ts";
+import * as StemcellsDiskWarn from "../stemcells/upstream/diskWarn.ts";
+
 export class HostResources extends Context.Service<
   HostResources,
   { readonly read: Effect.Effect<HostResourcesSnapshot> }
@@ -73,7 +76,10 @@ function cgroupNumber(text: string, pattern: RegExp): number | null {
 const make = Effect.fn("makeHostResources")(function* () {
   const fs = yield* FileSystem.FileSystem;
   const platform = yield* HostProcess.Platform;
+  const home = yield* HostProcess.HomeDirectory;
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+  const diskWarn = yield* StemcellsDiskWarn.hostResourcesWarnField;
+  const battery = yield* StemcellsBattery.hostResourcesBatteryField;
 
   const readFile = (path: string) => fs.readFileString(path).pipe(Effect.orElseSucceed(() => ""));
 
@@ -172,7 +178,11 @@ const make = Effect.fn("makeHostResources")(function* () {
         memoryMax - (memoryCurrent - reclaimable),
       );
     }
+    const disk = yield* StemcellsDiskWarn.diskSpace(home);
     return {
+      ...disk,
+      ...(yield* diskWarn(disk)),
+      ...(yield* battery),
       sampledAt: DateTime.toEpochMillis(yield* DateTime.now),
       cpuUtilization,
       cpuCount,

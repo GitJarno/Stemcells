@@ -1,0 +1,297 @@
+/**
+ * The word table: upstream's words a build swaps for ours (Subcell, Flying, Sleep, a casual chat),
+ * each entry held to its file; a thread only where ours differs or the words aren't a message, as
+ * every message says Cell by rule (`cellWords.ts`). Only builds and tests read this file.
+ */
+import { SLEEP, WAKE } from "../words/awake.ts";
+import { CASUAL_CHAT } from "../words/casualChat.ts";
+import { CELL, FLYING } from "../words/cells.ts";
+import { COPY_CELL } from "../words/copyCell.ts";
+import { SUBCELL } from "../words/subcells.ts";
+import { APP_NAME } from "./name.ts";
+
+export interface Swap {
+  /** Upstream's file, relative to the repository. */
+  readonly file: string;
+  /** Upstream's exact text, on one line: enough of it that only this place says it. */
+  readonly words: string;
+  /** The part of `words` that changes, said once in them. */
+  readonly theirs: string;
+  /** What stands in its place: words a person reads, never code. */
+  readonly ours: string;
+  /** How many times the file says `words`. */
+  readonly times: number;
+}
+
+type InFile = Omit<Swap, "file">;
+
+/** Where upstream says `words`, `ours` stands for the `theirs` in them. */
+const within = (words: string, theirs: string, ours: string, times = 1): InFile => ({
+  words,
+  theirs,
+  ours,
+  times,
+});
+
+/** Where upstream says `words`, `ours` stands for all of them. */
+const whole = (words: string, ours: string, times = 1): InFile => within(words, words, ours, times);
+
+const inFile = (file: string, ...swaps: ReadonlyArray<InFile>): Swap[] =>
+  swaps.map((swap) => ({ file, ...swap }));
+
+const PHONE = "apps/mobile/src/features";
+const CHAT = "apps/web/src/components/chat";
+
+const OPENS_AGENT = "agent's thread";
+/** A new chat's headline asks what to do, not what to build: a Cell does more than build. */
+const NEW_CHAT_VERB = "do";
+
+export const WORD_TABLE: ReadonlyArray<Swap> = [
+  // The phone.
+  ...inFile(
+    `${PHONE}/connection/ConnectionsNewRouteScreen.tsx`,
+    // The command goes in as a variable: "Scan the code from Settings › Your devices in …".
+    within('command: "t3 pair",', "t3 pair", "Settings › Your devices"),
+    within(
+      '"Scan the code from {command} or desktop Connections settings"',
+      "or desktop Connections settings",
+      `in ${APP_NAME} on your computer`,
+    ),
+  ),
+  ...inFile(
+    `${PHONE}/home/ThreadUndoNotice.tsx`,
+    within('gt("Unpinned thread")', "thread", `1 ${CELL.one}`),
+  ),
+  ...inFile(
+    `${PHONE}/threads/LinkedThreadSheet.tsx`,
+    within('gt("On {label} via {via} · Working"', "Working", FLYING),
+  ),
+  ...inFile(
+    `${PHONE}/threads/NewTaskDraftScreen.tsx`,
+    whole("What should we work on?", CASUAL_CHAT.headline),
+    // A Cell does more than build.
+    within('gt("What should we build in {project}?"', "build", NEW_CHAT_VERB),
+  ),
+  ...inFile(
+    `${PHONE}/threads/NewTaskRouteScreen.tsx`,
+    within('title={gt("No project")}', "No project", CASUAL_CHAT.title),
+    within('accessibilityLabel={gt("No project")}', "No project", CASUAL_CHAT.title),
+    within("<T>No project</T>", "No project", CASUAL_CHAT.title),
+    // The iOS row's subtitle and Android's line under its title.
+    whole("Start a task without a project", CASUAL_CHAT.detail, 2),
+    within(
+      'label={gt("Start without a project")}',
+      "Start without a project",
+      CASUAL_CHAT.start,
+      2,
+    ),
+  ),
+  ...inFile(
+    `${PHONE}/threads/ProviderSubagentBar.tsx`,
+    within('"{modelDescription} subagent, {statusLabel}.', "subagent", SUBCELL.one),
+  ),
+  ...inFile(
+    `${PHONE}/threads/SubagentStopButton.tsx`,
+    within('"Could not stop agent"', "agent", SUBCELL.one),
+    within('gt("Stopping agent {label}"', "agent", SUBCELL.one),
+    within('gt("Stop agent {label}"', "agent", SUBCELL.one),
+    within('"Stop agent?"', "agent", SUBCELL.one),
+    within('"Every running agent in {label} stops."', "agent", SUBCELL.one),
+  ),
+  ...inFile(
+    `${PHONE}/threads/ThreadAgentsSheet.tsx`,
+    within("No agents in this turn.", "agents", SUBCELL.many),
+    within('<SheetHeader title={gt("Agents")}', "Agents", SUBCELL.many),
+    within('"Provider-managed agent. Its work appears in the transcript."', "agent", SUBCELL.one),
+    within(`? gt("Opens this agent's thread")`, OPENS_AGENT, SUBCELL.one),
+    within(`"Opens a read-only view of this agent's thread on {label}"`, OPENS_AGENT, SUBCELL.one),
+  ),
+  ...inFile(
+    `${PHONE}/threads/ThreadBackgroundWorkSheet.tsx`,
+    within('subagent: msg("Subagent"),', "Subagent", SUBCELL.one),
+    within('gt("Open subagent {label}"', "subagent", SUBCELL.one),
+  ),
+  ...inFile(
+    `${PHONE}/threads/ThreadFeed.tsx`,
+    // The live timer at the end of a turn's fold.
+    within('gt("Working for {duration}"', "Working", FLYING),
+  ),
+  ...inFile(
+    `${PHONE}/threads/ThreadRouteScreen.tsx`,
+    within('gt("Subagent of {title}"', "Subagent", SUBCELL.one),
+  ),
+  ...inFile(
+    `${PHONE}/threads/ThreadWorkflowGroup.tsx`,
+    within("No agents yet", "agents", SUBCELL.many),
+    within(`"Opens this agent's thread"`, OPENS_AGENT, SUBCELL.one),
+  ),
+  ...inFile(
+    `${PHONE}/threads/floating-working-control.tsx`,
+    within('gt("Open agents, {agents}"', "Open agents", `Open ${SUBCELL.many}`),
+    within(`accessibilityHint={gt("Opens this turn's subagents")}`, "subagents", SUBCELL.many),
+  ),
+  ...inFile(
+    `${PHONE}/threads/threadOrder.ts`,
+    // What a drag onto or off the Settled shelf says it does.
+    within('resolve(msg("Settle", { $context: "verb, thread action" }))', "Settle", SLEEP),
+    within('resolve(msg("Unsettle", { $context: "verb, thread action" }))', "Unsettle", WAKE),
+  ),
+  ...inFile(
+    `${PHONE}/threads/thread-list-v2-items.tsx`,
+    // The card's menu and swipe: Settle sleeps a Cell, Un-settle wakes it; Snooze stays upstream's.
+    within('title: msg("Settle", { $context: "verb, thread action" })', "Settle", SLEEP),
+    within('title: msg("Un-settle", { $context: "verb, thread action" })', "Un-settle", WAKE),
+    within('label: gt("Settle", { $context: "verb, thread action" })', "Settle", SLEEP),
+    within('label: gt("Un-settle", { $context: "verb, thread action" })', "Un-settle", WAKE),
+    within('gt("Settle {title}"', "Settle", SLEEP),
+    within('gt("Un-settle {title}"', "Un-settle", WAKE),
+    within('title: gt("Copy thread"),', "Copy thread", COPY_CELL.action),
+    within('title: gt("Copy thread ID")', "thread ID", COPY_CELL.menuId),
+  ),
+  ...inFile(
+    `${PHONE}/threads/thread-subagent-group.tsx`,
+    within("one {{count} subagent}", "subagent", SUBCELL.one),
+    within("other {{count} subagents}", "subagents", SUBCELL.many),
+    within(`? gt("Opens this agent's thread")`, OPENS_AGENT, SUBCELL.one),
+    within(`"Opens a read-only view of this agent's thread on {label}"`, OPENS_AGENT, SUBCELL.one),
+    within('? gt("Provider-managed agent")', "agent", SUBCELL.one),
+  ),
+  ...inFile(
+    `${PHONE}/threads/thread-work-log.tsx`,
+    within(`? gt("Opens this agent's thread. Long press to copy.")`, OPENS_AGENT, SUBCELL.one),
+  ),
+  ...inFile(
+    `${PHONE}/threads/thread-workflow-opening.tsx`,
+    within(`"Opens this agent's thread"`, OPENS_AGENT, SUBCELL.one),
+  ),
+  ...inFile(
+    `${PHONE}/threads/threadAgentsPresentation.ts`,
+    within('return resolve(msg("Subagent"));', "Subagent", SUBCELL.one),
+    within('msg("Working", { $context: "agent status" })', "Working", FLYING),
+    within('? resolve(msg("Agents"))', "Agents", SUBCELL.many),
+  ),
+  // The web and the phone: the window's title, the list's status and what a screen reader hears.
+  ...inFile(
+    "packages/client-runtime/src/state/threadActivityAnnouncement.ts",
+    within('working: msg("Working"),', "Working", FLYING),
+  ),
+  // A chat's work log: "Thought ×3", the count without brackets.
+  ...inFile(
+    "packages/client-runtime/src/work-log/presentation.ts",
+    within('msg("Thought (×{count})"', "(×{count})", "×{count}"),
+  ),
+  // The web.
+  ...inFile(
+    "apps/web/src/components/ChatView.tsx",
+    within('gt("Subagent threads cannot start', "Subagent threads", SUBCELL.many),
+  ),
+  ...inFile(
+    "apps/web/src/components/NoProjectsHero.tsx",
+    whole("Start without a project", CASUAL_CHAT.start),
+  ),
+  ...inFile(
+    "apps/web/src/components/threadActionMenu.logic.ts",
+    // A Cell's menu: Settle sleeps it, Un-settle and Wake wake it; Snooze stays upstream's.
+    within('resolve(msg("Settle thread"))', "Settle thread", SLEEP),
+    within('resolve(msg("Un-settle thread"))', "Un-settle thread", WAKE),
+    within('resolve(msg("Wake thread"))', "Wake thread", WAKE),
+  ),
+  ...inFile(
+    `${CHAT}/BackgroundWorkDetails.tsx`,
+    within('gt("subagent", {', "subagent", SUBCELL.one),
+    within("<T>Open subagent</T>", "Open subagent", SUBCELL.open),
+  ),
+  ...inFile(
+    `${CHAT}/DraftHeroProjectHeading.tsx`,
+    within('gt("What should we build in {project}?"', "build", NEW_CHAT_VERB),
+    within('gt("What should we build?")', "build", NEW_CHAT_VERB),
+  ),
+  ...inFile(
+    `${CHAT}/DraftHeroHeadline.tsx`,
+    whole("or start without a project", CASUAL_CHAT.start),
+    whole("What should we work on?", CASUAL_CHAT.headline),
+  ),
+  ...inFile(
+    "apps/web/src/components/settings/SettingsPanels.tsx",
+    within('[gt("Open subagents and side chats in")]', "subagents", SUBCELL.many),
+    within('aria-label={gt("Open subagents and', "subagents", SUBCELL.many),
+    within('title={gt("Subagents and side chats")}', "Subagents", SUBCELL.many),
+    within('gt("Reset where subagents and side chats open', "subagents", SUBCELL.many),
+    within(
+      "opens a subagent, a side chat, or a thread on a linked environment.",
+      "a subagent, a side chat, or a thread",
+      `a ${SUBCELL.one}, a side chat, or a ${CELL.one}`,
+      2,
+    ),
+  ),
+  ...inFile(
+    "apps/web/src/components/settings/settingsSearch.ts",
+    within('msg("Open subagents and side chats in")', "subagents", SUBCELL.many),
+  ),
+  ...inFile(
+    `${CHAT}/LinkedThreadPane.tsx`,
+    within('gt("On {label} via {via} · Working"', "Working", FLYING),
+  ),
+  ...inFile(
+    `${CHAT}/ProviderSubagentBar.tsx`,
+    within('gt("{model} subagent: {status}"', "subagent", SUBCELL.one),
+  ),
+  ...inFile(`${CHAT}/SideThreadPane.tsx`, within(': gt("Subagent")', "Subagent", SUBCELL.one)),
+  ...inFile(
+    `${CHAT}/ThreadLineageWorkflowRow.tsx`,
+    within("one {{settled}/{count} agent}", "agent", SUBCELL.one),
+    within("other {{settled}/{count} agents}", "agents", SUBCELL.many),
+    within("<T>No agents yet</T>", "agents", SUBCELL.many),
+  ),
+  ...inFile(
+    `${CHAT}/ThreadRelationshipsControl.tsx`,
+    within('msg("Open subagent")', "subagent", SUBCELL.one),
+    within('msg("Open parent agent in this chat")', "agent", CELL.one),
+    within('props.agent.title ?? gt("Subagent")', "Subagent", SUBCELL.one),
+    within('gt("Open parent agent on {label}"', "agent", CELL.one),
+    within('label: gt("Previous agents")', "agents", SUBCELL.many),
+    within('title: gt("Could not stop subagent")', "subagent", SUBCELL.one),
+    within('aria-label={gt("Stop subagent {threadTitle}"', "subagent", SUBCELL.one),
+    within("<T>Stop subagent</T>", "subagent", SUBCELL.one),
+  ),
+  ...inFile(
+    `${CHAT}/TimelineV2EventRow.tsx`,
+    within("one {{count} subagent}", "subagent", SUBCELL.one),
+    within("other {{count} subagents}", "subagents", SUBCELL.many),
+  ),
+  ...inFile(
+    `${CHAT}/TimelineWorkEntryRow.tsx`,
+    within('aria-label={gt("Open subagent thread")}', "Open subagent thread", SUBCELL.open),
+    within("<T>Open subagent</T>", "Open subagent", SUBCELL.open),
+  ),
+  // Words outside a message (`cellWords.ts` renames thread in every one), still read by a person.
+  ...inFile(
+    "apps/web/src/components/CommandPaletteResults.tsx",
+    // What a Cell dragged from the palette is called, until its title loads.
+    within('? props.item.title : "Thread"),', "Thread", CELL.one),
+  ),
+  ...inFile(
+    `${CHAT}/timelineMinimapItems.ts`,
+    // A link to another Cell, in the minimap's line for its message.
+    within('? "a thread"', "thread", CELL.one),
+  ),
+  ...inFile(
+    "apps/web/src/lib/threadContextAttachment.ts",
+    // The name of a Cell's transcript in the composer when it has no title.
+    within(': 64) || "Thread";', "Thread", CELL.one),
+  ),
+  ...inFile(
+    "apps/web/src/desktopAppActivation.ts",
+    // What the app's launcher says when it couldn't open a new Cell.
+    within("could not open a new thread for the project.", "thread", CELL.one, 2),
+  ),
+  ...inFile(
+    "packages/client-runtime/src/state/archivedThreads.ts",
+    within('error = "Failed to load archived threads.";', "threads", CELL.many),
+  ),
+  ...inFile(
+    "apps/desktop/src/ipc/methods/notificationBadge.ts",
+    // The taskbar's badge, as Windows reads it out.
+    within("`${count} threads with new notifications`", "threads", CELL.many),
+  ),
+];

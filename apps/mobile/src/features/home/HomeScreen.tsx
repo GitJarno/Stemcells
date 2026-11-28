@@ -1,3 +1,4 @@
+import { useSettledPages } from "../../stemcells/home/SettledPages";
 import { useGT, useMessages } from "gt-react-native";
 
 import { useContentTopInset } from "../../components/ui/useBarInset";
@@ -440,6 +441,11 @@ export function HomeScreen(props: HomeScreenProps) {
     settledShelfExpanded,
     selectedThreadKey,
   });
+  const settledPages = useSettledPages({
+    hidden: settledShelfExpanded ? threadListV2Layout.hiddenSettledCount : 0,
+    shelf: olderSettledShelf,
+    showMore: showMoreSettled,
+  });
   // Called as `props.onSelectThread(...)`, the compiler would cache this handler on the whole
   // props object, which is new on every render of Home's parent.
   const { onSelectThread } = props;
@@ -611,6 +617,9 @@ export function HomeScreen(props: HomeScreenProps) {
     selectedThreadKey,
     threadSearchMatchByKey,
     workingShelfEnabled,
+    // The list redraws a row only when its item or this changes: a fold or a turn changes both.
+    sidebarSurface,
+    fullSwipeWidth,
   };
 
   const hasAnyThreads =
@@ -806,6 +815,7 @@ export function HomeScreen(props: HomeScreenProps) {
                     />
                   ) : null
                 }
+                {...settledPages}
                 ListEmptyComponent={v2ListEmpty}
                 style={{ flex: 1 }}
                 automaticallyAdjustsScrollIndicatorInsets={Platform.OS === "ios"}

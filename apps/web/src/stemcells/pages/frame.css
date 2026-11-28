@@ -1,0 +1,84 @@
+/* The window's frame, and the slate every page stands on. Loaded with the
+   left column, which is on every page. upstream/frame.contract.test.ts and
+   upstream/pages.contract.test.ts pin what this reads. */
+
+/* The frame's one ground, behind the rail, the band over the slate and the
+   gutters round it: the chrome's colour under T3's grain, as upstream's
+   sidebar wears it, from the window's corner as the sidebar's is, so the
+   two run on with no edge. The workspace paints the same over it. */
+[data-slot="sidebar-wrapper"] {
+  /* The line the window's controls stand on, down from the window's top:
+     upstream centres its sidebar button in its topbar, and the desktop app
+     the traffic lights, moving them as the page zooms so they stay on it.
+     In the page's pixels the line holds at every zoom
+     (upstream/controlsLine.contract.test.ts). */
+  --stemcells-controls-line: calc(
+    var(--workspace-controls-top) + var(--workspace-topbar-height) / 2
+  );
+  /* The tab strip's row (TabStrip's h-9), its tabs and + centred in it. It
+     stands on the controls' line, as the Swift app's header row stands on
+     its lights'. */
+  --stemcells-strip-row: calc(var(--spacing) * 9);
+  /* The band over the slate: down to the foot of the strip's row. */
+  --stemcells-band: calc(var(--stemcells-controls-line) + var(--stemcells-strip-row) / 2);
+  background-color: var(--app-chrome-background);
+  background-image: var(--surface-grain);
+  background-repeat: repeat;
+  background-size: var(--surface-grain-size);
+}
+/* On Stemcells' own theme nothing draws on the frame: the sidebar drops its
+   border (upstream's, on `[data-app-sidebar]`; this selector outranks
+   upstream's dark one). To no width rather than no colour: a clear border
+   would show a 1 px strip of the window behind it, without the grain the
+   frame wears on both sides. Themes whose frame is the canvas keep it. */
+:root.dark[data-theme-id="stemcells"] [data-app-sidebar] {
+  border-width: 0;
+}
+/* The band drags the window on every page, where upstream's header bars
+   did: a box across the window's top, the frame's first. Electron reads
+   app regions in document order, a later one over an earlier whatever
+   their stacking, so what stands in the band after it keeps its own
+   region: the rail's top, the column's header, upstream's sidebar button,
+   and the tab strip's tabs and button, which are the strip's controls.
+   The strip's bare end drags. A browser reads none of it. */
+[data-slot="sidebar-wrapper"]::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--stemcells-band);
+  -webkit-app-region: drag;
+}
+[data-stemcells-tab-strip] > * {
+  -webkit-app-region: no-drag;
+}
+
+/* Every page stands on the slate. The workspace draws its own slate
+   (tabs/workspace.css); any other page is upstream's inset, and here the
+   inset is the slate itself: below the band and inside the frame's
+   gutters, where the workspace's slate stands, so going from a chat to a
+   page moves nothing but what is on the slate. Flat, as upstream's chat
+   is: the inset's grain is for chrome. A pane's own chat is an inset too,
+   inside the workspace's, and fills its pane: the slate's margins on it,
+   with upstream's full width kept, put it 8px right of centre. */
+[data-slot="sidebar-inset"]:not([data-stemcells-workspace], [data-stemcells-workspace] *) {
+  height: auto;
+  margin: var(--stemcells-band) var(--sc-space-md) var(--sc-space-md);
+  border-radius: var(--sc-radius-sheet);
+  background-color: var(--background);
+  background-image: none;
+}
+/* The slate's one quiet edge, as the workspace draws it; none on Stemcells'
+   own theme, whose frame is black. */
+[data-slot="sidebar-inset"]:not([data-stemcells-workspace], [data-stemcells-workspace] *)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc-edge) 50%, transparent);
+  pointer-events: none;
+}
+:root.dark[data-theme-id="stemcells"]
+  [data-slot="sidebar-inset"]:not([data-stemcells-workspace], [data-stemcells-workspace] *)::after {
+  content: none;
+}

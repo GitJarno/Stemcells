@@ -304,7 +304,7 @@ type ExpandedImagePreviewState = {
   readonly preview: ExpandedImagePreview;
 } | null;
 
-const expandedImagePreviewAtom = Atom.make<ExpandedImagePreviewState>(null).pipe(
+export const expandedImagePreviewAtom = Atom.make<ExpandedImagePreviewState>(null).pipe(
   Atom.keepAlive,
   Atom.withLabel("chat:expanded-image-preview"),
 );

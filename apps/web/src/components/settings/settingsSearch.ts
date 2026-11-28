@@ -15,6 +15,12 @@ import { TYPOGRAPHY_ADVANCED_STORAGE_KEY } from "../../appearanceFonts";
 import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 import type { MessageResolver } from "../../i18n/messages";
 import { commandLabel } from "./KeybindingsSettings.logic";
+import { COMPACTION_SEARCH_ITEMS } from "../../stemcells/compaction/search";
+import {
+  STEMCELLS_SETTINGS_LABELS,
+  STEMCELLS_SETTINGS_SCOPES,
+  type StemcellsSettingsPath,
+} from "../../stemcells/pages/settingsPages";
 import type { ResolvedSettingsScope } from "./settingsScope";
 
 export type SettingsPath =
@@ -34,6 +40,7 @@ export type SettingsPath =
   | "/settings/scheduled-tasks"
   | "/settings/source-control"
   | "/settings/worktrees"
+  | StemcellsSettingsPath
   | "/settings/connections"
   | "/settings/access"
   | "/settings/secrets"
@@ -112,6 +119,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
   "/settings/scheduled-tasks": msg("Scheduled tasks"),
   "/settings/source-control": msg("Source control & issues"),
   "/settings/worktrees": msg("Worktrees"),
+  ...STEMCELLS_SETTINGS_LABELS,
   "/settings/connections": msg("Environments"),
   "/settings/access": msg("Sharing & access"),
   "/settings/secrets": msg("Secrets"),
@@ -1093,6 +1101,7 @@ export const SETTINGS_SEARCH_ITEMS = [
       ),
     ],
   },
+  ...COMPACTION_SEARCH_ITEMS,
   {
     id: "usage-providers",
     title: msg("Usage providers"),
@@ -1547,6 +1556,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
   "/settings/devices": null,
   "/settings/source-control": "environment-defaults",
   "/settings/worktrees": "project-defaults",
+  ...STEMCELLS_SETTINGS_SCOPES,
   "/settings/connections": "connections",
   "/settings/access": "connections",
   "/settings/secrets": null,

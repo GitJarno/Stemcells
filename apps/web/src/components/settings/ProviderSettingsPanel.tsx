@@ -135,6 +135,7 @@ import {
   resolveSelectedProviderEnvironmentId,
 } from "./ProviderSettingsPanel.logic";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { searchedInstanceId } from "../../stemcells/compaction/searchTarget";
 
 function providerInstanceName(instance: ProviderInstanceConfig): string {
   return (
@@ -481,7 +482,7 @@ function ProviderSettingsPanelContent(target: ProviderSettingsTarget) {
           targetInstanceId={
             target.environmentId === undefined ||
             selectedEnvironment.environmentId === target.environmentId
-              ? target.instanceId
+              ? (target.instanceId ?? searchedInstanceId(searchTargetId))
               : undefined
           }
           projectIds={target.projectIds ?? []}

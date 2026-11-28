@@ -47,6 +47,7 @@ import {
   settingsScopeProjectMachines,
 } from "./settingsScopeAxis";
 import { useRenderedSettingsPathname } from "./useRenderedSettingsPathname";
+import { STEMCELLS_DEVICE_ONLY_PATHS } from "../../stemcells/pages/settingsPages";
 
 export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   "/settings/general",
@@ -58,6 +59,7 @@ export const SETTINGS_DEVICE_ONLY_PATHS: ReadonlySet<string> = new Set([
   // Access picks its environment on the page itself.
   "/settings/access",
   "/settings/about",
+  ...STEMCELLS_DEVICE_ONLY_PATHS,
 ]);
 
 interface SettingsScopeMenuProps {

@@ -1,3 +1,4 @@
+import * as Stemcells from "../../stemcells/upstream/seams/chat";
 import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
@@ -214,6 +215,7 @@ function UserVideoAttachment({
   const assetUrl = useAssetUrlState(ctx.activeThreadEnvironmentId, resource);
   const refreshAssetUrl = useAssetUrlRefresh(ctx.activeThreadEnvironmentId, resource);
   const src = assetUrl._tag === "Success" ? assetUrl.url : (file.previewUrl ?? null);
+  const label = Stemcells.useAttachmentLabels()(file);
 
   if (asset === null && src === null) {
     return (
@@ -225,7 +227,7 @@ function UserVideoAttachment({
             : "rounded-lg border border-border/80",
         )}
       >
-        {file.name}
+        {label}
       </div>
     );
   }
@@ -236,7 +238,7 @@ function UserVideoAttachment({
       sourceFailed={
         file.previewUrl === undefined && resource !== null && assetUrl._tag === "Failure"
       }
-      label={file.name}
+      label={label}
       preload="visible"
       onOpen={() => {
         const preview = buildAttachmentVideoPreview(ctx.activeThreadEnvironmentId, file);
@@ -462,6 +464,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
   const gt = useGT();
   const m = useMessages();
   const { onImageExpand, onFileOpen } = ctx;
+  const label = Stemcells.useAttachmentLabels();
   const coarsePointer = useMediaQuery({ pointer: "coarse" });
   // A linked environment's agent sent it from a thread there.
   const senderRef =
@@ -702,7 +705,10 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
           ? (userFiles.find((file) => file.id === record.attachmentId) ?? null)
           : null;
     return (
-      <span data-thread-find-ignore>
+      <span
+        data-thread-find-ignore
+        {...Stemcells.attachedCarry(ctx.activeThreadEnvironmentId, attachment)}
+      >
         <UserMessageContextReferenceChip
           reference={reference}
           record={record}
@@ -750,6 +756,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         {regularImages.map((image, index) => (
           <div
             key={image.id}
+            {...Stemcells.attachedCarry(ctx.activeThreadEnvironmentId, image)}
             className={cn(
               "bg-background/70",
               image.source?.kind === "snap-shot" && image.previewUrl
@@ -783,7 +790,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
               <button
                 type="button"
                 className="block h-full w-full cursor-zoom-in"
-                aria-label={gt("Preview {label}", { label: image.name })}
+                aria-label={gt("Preview {label}", { label: label(image) })}
                 onClick={() => {
                   const preview = buildExpandedImagePreview(regularImages, image.id, copySnapshot);
                   if (!preview) return;
@@ -795,7 +802,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                   name={image.name}
                   mimeType={image.mimeType}
                   src={image.previewUrl}
-                  alt={image.name}
+                  alt={label(image)}
                   decoding="async"
                   loading="lazy"
                   className={cn(
@@ -816,7 +823,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                   collage && "h-full",
                 )}
               >
-                {image.name}
+                {label(image)}
               </div>
             )}
             {image.previewUrl && image.source?.kind === "snap-shot" ? (
@@ -1042,7 +1049,11 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
                   );
                   if (file.downloadable !== false) {
                     return (
-                      <div key={file.id} className="flex min-w-0 items-center gap-1">
+                      <div
+                        key={file.id}
+                        {...Stemcells.attachedCarry(ctx.activeThreadEnvironmentId, file)}
+                        className="flex min-w-0 items-center gap-1"
+                      >
                         <button
                           type="button"
                           aria-label={gt("Preview {label}", { label })}

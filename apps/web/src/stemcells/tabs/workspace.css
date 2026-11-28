@@ -1,0 +1,593 @@
+/* The workspace's own touches, each scoped to one of its parts, so loading
+   this sheet never restyles upstream's screens. */
+
+/* The slate: one rounded panel on the window's frame, holding the tab's
+   chats and, at its right edge, the workbench. The frame (sidebar, tab
+   strip, gutters) is the theme's chrome; the slate is its canvas. Each tab
+   is a page on one strip across it, which a swipe slides. Its corner is
+   the sheet rung: a whole object on the frame, one rung above the cards it
+   holds. The tab strip starts its tabs `--stemcells-strip-lead` in. The
+   frame keeps the grain upstream gives the inset this element is
+   (`surface-grain`), the same grain the sidebar beside it wears, so the
+   two are one ground with no edge between them; the slate is flat, as
+   upstream's chat is. */
+[data-stemcells-workspace] {
+  --stemcells-slate-corner: var(--sc-radius-sheet);
+  --stemcells-strip-lead: var(--sc-space-md);
+  background-color: var(--app-chrome-background);
+}
+/* The strip fills the band: its row (TabStrip's h-9, its content box) at
+   the band's foot, the air over it the rest, so the row's middle is the
+   line the traffic lights stand on (pages/frame.css). */
+[data-stemcells-tab-strip] {
+  box-sizing: content-box;
+  padding-block-start: calc(var(--stemcells-band) - var(--stemcells-strip-row));
+  padding-inline-start: var(--stemcells-strip-lead);
+}
+[data-stemcells-slate] {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  margin: 0 var(--sc-space-md) var(--sc-space-md);
+  background: var(--background);
+  /* Clipped, not hidden, as the pages below: nothing a focus or a caret
+     brings into view can scroll what it holds out of line with its edges.
+     Clipped square: under a rounded clip the compositor can't tell what a
+     scroll starts on and asks the page, so on a busy page every swipe and
+     every scroll in a chat waited for it. */
+  overflow: clip;
+  overscroll-behavior: none;
+}
+/* Its round corners are the frame painted over its square ones, above the
+   panes and in the frame's own colour. */
+[data-stemcells-slate]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  border-radius: var(--stemcells-slate-corner);
+  box-shadow: 0 0 0 var(--stemcells-slate-corner) var(--app-chrome-background);
+  pointer-events: none;
+}
+/* Upstream's own dark theme turns its canvas black, to match its sidebar (index.css,
+   `:root`'s dark variant; a theme with an id paints its own). The slate and Settings' modal,
+   which portals out of it, keep the neutral-950 canvas that theme had before, so they stand
+   off the black frame. The terminal's ground is resolved once at the root, so it is set
+   again here too. */
+:root.dark:not([data-theme-id]) :is([data-stemcells-slate], [data-app-modal]) {
+  --background: var(--color-neutral-950);
+  --terminal-background: var(--color-neutral-950);
+}
+/* One quiet edge, drawn over the panes so none can paint across it. */
+[data-stemcells-slate]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  border-radius: var(--stemcells-slate-corner);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--sc-edge) 50%, transparent);
+  pointer-events: none;
+}
+/* On Stemcells' own theme the frame is black and the slate reads by its
+   gray alone, so the frame and the slate meet with no line: the slate drops
+   its edge, as the sidebar drops its border (pages/frame.css). Themes whose
+   frame is the canvas keep it, or the slate would vanish into the frame. */
+:root.dark[data-theme-id="stemcells"] [data-stemcells-slate]::after {
+  content: none;
+}
+/* A chat paints nothing over the slate: what a chat reads on is the slate
+   itself, whatever colour it is given. Upstream's chat is an inset
+   (`bg-background` under its grain) holding ChatView's root and its
+   timeline's wrapper, each `bg-background` again, all three the slate's
+   size. upstream/slateGround.contract.test.ts pins the three. */
+[data-stemcells-pane] [data-slot="sidebar-inset"],
+[data-stemcells-pane] [data-slot="sidebar-inset"] > .bg-background,
+[data-stemcells-pane] [data-chat-canvas] > .bg-background {
+  background: none;
+}
+/* There the tab on stage is cut from the slate, as a folder's tab is from
+   its folder: the slate's gray, rounded at the top, reaching down through
+   the strip's air under it (half the strip's row less the tab, TabStrip's
+   h-6) and flaring into the slate's top edge with two concave
+   curves, its own corner turned inside out. The tabs start far enough in
+   that the first one's flare lands past the slate's corner. A tab lifted
+   in a drag is a chip again. Elsewhere the tab on stage stays a lit chip:
+   on a frame the slate's own colour, a tab cut from it would vanish. */
+:root.dark[data-theme-id="stemcells"] [data-stemcells-workspace] {
+  --stemcells-tab-flare: var(--sc-radius-chip);
+  --stemcells-tab-reach: calc((var(--stemcells-strip-row) - var(--spacing) * 6) / 2);
+  --stemcells-strip-lead: calc(
+    var(--sc-space-md) + var(--stemcells-slate-corner) + var(--stemcells-tab-flare)
+  );
+}
+:root.dark[data-theme-id="stemcells"]
+  [data-stemcells-tab][aria-selected="true"]:not([data-dragged]) {
+  border-radius: var(--sc-radius-chip) var(--sc-radius-chip) 0 0;
+  background: var(--background);
+}
+:root.dark[data-theme-id="stemcells"]
+  [data-stemcells-tab][aria-selected="true"]:not([data-dragged])::after {
+  --flare: var(--stemcells-tab-flare);
+  --ground: var(--background);
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: calc(-1 * var(--flare));
+  right: calc(-1 * var(--flare));
+  height: var(--stemcells-tab-reach);
+  background:
+    linear-gradient(var(--ground), var(--ground)) center / calc(100% - 2 * var(--flare)) 100%
+      no-repeat,
+    radial-gradient(
+        circle at 0 0,
+        transparent calc(var(--flare) - 0.5px),
+        var(--ground) var(--flare)
+      )
+      left bottom / var(--flare) var(--flare) no-repeat,
+    radial-gradient(
+        circle at 100% 0,
+        transparent calc(var(--flare) - 0.5px),
+        var(--ground) var(--flare)
+      )
+      right bottom / var(--flare) var(--flare) no-repeat;
+  pointer-events: none;
+}
+/* The pages' proxy (proxy.css): a swipe scrolls it, and the strip follows. Its frame clips
+   the pages off stage. */
+[data-stemcells-pages] {
+  position: absolute;
+  inset: 0;
+}
+/* The pager moves the strip, and places each page on it, a page wide apart. */
+[data-stemcells-strip] {
+  position: absolute;
+  inset: 0;
+  will-change: transform;
+}
+[data-stemcells-page] {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+/* Only the page on stage takes the pointer; the others are inert besides. */
+[data-stemcells-page][inert] {
+  pointer-events: none;
+}
+[data-stemcells-grid] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+/* The new Cell's tab, last in the tab strip, shows as much as its page past
+   the last tab does: the pager sets how much, 0 to 1, as the strip moves.
+   It makes its room as it comes, so the tabs and the new-tab button beside
+   it move over rather than jump. Its padding goes with its width, and at 0
+   it takes no room at all, its gap included. */
+@property --stemcells-shown {
+  syntax: "<number>";
+  inherits: false;
+  initial-value: 0;
+}
+[data-stemcells-new-tab] {
+  overflow: hidden;
+  opacity: var(--stemcells-shown);
+  max-width: calc(var(--stemcells-shown) * 10rem);
+  margin-inline-start: calc((var(--stemcells-shown) - 1) * 0.25rem);
+  padding-inline: calc(var(--stemcells-shown) * 0.375rem) calc(var(--stemcells-shown) * 0.25rem);
+}
+
+/* The workbench takes no room until the focused chat opens its surfaces. */
+[data-stemcells-workbench] {
+  display: flex;
+  min-height: 0;
+}
+[data-stemcells-workbench]:empty {
+  display: none;
+}
+/* Maximized, the workbench fills the page (its chat's panel tells the page:
+   `upstream/chatPanel.tsx`). No `:has()` here, nor on the grid or a pane:
+   Chrome restyles everything inside the element a `:has()` stands on
+   whenever anything in it is added or removed, so a composer folding its
+   controls restyled the whole page, 15–20 ms a frame while a border was
+   dragged (`restyle.test.ts`). */
+[data-stemcells-grid][data-maximized-away] {
+  display: none;
+}
+[data-stemcells-workbench][data-maximized] {
+  flex: 1;
+}
+/* Off stage, the focused Cell's panel keeps its frame and tabs in the
+   workbench and holds nothing (`chatPanel.tsx`), so its page comes in at
+   the width it lands at. What the panel shows comes with the stage: if the
+   pages are moving then, it fades in over the panel's ground, as the
+   browser over it does (`ride.ts`), rather than popping in mid-slide. */
+[data-stemcells-surface-body] {
+  transition: opacity var(--sc-motion-fade-duration) var(--sc-motion-fade-easing);
+}
+@starting-style {
+  [data-stemcells-pages][data-moving] [data-stemcells-surface-body] {
+    opacity: 0;
+  }
+}
+
+/* A pane lays its chat out by its own width, not the window's.
+   Containment also keeps a chat's window-fixed controls (panel toggles)
+   inside its own pane. The line over a Cell's composer steps down by its
+   pane's width (`composer-line.css`). */
+[data-stemcells-pane] {
+  container: stemcells-pane / inline-size;
+}
+
+/* A Cell its name was clicked to: its pane rings once, in the Cell tone
+   (tabs/arrival.ts). Opacity alone moves, so the ring costs no layout. */
+[data-stemcells-arrival] {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1.5px color-mix(in srgb, var(--sc-peer) 85%, transparent),
+    inset 0 0 28px color-mix(in srgb, var(--sc-peer) 22%, transparent);
+  opacity: 0;
+  animation: sc-arrival 900ms ease-out;
+}
+@keyframes sc-arrival {
+  15% {
+    opacity: 1;
+  }
+}
+/* Upstream widens the lanes' padding from 0.75rem to 3rem in one step at a
+   640 px window. A pane ramps it over its own width instead, 480 to 800 px,
+   so a composer never jumps sideways while a pane is dragged across the
+   step. */
+[data-stemcells-pane] .chat-composer-lane,
+[data-stemcells-pane] [data-chat-canvas] .messages-timeline-scroll {
+  --sc-lane-room: clamp(0.75rem, (100cqi - 480px) * 0.1125 + 0.75rem, 3rem);
+}
+[data-stemcells-pane] .chat-composer-lane {
+  padding-inline-start: calc(var(--sc-lane-room) + var(--chat-lane-inset-start, 0px));
+  padding-inline-end: calc(var(--sc-lane-room) + var(--chat-lane-inset-end, 0px));
+}
+[data-stemcells-pane] [data-chat-canvas] .messages-timeline-scroll {
+  padding-inline-start: calc(
+    var(--sc-lane-room) + var(--chat-lane-inset-start, 0px) - var(--chat-timeline-gutter, 0px)
+  );
+  padding-inline-end: calc(
+    var(--sc-lane-room) + var(--chat-lane-inset-end, 0px) - var(--chat-timeline-gutter, 0px)
+  );
+}
+/* While a border between Cells side by side is held, their transcripts
+   keep the width and lanes they had (`stillTranscripts.ts`): the border
+   slides over them, the one after it anchored to its far edge, and nothing
+   in them re-wraps until the border rests or is let go. The composers
+   follow the border. What they keep doesn't inherit: inherited, setting
+   it restyled every row of a long chat at the press (3 x 1,838 elements,
+   25 ms). */
+@property --sc-still-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --sc-still-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --sc-still-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+[data-stemcells-still] {
+  overflow: clip;
+}
+[data-stemcells-still] [data-stemcells-pane] [data-chat-canvas] .messages-timeline-scroll {
+  width: var(--sc-still-width);
+  padding-inline: var(--sc-still-start) var(--sc-still-end);
+}
+[data-stemcells-still="after"] [data-stemcells-pane] [data-chat-canvas] .messages-timeline-scroll {
+  margin-inline-start: calc(100% - var(--sc-still-width));
+}
+/* The composer keeps one height: a row of text over its controls, lower
+   than upstream's open field, growing only with what is typed. */
+[data-stemcells-pane] .composer-tiptap {
+  min-height: calc(var(--spacing) * 8);
+}
+/* Its placeholder keeps to that row at every width, so it never runs down
+   over the controls or under send. A suggested prompt wraps and grows the
+   field instead: cut, it would hide its own end and its Tab key. */
+[data-stemcells-pane] [data-chat-composer-body="true"] .text-placeholder:not(:has(button)) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* T3's banners attach on top of the box as one piece with it: as wide as
+   the box, never a drawer inset into it, and one outline round both, in
+   the box's own colour. A banner's tone fills only its own band. Where a
+   banner sits, the box drops its top edge and squares its top corners, so
+   the banner's sides run on into the box's. A tab only as wide as its
+   words (T3's stash, where no Cell's ledge takes it) leaves the box whole,
+   as the Cell's ledge does, which stands over the banners outside the
+   form. */
+[data-stemcells-pane] [data-chat-composer-form] > [data-slot="composer-banner-attachment"] {
+  width: 100%;
+}
+[data-stemcells-pane] [data-chat-composer-form] [data-composer-banner-surface="attached"] {
+  --chat-composer-attached-outline: var(--chat-composer-outline);
+}
+[data-stemcells-pane]
+  [data-slot="composer-shell"]:has(
+    [data-composer-banner-surface="attached"]:not([data-composer-banner-width="content"])
+  )
+  :is([data-chat-composer-main-surface="true"], [data-chat-composer-surface="true"]) {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+[data-stemcells-pane]
+  [data-slot="composer-shell"]:has(
+    [data-composer-banner-surface="attached"]:not([data-composer-banner-width="content"])
+  )
+  [data-chat-composer-main-surface="true"]::after {
+  border-block-start-width: 0;
+}
+/* A draft waits at the foot like every chat, so a tab's composers line up
+   along the bottom. Upstream stands a draft's composer near the middle: the
+   overlay fills the chat, a flex column with a spacer over the lane. In a
+   pane the lane packs at the overlay's foot, where a sent chat's composer
+   sits (upstream/draft.contract.test.ts pins the hooks below). */
+[data-stemcells-pane] [data-chat-composer-overlay="true"] {
+  justify-content: flex-end;
+}
+/* Its headline, upstream's "What should we build in …?", becomes a quiet
+   line over the composer, at the size the chat reads in. The project in it
+   is still upstream's picker, in the page's ink; the rest takes the meta
+   ink. Upstream sizes the headline with Tailwind's theme sizes, so the
+   pane lowers those for the headline alone. */
+[data-stemcells-pane] [data-chat-composer-stack="true"] > .bottom-full {
+  --text-3xl: var(--text-sm);
+  --text-3xl--line-height: var(--text-sm--line-height);
+  --text-2xl: var(--text-sm);
+  --text-2xl--line-height: var(--text-sm--line-height);
+  --text-base: var(--text-sm);
+  --text-base--line-height: var(--text-sm--line-height);
+  --tracking-tight: normal;
+}
+[data-stemcells-pane] [data-chat-composer-stack="true"] > .bottom-full h1 {
+  color: var(--sc-meta-ink);
+}
+
+/* No header in a chat: the line over its composer names the Cell, where it
+   runs and what the chat is about, and the pane's buttons float at its
+   top-right. Upstream's header stays in place at no height, holding the
+   panel toggles and anchoring the thread panel; what it showed is hidden.
+   Upstream's own routes keep their header (upstream/header.contract.test.ts
+   pins the hooks). */
+[data-stemcells-pane] [data-chat-header] {
+  height: 0;
+  min-height: 0;
+  padding-block: 0;
+}
+[data-stemcells-pane] [data-chat-header] > :not([data-workspace-titlebar-controls]) {
+  display: none;
+}
+
+/* The pane's buttons (PaneButtons.tsx): the Look chip, upstream's panel
+   toggles for the chat, and ×, in one row of round glass at the pane's
+   top-right, while the pointer or focus is in the pane. The toggles are
+   upstream's own, moved from the window's corner to the pane's. The row
+   never wraps: a narrow pane folds the toggles into … (below). */
+[data-stemcells-pane] :is([data-workspace-titlebar-controls], [data-stemcells-pane-buttons]) {
+  position: absolute;
+  top: var(--sc-space-md);
+  right: var(--sc-space-md);
+  z-index: 30;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--sc-space-xs);
+  height: auto;
+  margin: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--sc-motion-fade-duration) var(--sc-motion-fade-easing),
+    visibility 0s linear var(--sc-motion-fade-duration);
+}
+/* The chat's ring keeps its row while its card is open: the card takes the pointer and the focus
+   out of the pane. The `:has()` stands on the row, never on the pane (restyle.test.ts). */
+[data-stemcells-pane]:is(:hover, :focus-within)
+  :is([data-workspace-titlebar-controls], [data-stemcells-pane-buttons]),
+[data-stemcells-pane]
+  [data-workspace-titlebar-controls]:has(> [data-stemcells-pane-ring][data-on="true"]),
+[data-stemcells-pane]
+  [data-stemcells-pane-buttons]:has(> [data-stemcells-pane-ring][data-on="true"]) {
+  opacity: 1;
+  visibility: visible;
+  transition-delay: 0s;
+}
+/* With the chat's right panel open, upstream splits its toggles: the
+   thread details toggle stays by the header, the rest go to the chat's
+   root. The header's row sits left of the root's, in the same line
+   (PaneButtons measures the root's row into --sc-pane-row). */
+[data-stemcells-pane]
+  [data-workspace-titlebar-controls]
+  ~ [data-chat-column]
+  [data-chat-header]
+  > [data-workspace-titlebar-controls] {
+  right: calc(var(--sc-space-md) + var(--sc-pane-row, 0px) + var(--sc-space-xs));
+}
+[data-stemcells-pane] [data-workspace-titlebar-controls] > * {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--sc-space-xs);
+}
+[data-stemcells-pane] [data-stemcells-look-chip] {
+  order: -1;
+}
+[data-stemcells-pane] :is([data-stemcells-pane-more], [data-stemcells-pane-ring]) {
+  order: 1;
+}
+[data-stemcells-pane] [data-stemcells-pane-close] {
+  order: 2;
+}
+[data-stemcells-pane]
+  :is([data-workspace-titlebar-controls], [data-stemcells-pane-buttons])
+  :is(button, [data-stemcells-look-chip]) {
+  justify-content: center;
+  height: var(--sc-pane-button);
+  min-width: var(--sc-pane-button);
+  margin: 0;
+  border: 1px solid var(--sc-pane-button-edge);
+  border-radius: 9999px;
+  background: var(--sc-pane-button-ground);
+  backdrop-filter: blur(var(--sc-glass-blur)) saturate(var(--sc-glass-saturation));
+  box-shadow: var(--sc-glass-shadow);
+  color: var(--muted-foreground);
+  pointer-events: auto;
+}
+[data-stemcells-pane]
+  :is([data-workspace-titlebar-controls], [data-stemcells-pane-buttons])
+  :is(button, [data-stemcells-look-chip]):hover,
+[data-stemcells-pane] [data-workspace-titlebar-controls] button[aria-pressed="true"],
+[data-stemcells-pane] [data-stemcells-pane-ring][data-on="true"] {
+  background: var(--sc-pane-button-lit);
+  color: var(--foreground);
+}
+/* The Cell's plan ring (rail/PlanRing.tsx): its gauge fills the button, inside its edge. */
+[data-stemcells-pane] [data-stemcells-pane-ring] {
+  padding: 0;
+}
+[data-stemcells-pane] [data-stemcells-pane-ring] [data-stemcells-gauge] {
+  width: calc(var(--sc-pane-button) - 2px);
+  height: calc(var(--sc-pane-button) - 2px);
+}
+[data-stemcells-pane] [data-stemcells-look-chip] {
+  max-width: 12rem;
+  padding-inline: var(--sc-space-lg);
+}
+[data-stemcells-pane] :is([data-stemcells-pane-close], [data-stemcells-pane-more]) svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* The ladder for the pane's buttons: in a narrow pane upstream's toggles
+   fold into …, which lists them; narrower still the Look chip shows only
+   its mark. The Look chip, …, the ring and × stay in one row. */
+[data-stemcells-pane] [data-stemcells-pane-more] {
+  display: none;
+}
+@container stemcells-pane (width <= 360px) {
+  [data-stemcells-pane]
+    [data-workspace-titlebar-controls]
+    > :not(
+      [data-stemcells-pane-close],
+      [data-stemcells-pane-more],
+      [data-stemcells-look-chip],
+      [data-stemcells-pane-ring]
+    ) {
+    display: none;
+  }
+  [data-stemcells-pane] [data-stemcells-pane-more] {
+    display: flex;
+  }
+  [data-stemcells-pane] [data-stemcells-look-chip] {
+    max-width: 8rem;
+  }
+}
+@container stemcells-pane (width <= 200px) {
+  [data-stemcells-pane] [data-stemcells-look-chip] {
+    padding-inline: 0;
+  }
+  [data-stemcells-pane] [data-stemcells-look-chip] > span {
+    display: none;
+  }
+}
+
+/* Nothing sits under the pane's buttons at the top of a chat: the
+   transcript's top room, which upstream keeps for its own top fade, is the
+   buttons' band, and scrolled, upstream's fade runs under them. */
+[data-stemcells-pane] .messages-timeline-scroll {
+  --workspace-titlebar-scroll-fade-height: var(--sc-pane-band);
+}
+
+/* What upstream floats at the chat's top-right, the find bar and the thread
+   details card, hangs from the band's foot too, lined up with the buttons'
+   right edge. Upstream sets the card's place inline: 12px from the top, or
+   below the find bar while that is open. The card shrinks in its column to
+   the room left (upstream/threadDetails.contract.test.ts). */
+[data-stemcells-pane] [data-thread-find-bar] {
+  top: var(--sc-pane-band);
+  right: var(--sc-space-md);
+}
+[data-stemcells-pane] [data-thread-details-panel="inline"] {
+  right: var(--sc-space-md) !important;
+  display: flex;
+  flex-direction: column;
+}
+[data-stemcells-pane]
+  [data-chat-canvas]:not(:has([data-thread-find-bar]))
+  [data-thread-details-panel="inline"] {
+  top: var(--sc-pane-band) !important;
+  max-height: calc(100% - var(--sc-pane-band) - var(--sc-space-md)) !important;
+}
+/* In a pane too narrow for the card, upstream hangs it in a popover from the
+   header's foot, 12px in from the header's right. The header, at no height,
+   sits at the band's foot for it and reaches past the pane's right edge, so
+   the card lands where the inline one does. It no longer places its toggles:
+   they float from the chat's corner, as the root's do. */
+[data-stemcells-pane] [data-chat-header] {
+  position: static;
+  margin-top: calc(var(--sc-pane-band) - var(--sc-space-md));
+  margin-right: calc(var(--sc-space-md) - 12px);
+  margin-bottom: calc(var(--sc-space-md) - var(--sc-pane-band));
+}
+
+/* A pane with no composer names its Cell in a pill at its top-left, where
+   the line over the composer would otherwise say it. */
+[data-stemcells-cell-pill] {
+  position: absolute;
+  top: var(--sc-space-md);
+  left: var(--sc-space-md);
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-sm);
+  max-width: calc(100% - 2 * var(--sc-space-md));
+  height: var(--sc-pane-button);
+  padding-inline: var(--sc-space-md) var(--sc-space-lg);
+  border: 1px solid var(--sc-pane-button-edge);
+  border-radius: 9999px;
+  background: var(--sc-pane-button-ground);
+  backdrop-filter: blur(var(--sc-glass-blur)) saturate(var(--sc-glass-saturation));
+  font-size: var(--text-xs);
+  color: var(--muted-foreground);
+}
+[data-stemcells-cell-pill-name] {
+  flex: none;
+  font-weight: 500;
+  color: var(--foreground);
+}
+[data-stemcells-cell-pill-title] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A chat whose panel is maximized elsewhere keeps its column in its pane. */
+[data-stemcells-pane] [data-chat-column-maximized-away="true"] {
+  width: auto;
+  flex: 1 1 0%;
+}
+
+/* A table wider than its pane says it scrolls sideways: upstream's edge
+   fade reaches further in. */
+[data-stemcells-pane] .chat-markdown-table-container [data-slot="scroll-area-viewport"] {
+  --fade-size: var(--sc-table-fade);
+}

@@ -1,0 +1,837 @@
+/* Aski's room (needs/NeedsFrame.tsx): its chat on the left half, what
+   needs the person on the right. Every value is a token, chosen by role,
+   but the asks' measure. */
+
+[data-stemcells-needs-frame] {
+  container-type: inline-size;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  font-size: var(--sc-body);
+}
+
+[data-stemcells-needs-main] {
+  position: relative;
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Wide: the asks take the right half, on the chat's own ground, with a
+   hairline between the halves, the one in front whole and the rest in
+   line. */
+[data-stemcells-needs-column] {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow-y: auto;
+  border-inline-start: 1px solid var(--sc-hairline);
+}
+[data-stemcells-needs-column] > [data-stemcells-needs-list] {
+  --sc-need-gap: 0px;
+  max-inline-size: 42rem;
+  padding: var(--sc-space-lg) var(--sc-space-xxl);
+}
+[data-stemcells-needs-column] [data-stemcells-need] {
+  padding: var(--sc-space-xl) 0;
+  border-radius: 0;
+}
+[data-stemcells-needs-column] [data-need-ask] {
+  font-size: 1rem;
+  line-height: 1.5rem;
+}
+
+/* Two screens: the chat keeps the first, the list the second, never across
+   the hinge (needs/hinge.ts finds where it crosses the page). Held like a
+   laptop, the list takes the top screen and the chat the bottom one. */
+[data-stemcells-needs-frame][data-hinge] > [data-stemcells-needs-column] {
+  flex: 1;
+  inline-size: auto;
+  border-inline-start: 0;
+}
+[data-stemcells-needs-frame][data-hinge="side"] > [data-stemcells-needs-main] {
+  flex: none;
+  inline-size: var(--stemcells-needs-hinge-start);
+}
+[data-stemcells-needs-frame][data-hinge="side"] > [data-stemcells-needs-column] {
+  margin-inline-start: calc(var(--stemcells-needs-hinge-end) - var(--stemcells-needs-hinge-start));
+}
+[data-stemcells-needs-frame][data-hinge="stacked"] {
+  flex-direction: column-reverse;
+}
+[data-stemcells-needs-frame][data-hinge="stacked"] > [data-stemcells-needs-column] {
+  flex: none;
+  block-size: var(--stemcells-needs-hinge-start);
+  margin-block-end: calc(var(--stemcells-needs-hinge-end) - var(--stemcells-needs-hinge-start));
+}
+
+/* Narrow: a count over the chat, which opens the list as a sheet. It sits
+   in the pane's band, at the left end of the row the pane's buttons end
+   on the right (tabs/workspace.css), as tall as they are. */
+[data-stemcells-needs-count] {
+  position: absolute;
+  inset-block-start: var(--sc-space-md);
+  inset-inline-start: var(--sc-space-md);
+  /* With the pane's buttons (tabs/workspace.css), over the sheet. */
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  block-size: var(--sc-pane-button);
+  padding: 0 var(--sc-space-md);
+  border: 1px solid color-mix(in srgb, var(--sc-needs-you) 45%, transparent);
+  border-radius: var(--sc-radius-chip);
+  /* Solid: the transcript scrolls under the band, and never shows through. */
+  background: color-mix(in srgb, var(--sc-needs-you) 12%, var(--background));
+  color: var(--sc-needs-you);
+  font-weight: 600;
+}
+/* The sheet starts under the band: nothing lies under the pane's buttons.
+   It lies over all of the chat, its transcript's minimap too (upstream
+   lays that at 40: upstream/askiPerch.contract.test.ts). While it is open
+   the band takes its ground, under the buttons and the count (30), so no
+   transcript shows between them. */
+[data-stemcells-needs-sheet] {
+  position: absolute;
+  inset: var(--sc-pane-band) 0 0;
+  z-index: 41;
+  overflow-y: auto;
+  background: var(--sc-surface);
+  box-shadow: var(--sc-shadow-pop);
+}
+[data-stemcells-needs-band] {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 29;
+  block-size: var(--sc-pane-band);
+  background: var(--sc-surface);
+}
+
+/* Upstream's type scale, in rem so Settings › Interface size and ⌘± move
+   the asks with the chat: text-sm, and the meta a step less at text-xs. */
+[data-stemcells-needs-list] {
+  --sc-body: 0.875rem;
+  --sc-meta-size: -0.125rem;
+  --sc-need-gap: var(--sc-space-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-need-gap);
+  padding: var(--sc-space-xl);
+  font-size: var(--sc-body);
+  line-height: 1.25rem;
+}
+/* In the room, its head shares the band's row with the pane's buttons. */
+[data-stemcells-needs-column] [data-needs-head] {
+  align-items: center;
+  min-block-size: var(--sc-pane-button);
+}
+[data-needs-head] {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sc-space-md);
+  color: var(--sc-text);
+}
+[data-needs-still] {
+  color: var(--sc-dim);
+  font-size: calc(var(--sc-body) + var(--sc-meta-size));
+}
+[data-needs-still][data-unseen] {
+  visibility: hidden;
+}
+[data-needs-close] {
+  margin-inline-start: auto;
+  color: var(--sc-dim);
+}
+[data-needs-cleared] {
+  padding: var(--sc-space-xxl) 0;
+  color: var(--sc-reading);
+  text-align: center;
+}
+
+/* An ask, as a message: no box; its Cell, project and age on one quiet
+   line, the question, two lines of context, then the options. One that
+   blocks a running turn says so in its age's amber: urgency is ink, never
+   position. */
+[data-stemcells-need] {
+  interpolate-size: allow-keywords;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-sm);
+  padding: var(--sc-space-md) var(--sc-space-sm);
+  border-radius: var(--sc-radius-card);
+  transition-property: opacity, block-size, padding-block, margin-block-end;
+  transition-duration: var(--sc-motion-fade-duration);
+  transition-timing-function: var(--sc-motion-fade-easing);
+  animation: stemcells-need-in var(--sc-motion-settle-duration) var(--sc-motion-settle-easing);
+}
+/* The walk landed on a card that recommends nothing (walk.ts). */
+[data-stemcells-need]:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 2px var(--sc-accent-ink);
+}
+/* On its way off, answered, settled or gone: it folds within the page's
+   `fold` timing, and the list closes up over it. */
+[data-stemcells-need][data-leaving] {
+  block-size: 0;
+  padding-block: 0;
+  margin-block-end: calc(var(--sc-need-gap) * -1);
+  overflow: clip;
+  border-color: transparent;
+  opacity: 0;
+}
+@keyframes stemcells-need-in {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--sc-space-sm) * -1));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-stemcells-need] {
+    transition-property: opacity;
+    animation: none;
+  }
+}
+
+[data-need-head] {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-sm);
+  min-width: 0;
+  color: var(--sc-dim);
+  font-size: calc(var(--sc-body) + var(--sc-meta-size));
+}
+/* The ask's number is what words in Aski's composer address it by ("2, go
+   with AVIF": answers/read.ts), and it keeps it while it lives, so only
+   Aski's room shows it. */
+[data-need-number] {
+  display: none;
+}
+[data-stemcells-needs-frame] [data-need-number] {
+  display: inline;
+  flex-shrink: 0;
+  color: var(--sc-faint);
+  font-variant-numeric: tabular-nums;
+}
+[data-need-who] {
+  flex-shrink: 0;
+  color: var(--sc-text);
+  font-weight: 600;
+}
+[data-need-place] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-needs-peek] > [data-need-number] {
+  margin-inline-end: var(--sc-space-sm);
+}
+[data-need-age] {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  color: var(--sc-faint);
+  font-variant-numeric: tabular-nums;
+}
+[data-stemcells-need][data-blocks] [data-need-age] {
+  color: var(--sc-needs-you);
+}
+/* Later, Settle and Open chat take the age's place while the person is on
+   the ask, or while words light one of them; the line keeps its height. */
+[data-need-tail] {
+  display: none;
+  flex-shrink: 0;
+  gap: 0.125rem;
+  margin-block: -0.125rem;
+  margin-inline-start: auto;
+}
+[data-stemcells-need]:is(:hover, :focus-within) [data-need-tail],
+[data-need-tail]:has([data-lit]) {
+  display: flex;
+}
+[data-stemcells-need]:is(:hover, :focus-within) [data-need-age],
+[data-need-head]:has([data-need-tail] [data-lit]) [data-need-age] {
+  display: none;
+}
+[data-need-tail] button {
+  padding: 0.125rem 0.375rem;
+  border-radius: var(--sc-radius-chip);
+  color: var(--sc-dim);
+}
+[data-need-tail] button:hover {
+  background: var(--sc-hot);
+  color: var(--sc-text);
+}
+/* The flag: "Not enough to decide" (decision 11), lit once said. */
+[data-need-tail] [data-need-flag] {
+  display: inline-flex;
+  align-items: center;
+}
+[data-need-tail] [data-need-flag] > svg {
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+}
+[data-need-tail] [data-need-flag][aria-pressed="true"] {
+  color: var(--sc-needs-you);
+}
+[data-need-tail] button[data-lit] {
+  box-shadow: 0 0 0 1px var(--sc-accent);
+  color: var(--sc-text);
+}
+/* A head too narrow for the Cell, its project and them, as in the left
+   rail: while the person is on the ask the project gives way and the name
+   shortens, the buttons a little tighter; narrower still, they take the
+   whole line. The card never grows, and the flag stays inside it. */
+@container (inline-size < 19rem) {
+  [data-stemcells-need]:is(:hover, :focus-within)
+    [data-need-head]:has(> [data-need-tail])
+    > :is([data-need-number], [data-need-place]),
+  [data-need-head]:has(> [data-need-tail] [data-lit]) > :is([data-need-number], [data-need-place]) {
+    display: none;
+  }
+  [data-stemcells-need]:is(:hover, :focus-within)
+    [data-need-head]:has(> [data-need-tail])
+    > [data-need-who],
+  [data-need-head]:has(> [data-need-tail] [data-lit]) > [data-need-who] {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  [data-need-tail] button {
+    padding-inline: 0.25rem;
+  }
+}
+@container (inline-size < 13rem) {
+  [data-stemcells-need]:is(:hover, :focus-within)
+    [data-need-head]:has(> [data-need-tail])
+    > :not([data-need-tail]),
+  [data-need-head]:has(> [data-need-tail] [data-lit]) > :not([data-need-tail]) {
+    display: none;
+  }
+}
+
+/* What it asks: the largest words in the message. */
+[data-need-ask] {
+  margin: 0;
+  color: var(--sc-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+/* An ask's words drawn by upstream's markdown (inline.ts) run on as one line of text. */
+[data-stemcells-need] .chat-markdown p {
+  display: inline;
+  margin: 0;
+}
+/* What answering unblocks: the Cell's own next step, under its name. */
+[data-need-next] {
+  color: var(--sc-dim);
+  overflow-wrap: anywhere;
+}
+[data-need-next] > span:first-child {
+  color: var(--sc-soft);
+  font-weight: 500;
+}
+/* What you need to decide, two lines until More shows the rest in place. */
+[data-need-context] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  color: var(--sc-dim);
+}
+[data-need-context] > div {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+[data-need-context][data-more] > div {
+  display: block;
+  white-space: pre-line;
+}
+[data-need-context] > button {
+  color: var(--sc-soft);
+  font-size: calc(var(--sc-body) + var(--sc-meta-size));
+}
+[data-need-context] > button:hover {
+  color: var(--sc-text);
+}
+/* What the Cell was told: one line, its label in the softer ink. */
+[data-need-goal] > div {
+  -webkit-line-clamp: 1;
+}
+[data-need-goal] > div > span {
+  color: var(--sc-soft);
+  font-weight: 500;
+}
+/* What its run shows: counted facts on one line, a failing one in the error's ink. */
+[data-need-facts] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+  margin: 0;
+  color: var(--sc-dim);
+  font-size: calc(var(--sc-body) + var(--sc-meta-size));
+  font-variant-numeric: tabular-nums;
+}
+[data-need-fact][data-tone="good"] {
+  color: var(--sc-soft);
+}
+[data-need-fact][data-tone="bad"] {
+  color: var(--sc-error);
+}
+/* Five cells: the share of the change that added lines, then the share that removed them. */
+[data-need-bar] {
+  display: inline-flex;
+  gap: 1px;
+  margin-inline-end: 0.375rem;
+  vertical-align: 0.0625rem;
+}
+[data-need-bar] > i {
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 1px;
+  background: var(--sc-diff-removed);
+}
+[data-need-bar] > i[data-cell="added"] {
+  background: var(--sc-diff-added);
+}
+[data-need-request] {
+  margin: 0;
+  padding: var(--sc-space-sm) var(--sc-space-md);
+  border-radius: var(--sc-radius-chip);
+  background: var(--sc-field);
+  color: var(--sc-text);
+  font-family: var(--sc-font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[data-need-steps] {
+  margin: 0;
+  padding-inline-start: 1.4em;
+  color: var(--sc-reading);
+  list-style: decimal;
+}
+[data-need-note],
+[data-need-why],
+[data-need-receipt] {
+  margin: 0;
+  color: var(--sc-dim);
+}
+[data-need-receipt][data-warn] {
+  color: var(--sc-error);
+}
+
+/* The options: rows, quiet until you're on one (decision 5). A Cell's own
+   words on each choice always show; our line on what an option does shows
+   on the lit one, the recommended before you move, then the one the
+   keyboard is on; a warning always shows. */
+[data-need-questions],
+[data-need-question],
+[data-need-options] {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+[data-need-questions] {
+  gap: var(--sc-space-md);
+}
+[data-need-question-head] {
+  margin: 0;
+  color: var(--sc-dim);
+}
+[data-need-question-text] {
+  margin: 0 0 var(--sc-space-xs);
+  color: var(--sc-reading);
+}
+[data-need-option],
+[data-need-send] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--sc-space-md);
+  padding: 0.375rem var(--sc-space-md);
+  border-radius: var(--sc-radius-card);
+  color: var(--sc-soft);
+  text-align: start;
+  cursor: pointer;
+}
+[data-need-option]:hover:not(:disabled),
+[data-need-send]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--sc-hot) 60%, transparent);
+  color: var(--sc-text);
+}
+[data-need-questions]
+  [data-need-options]:not(:has(> [data-need-option]:focus-visible))
+  > [data-need-option][data-recommended]:not([data-allows], :disabled),
+[data-need-option]:focus-visible {
+  background: var(--sc-hot);
+  color: var(--sc-text);
+  outline: none;
+}
+[data-need-option][aria-pressed="true"] {
+  box-shadow: inset 0 0 0 1px var(--sc-soft);
+  color: var(--sc-text);
+}
+[data-need-option]:disabled,
+[data-need-send]:disabled {
+  color: var(--sc-disabled-ink);
+  cursor: default;
+}
+[data-need-option-title] {
+  font-weight: 500;
+}
+[data-need-option-consequence] {
+  display: none;
+  grid-column: 1 / -1;
+  color: var(--sc-dim);
+  font-size: calc(var(--sc-body) + var(--sc-meta-size));
+}
+[data-need-options]:not(:has(> [data-need-option]:focus-visible))
+  > [data-need-option][data-recommended]:not([data-allows], :disabled)
+  > [data-need-option-consequence],
+[data-need-option]:focus-visible > [data-need-option-consequence],
+[data-need-option][data-warn] > [data-need-option-consequence],
+[data-need-options][data-explained] > [data-need-option] > [data-need-option-consequence] {
+  display: block;
+}
+[data-need-option][data-warn] [data-need-option-consequence] {
+  color: var(--sc-needs-you);
+}
+[data-need-option-says] {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--sc-dim);
+  font-size: calc(var(--sc-body) + var(--sc-meta-size));
+}
+
+/* A card's own options, side by side: the recommended one filled, the rest
+   outlined; the line beside them says what the one you're on does, and
+   drops under them when the row has no room. */
+[data-need-acts] {
+  display: flex;
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--sc-space-xs) var(--sc-space-xl);
+  margin-block-start: var(--sc-space-xs);
+}
+/* Every option's line in one cell, sized to the longest: which one shows
+   changes, the card never moves. */
+[data-need-acts] > [data-need-option-says] {
+  display: grid;
+  flex: 1 1 12rem;
+  min-inline-size: 0;
+}
+[data-need-acts] > [data-need-option-says] > span {
+  grid-area: 1 / 1;
+  visibility: hidden;
+  opacity: 0;
+}
+[data-need-acts] > [data-need-option-says] > [data-shown] {
+  visibility: visible;
+  opacity: 1;
+  transition: opacity var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-need-acts] > [data-need-options] {
+  flex-flow: row wrap;
+  gap: var(--sc-space-sm);
+}
+[data-need-acts] [data-need-option] {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3125rem var(--sc-space-md);
+  border-radius: var(--sc-radius-chip);
+  box-shadow: inset 0 0 0 1px var(--sc-edge);
+  color: var(--sc-text);
+  font-weight: 500;
+}
+[data-need-acts] [data-need-option]:hover:not(:disabled),
+[data-need-acts] [data-need-option]:focus-visible {
+  background: var(--sc-hot);
+  box-shadow: inset 0 0 0 1px var(--sc-soft);
+  outline: none;
+}
+[data-need-acts] [data-need-option][data-recommended]:not([data-allows], :disabled) {
+  background: var(--sc-inverse);
+  box-shadow: none;
+  color: var(--sc-on-text);
+}
+[data-need-acts] [data-need-option][data-recommended]:not([data-allows], :disabled):hover,
+[data-need-acts] [data-need-option][data-recommended]:not([data-allows], :disabled):focus-visible {
+  background: var(--sc-text);
+  box-shadow: 0 0 0 2px var(--sc-hot);
+}
+[data-need-acts] [data-need-option][data-warn] {
+  box-shadow: inset 0 0 0 1px var(--sc-needs-you);
+}
+[data-need-acts] [data-need-option]:disabled {
+  box-shadow: inset 0 0 0 1px var(--sc-hairline);
+}
+[data-need-option-says] > [data-warn] {
+  color: var(--sc-needs-you);
+}
+[data-need-option-says] [data-need-option-lit] {
+  margin-inline-end: 0.5ch;
+}
+[data-need-option-says] [data-need-option-lit="click"],
+[data-need-option-says] [data-need-option-lit="words"] {
+  color: var(--sc-needs-you);
+}
+[data-need-send] {
+  justify-self: start;
+  margin-block-start: var(--sc-space-xs);
+  box-shadow: inset 0 0 0 1px var(--sc-edge);
+  color: var(--sc-text);
+  font-weight: 600;
+}
+
+/* What the words in Aski's composer do to the card (answers/lit.ts): the
+   option they choose wears the accent's ring; one only a click may choose,
+   or one waiting for words, wears the needs-you ring and says so. A reply
+   shows before it goes. */
+[data-need-option][data-lit] {
+  box-shadow: inset 0 0 0 1px var(--sc-accent);
+  color: var(--sc-text);
+}
+[data-need-option][data-lit="click"],
+[data-need-option][data-lit="words"] {
+  box-shadow: inset 0 0 0 1px var(--sc-needs-you);
+}
+[data-need-option-lit] {
+  grid-column: 1 / -1;
+  color: var(--sc-dim);
+  font-size: calc(var(--sc-body) + var(--sc-meta-size));
+}
+[data-need-option][data-lit="click"] [data-need-option-lit],
+[data-need-option][data-lit="words"] [data-need-option-lit] {
+  color: var(--sc-needs-you);
+}
+[data-need-pending] {
+  align-self: flex-end;
+  max-inline-size: 85%;
+  padding: var(--sc-space-sm) var(--sc-space-md);
+  border: 1px solid var(--sc-accent);
+  border-radius: var(--sc-radius-card);
+  color: var(--sc-text);
+}
+
+/* The person's own words: the row's whole width, focused as it opens. */
+[data-need-words] {
+  display: flex;
+  gap: var(--sc-space-sm);
+  inline-size: 100%;
+  margin-block-start: var(--sc-space-xs);
+}
+[data-need-words] input {
+  flex: 1;
+  min-width: 0;
+  padding: var(--sc-space-sm) var(--sc-space-md);
+  border: 1px solid var(--sc-edge);
+  border-radius: var(--sc-radius-chip);
+  background: var(--sc-field);
+  color: var(--sc-text);
+}
+[data-need-words] input:focus-visible {
+  border-color: var(--sc-soft);
+  outline: none;
+}
+
+/* A take Aski is about to make (autonomy/Cards.tsx): what it does, a flat fuse, Undo. */
+[data-need-held-row] {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-md);
+}
+[data-need-held-what] {
+  flex: 1;
+  min-width: 0;
+  color: var(--sc-text);
+}
+[data-need-held-sending] {
+  color: var(--sc-dim);
+}
+[data-need-fuse] {
+  block-size: 2px;
+  margin-block-start: var(--sc-space-sm);
+  overflow: hidden;
+  border-radius: 1px;
+  background: var(--sc-hairline);
+}
+[data-need-fuse] i {
+  display: block;
+  block-size: 100%;
+  background: var(--sc-dim);
+  transform-origin: left;
+  animation-name: stemcells-need-fuse;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+@keyframes stemcells-need-fuse {
+  to {
+    transform: scaleX(0);
+  }
+}
+
+[data-need-held-row] button,
+[data-need-words] button,
+[data-needs-close] {
+  padding: var(--sc-space-xs) var(--sc-space-sm);
+  border-radius: var(--sc-radius-chip);
+  color: var(--sc-dim);
+}
+[data-need-held-row] button:hover,
+[data-need-words] button:hover:not(:disabled),
+[data-needs-close]:hover {
+  background: var(--sc-hot);
+  color: var(--sc-text);
+}
+
+/* The count on Aski's tab. */
+[data-stemcells-needs-tab-count] {
+  margin-inline-start: var(--sc-space-sm);
+  color: var(--sc-needs-you);
+  font-family: var(--sc-font-mono);
+  font-weight: 600;
+}
+
+/* Aski's room one ask at a time: the ask in front whole, the line of the
+   rest's Cells along the bottom of the half. The Cells walk in a script
+   (stroll.ts); here the words fade, once. */
+[data-stemcells-needs-list]:has(> [data-needs-one]) {
+  min-block-size: 100%;
+}
+[data-needs-one] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--sc-need-gap);
+}
+[data-need-front] {
+  position: relative;
+}
+[data-need-mark] {
+  display: flex;
+  flex-shrink: 0;
+}
+/* The words come in as their Cell arrives, and the one answered lifts away,
+   its Cell walking off over the new one. */
+[data-need-front] > [data-stemcells-need],
+[data-need-exit] > [data-stemcells-need] {
+  animation: none;
+}
+[data-need-front] > [data-stemcells-need] > :not([data-need-head]),
+[data-need-front] > [data-stemcells-need] [data-need-head] > :not([data-need-mark]) {
+  animation: stemcells-ask-rise var(--sc-motion-settle-duration) var(--sc-motion-settle-easing)
+    var(--sc-motion-leave-duration) backwards;
+}
+[data-need-exit] {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+}
+[data-need-exit] > [data-stemcells-need] > :not([data-need-head]),
+[data-need-exit] [data-need-head] > :not([data-need-mark]) {
+  animation: stemcells-ask-lift var(--sc-motion-leave-duration) var(--sc-motion-leave-easing)
+    forwards;
+}
+[data-need-exit][data-back] > [data-stemcells-need] > :not([data-need-head]),
+[data-need-exit][data-back] [data-need-head] > :not([data-need-mark]) {
+  animation-name: stemcells-ask-drop;
+}
+@keyframes stemcells-ask-rise {
+  from {
+    opacity: 0;
+    transform: translateY(var(--sc-space-sm));
+  }
+}
+@keyframes stemcells-ask-lift {
+  to {
+    opacity: 0;
+    transform: translateY(calc(var(--sc-space-sm) * -1));
+  }
+}
+@keyframes stemcells-ask-drop {
+  to {
+    opacity: 0;
+    transform: translateY(var(--sc-space-sm));
+  }
+}
+@keyframes stemcells-ask-fade {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-need-front] > [data-stemcells-need] > :not([data-need-head]),
+  [data-need-front] > [data-stemcells-need] [data-need-head] > :not([data-need-mark]) {
+    animation-name: none;
+  }
+  [data-need-exit] > [data-stemcells-need] > :not([data-need-head]),
+  [data-need-exit] [data-need-head] > :not([data-need-mark]) {
+    animation-name: stemcells-ask-fade;
+  }
+  [data-need-exit] {
+    animation: stemcells-ask-fade var(--sc-motion-leave-duration) var(--sc-motion-leave-easing)
+      forwards;
+  }
+}
+
+/* The line: the Cells waiting, then how many, then those put off with Later,
+   dimmed; under them a quiet line naming the one the pointer or the keyboard
+   is on. */
+[data-needs-line] {
+  margin-block-start: auto;
+  padding-block-start: var(--sc-space-xl);
+  border-block-start: 1px solid var(--sc-hairline);
+}
+[data-needs-line][data-empty] {
+  border-color: transparent;
+}
+[data-needs-seats] {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-md);
+  min-block-size: 1.5rem;
+}
+[data-need-seat] {
+  display: flex;
+  padding: 0.125rem;
+  border-radius: var(--sc-radius-chip);
+}
+[data-need-seat]:hover,
+[data-need-seat]:focus-visible {
+  outline: none;
+  background: var(--sc-hot);
+}
+/* The one in front keeps its seat, unseen, to walk off the line from it. */
+[data-need-seat][data-in-front] {
+  position: absolute;
+  inset-inline-start: 0;
+  opacity: 0;
+}
+[data-need-seat][data-later] > * {
+  opacity: 0.4;
+  transition: opacity var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-need-seat][data-later]:hover > *,
+[data-need-seat][data-later]:focus-visible > * {
+  opacity: 0.8;
+}
+[data-needs-more] {
+  margin-inline-start: var(--sc-space-xs);
+  color: var(--sc-dim);
+  font-size: calc(var(--sc-body) + var(--sc-meta-size));
+}
+[data-needs-peek] {
+  min-block-size: 1.25rem;
+  margin: var(--sc-space-sm) 0 0;
+  overflow: hidden;
+  color: var(--sc-dim);
+  font-size: calc(var(--sc-body) + var(--sc-meta-size));
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

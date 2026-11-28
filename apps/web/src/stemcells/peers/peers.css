@@ -1,0 +1,247 @@
+/* Messages between Cells in a chat (peers/PeerCard.tsx,
+   peers/CollisionRow.tsx). Text sizes are upstream's chat text's (Tailwind's
+   rem classes), so they scale with it; every colour is a token, chosen by role.
+   */
+
+/* Mail the Cell received: a note in the transcript's own column and type,
+   under its sender's figure and name, so it reads as that Cell speaking and
+   never as the person's turn. */
+.sc-peer-note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 0.5rem;
+  min-width: 0;
+  padding-block-end: 0.5rem;
+  color: var(--sc-content-ink);
+}
+
+.sc-peer-figure {
+  grid-area: 1 / 1;
+  display: flex;
+  align-self: center;
+}
+
+.sc-peer-head {
+  grid-area: 1 / 2;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-width: 0;
+  min-height: 1.5rem;
+  color: var(--sc-meta-ink);
+}
+
+.sc-peer-body,
+.sc-peer-fold {
+  grid-column: 2;
+}
+
+/* As upstream folds the person's own long message (`TimelineUserMessageRow`). */
+.sc-peer-body[data-folded] {
+  max-height: 11rem;
+  overflow: hidden;
+  mask-image: linear-gradient(to bottom, black calc(100% - 1.75rem), transparent);
+}
+.sc-peer-fold {
+  margin-inline-start: -0.25rem;
+}
+
+/* A sender on a linked machine opens nothing here, so its name is plain:
+   the one spot of colour on the line is a sender's token, which does. */
+.sc-peer-from {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.375rem;
+  white-space: nowrap;
+}
+.sc-peer-from .sc-peer-name {
+  font-weight: 500;
+}
+
+/* "Cell Mail from Otter:", the colon against what comes before it. */
+.sc-peer-colon {
+  flex: none;
+  margin-inline-start: -0.375rem;
+}
+
+/* The question a reply answers, quoted after "replied to". */
+.sc-peer-re {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sc-quiet-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sc-peer-answered {
+  flex: none;
+  color: color-mix(in oklch, var(--sc-success) 60%, var(--sc-meta-ink));
+}
+
+/* When, going back to it, copy: at the end of the name's line, shown on
+   hover and to touch, as under the person's own message. */
+.sc-peer-meta {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  margin-inline-start: auto;
+}
+.sc-peer-hover {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  opacity: 0;
+  transition: opacity var(--sc-motion-fade-duration) var(--sc-motion-fade-easing);
+}
+.sc-peer-note:hover .sc-peer-hover,
+.sc-peer-hover:focus-within {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  .sc-peer-hover {
+    opacity: 1;
+  }
+}
+.sc-peer-status {
+  color: var(--sc-error);
+}
+
+/* Another Cell named mid-sentence: its Cell and its name as a token in the
+   Cell tone, the shape every token takes (composer/composer-line.css), and
+   a door to its chat. */
+.sc-peer-who {
+  --token-share: 50%;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sc-space-xs);
+  height: calc(1cap * 1.95 + 2px);
+  padding-inline: calc(1cap * 0.36);
+  border: 0.5px solid
+    color-mix(in srgb, var(--sc-peer) calc(var(--sc-tint-edge) * var(--token-share)), transparent);
+  border-radius: calc(1cap * 1.95 * 0.3);
+  background: color-mix(
+    in srgb,
+    var(--sc-peer) calc(var(--sc-tint-fill) * var(--token-share)),
+    transparent
+  );
+  color: color-mix(in oklch, var(--sc-peer) 70%, var(--foreground));
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.sc-peer-who:hover {
+  --token-share: 80%;
+}
+.sc-peer-who:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+
+/* A Cell named in a chat's words (CellToken.tsx): its face before its name,
+   sitting on the line's text; settled, it fades with its Cell. */
+.sc-peer-who[data-stemcells-cell-token] {
+  vertical-align: -0.3em;
+}
+.sc-peer-who[data-stage="settled"] {
+  opacity: 0.62;
+}
+.sc-cell-token-face {
+  display: inline-flex;
+  flex: none;
+}
+
+/* What a token's Cell is on, as a pause over it shows. */
+.sc-cell-peek {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-xs);
+  width: 18rem;
+  max-width: calc(100vw - 2rem);
+  padding: 0.75rem;
+}
+.sc-cell-peek-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-xs);
+}
+.sc-cell-peek-head .sc-peer-name {
+  color: color-mix(in oklch, var(--sc-peer) 70%, var(--foreground));
+  font-weight: 500;
+}
+.sc-cell-peek-stage {
+  margin-inline-start: auto;
+  color: var(--sc-meta-ink);
+  font-size: 0.75rem;
+}
+.sc-cell-peek-stage[data-stage="working"] {
+  color: var(--sc-working);
+}
+.sc-cell-peek-stage[data-stage="needs-you"] {
+  color: var(--sc-needs-you);
+}
+.sc-cell-peek-stage[data-stage="done"] {
+  color: var(--sc-success);
+}
+.sc-cell-peek-title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.sc-cell-peek-meta {
+  margin: 0;
+  overflow: hidden;
+  color: var(--sc-meta-ink);
+  font-size: 0.75rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Two Cells in one file or one checkout: the app's notice, not a message,
+   so it stands in the work's column with the work's quiet words, and only
+   its mark wears the warning. */
+.sc-collision {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sc-space-xs);
+  min-width: 0;
+  color: var(--sc-meta-ink);
+}
+.sc-collision-line {
+  display: flex;
+  align-items: center;
+  gap: var(--sc-space-sm);
+  min-width: 0;
+}
+.sc-collision-mark {
+  flex: none;
+  color: var(--sc-warning);
+}
+.sc-collision-files {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sc-interface-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sc-collision-more {
+  flex: none;
+  color: var(--sc-quiet-ink);
+  cursor: pointer;
+}
+.sc-collision-more:hover {
+  color: var(--sc-meta-ink);
+}
+.sc-collision-more:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+  border-radius: var(--sc-radius-chip);
+}
+.sc-collision-rest {
+  color: var(--sc-quiet-ink);
+  overflow-wrap: anywhere;
+}

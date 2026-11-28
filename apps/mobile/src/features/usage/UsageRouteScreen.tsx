@@ -48,6 +48,7 @@ import { useRefreshLimits } from "./UsageLimitsSection";
 import { UsageLimitsSection } from "./UsageLimitsPooled";
 import type { UsageChartMetric } from "./usageChartData";
 import { PROVIDER_LABEL, useProviderColors, useUsageMixColors } from "./usageProviders";
+import { useCollectionTrophy } from "../../stemcells/collection/trophy";
 
 type UsageView = UsageChartMetric | "limits";
 const VIEW_OPTIONS = [
@@ -107,12 +108,12 @@ function UsageScreen(props: {
   const headerOnly = use(NativeWorkspaceTabActivityContext)?.headerOnly === true;
   const [selection, setSelection] = useState(() => ({
     params: props.tabParam,
-    view: (props.tabParam === "usage" ? "cost" : "limits") as UsageView,
+    view: (props.tabParam === "limits" ? "limits" : "cost") as UsageView,
   }));
   if (selection.params !== props.tabParam) {
     setSelection({
       params: props.tabParam,
-      view: props.tabParam === "usage" ? "cost" : "limits",
+      view: props.tabParam === "limits" ? "limits" : "cost",
     });
   }
   const { view } = selection;
@@ -211,6 +212,7 @@ function UsageScreen(props: {
   const providers = <ProviderSection merged={merged} metric={metric} compact={wide} />;
 
   const showEnvironmentFilter = environments.length > 0 || selectedEnvironmentIds !== null;
+  const trophy = useCollectionTrophy();
   const selectEnvironment = (value: string) => {
     if (value === "all") {
       setSelectedEnvironmentIds(null);
@@ -247,6 +249,7 @@ function UsageScreen(props: {
     <SettingsScreen
       title={gt("Usage", { $context: "screen title" })}
       menus={showEnvironmentFilter ? [environmentMenu] : undefined}
+      actions={trophy}
       workspaceRoot={props.workspace}
     >
       {headerOnly ? null : (
@@ -540,21 +543,16 @@ function UsageSummary(props: { readonly merged: MergedUsage; readonly metric: Us
   return (
     <View className="gap-0.5">
       <Text className="text-sm text-foreground-muted">
-        {metric === "cost" ? gt("Raw token cost") : gt("Processed tokens")}
+        {metric === "cost" ? gt("Raw token cost (API rate)") : gt("Processed tokens")}
       </Text>
       <Text className="text-4xl font-t3-bold tabular-nums text-foreground">
-        {metric === "cost" ? `${formatUsd(merged.costUsd)}*` : formatTokens(merged.totalTokens)}
+        {metric === "cost" ? formatUsd(merged.costUsd) : formatTokens(merged.totalTokens)}
       </Text>
       <Text className="text-sm text-foreground-muted">
-        {metric === "cost"
-          ? gt("* if billed at full API rate")
-          : gt(
-              "{count, plural, one {Across {sessions} session} other {Across {sessions} sessions}}",
-              {
-                count: merged.sessions,
-                sessions: formatCount(merged.sessions),
-              },
-            )}
+        {gt("{count, plural, one {Across {sessions} session} other {Across {sessions} sessions}}", {
+          count: merged.sessions,
+          sessions: formatCount(merged.sessions),
+        })}
       </Text>
     </View>
   );

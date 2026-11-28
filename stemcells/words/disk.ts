@@ -1,0 +1,135 @@
+/**
+ * Disk words every surface says the same: the size format, and the cleanup Cell's ask, which
+ * the web and the phone put in a new Cell on any machine. One copy, so a Cell started from the
+ * phone is asked what one from the desktop is; its measurement comes from the machine it runs
+ * on (`stemcells_disk_report`), not the client that opened it.
+ */
+
+/** "107 GB", "940 MB", "1.2 TB": decimal units, as Finder counts. */
+export function diskBytes(bytes: number): string {
+  const value = Math.max(0, bytes);
+  const format = (scaled: number, unit: string) => {
+    const text = scaled.toFixed(scaled < 10 ? 1 : 0);
+    return `${text.endsWith(".0") ? text.slice(0, -2) : text} ${unit}`;
+  };
+  // Where a figure would round to "1000 GB", it's already "1 TB".
+  if (value >= 999.5e9) return format(value / 1e12, "TB");
+  if (value >= 999.5e6) return format(value / 1e9, "GB");
+  if (value >= 999.5e3) return format(value / 1e6, "MB");
+  if (value >= 999.5) return format(value / 1e3, "KB");
+  return `${Math.trunc(value)} bytes`;
+}
+
+/** What a cleanup Cell does, as a person reads it before starting one. */
+export const CLEANUP_PROMISE =
+  "A Cell lists what can go as Low, Medium and High risk, and removes only what you name: “delete L1, L3 and M5”.";
+
+/**
+ * The cleanup Cell's first message: start from the machine's own
+ * measurement, look further read-only; one list in three tiers whose IDs
+ * (L1, M2, H1) the person answers with; remove only the IDs they name. High
+ * is theirs to weigh, so it is listed, never chosen.
+ */
+export const CLEANUP_ASK = `Free space on the machine you run on: find what can go, show me in three tiers, and remove only what I name.
+
+First call the stemcells_disk_report tool: it returns what Stemcells measured on this machine, with how to read it. If it says it is still measuring, call it again. If you don't have the tool, measure yourself. Either way, look only read-only (df, du, git status, git log, lsof; no deletions, no moves), and note the free space now with df. Where to look:
+- Build output and dependency folders (.build, DerivedData, node_modules, target, dist, .next and the like) in checkouts nobody is working in.
+- Git worktrees whose branch is merged or fully pushed.
+- Caches: ~/Library/Caches on a Mac, ~/.cache on Linux, package and toolchain caches (npm, pnpm, pip, Homebrew, Playwright's browsers), Xcode device support, simulators and runtimes nothing uses, toolchain versions nothing uses.
+- Temporary files in $TMPDIR and /tmp, old logs and crash reports, the Trash.
+- Apps I don't seem to use, and the largest folders in Documents, Desktop, Downloads, Music, Movies, Pictures and ~/Library/Application Support: their names and sizes only, never a file's contents. Never read Mail, Messages, a Photos library, iCloud Drive, ~/Library/Containers or other volumes.
+- Local snapshots (tmutil listlocalsnapshots /) and purgeable space hold space macOS frees by itself: say so if they're large, don't list them.
+
+Then one list in three tiers, largest first within each, every item with an ID I can answer with: L1, L2 … for Low, M1 … for Medium, H1 … for High. Each line: what it is and where, its size (measured, or say it's an estimate), and how it comes back.
+- Low: nothing of mine is lost. It comes back by itself or with one command: caches, build output, dependency folders.
+- Medium: nothing personal, but it comes back only with time, a download or a rebuild, or not at all by my choice: merged worktrees, simulators and runtimes, apps, installers in Downloads, the Trash.
+- High: mine, or possibly the only copy: documents, media, backups, apps' data and databases, everything else in Downloads. List it so I can decide, and say if you know of another copy.
+Simulators and Xcode build data can move to another drive instead: call stemcells_disk_moves, and when it names a drive with room, say so on that item ("or move M2 to <drive>").
+Open with each tier's total, counting shared space once. End with "Not touched" and why: the system, keychains and credentials, settings, the state of Stemcells and of T3 (~/.stemcells, ~/.t3), checkouts with uncommitted or unpushed work (someone may be working in them), anything a running process uses, and anything you couldn't check.
+
+Delete nothing until I reply with IDs ("delete L1, L3 and M5", or "all L"). Then remove exactly those. If I say "move M2", move it with stemcells_disk_move instead and read stemcells_disk_moves until it ends. Right before removing each, check it again: still there, unchanged, nothing using it, and for a checkout no uncommitted or unpushed work; skip any that changed and say why. Use the owner's command where there is one (git worktree remove without --force, pnpm store prune, xcrun simctl delete, brew cleanup), otherwise rm -rf on one full path: never a wildcard, never sudo (give me the command to run myself instead). End with the space that came back, from df before and after: sizes overstate what deleting an APFS clone or a hard-linked copy returns.`;
+
+/** What a drive's headline says, by how much room it has left (`diskPressure`, and `FULL_BELOW`). */
+export const DISK_STATUS = {
+  calm: "Room to fly",
+  soon: "Getting tight",
+  now: "Almost full",
+  full: "Full",
+} as const;
+
+/** A drive besides the startup one: Stemcells knows how full it is, and reads it only when asked. */
+export const DRIVE_INSIDE = {
+  closedTitle: "Stemcells hasn't looked inside",
+  closedNote:
+    "It only knows how full this drive is. Look inside lists its folders by size, two levels down. No file is opened, and macOS may ask first.",
+  open: "Look inside",
+  close: "Stop looking inside",
+  failed: "Couldn't change that for this drive",
+  deniedTitle: "macOS kept Stemcells out",
+  denied: (machine: string) =>
+    `Allow Stemcells to read removable volumes on ${machine}, in System Settings › Privacy & Security › Files and Folders, then look again.`,
+  again: "Look again",
+  footnote:
+    "Folder names and sizes only, two levels down. No file is opened, and no Cell is told what's here.",
+} as const;
+
+/** How little free space warns: the phone's disk card and Settings › Disk choose it. */
+export const DISK_WARN = {
+  title: "Warn me under",
+  note: "Under this much free space the disk turns amber, and red under half of it. The phone shows it on its home.",
+  menuTitle: "Warn me when free space is under",
+  label: "When to warn about free space",
+  failed: "Couldn't change when to warn",
+} as const;
+
+/** The phone's disk notice, swiped away until the disk has news (`stemcells/disk/notice.ts`). */
+export const DISK_NOTICE = {
+  hide: "Hide",
+  hideLabel: "Hide the disk notice",
+  hidden: "Disk notice hidden",
+  until: "Hidden from the phone's home until free space halves or the disk fills",
+  show: "Show the disk notice",
+  showAgain: "Show again",
+  hideFailed: "Couldn't hide the disk notice",
+  showFailed: "Couldn't show the disk notice",
+} as const;
+
+/** A Cell's stopped turn while its machine's disk is full, and once there's room again. */
+export const DISK_FULL = {
+  title: "The disk is full",
+  note: "Cells stop when there's no room left to write. Free some space, then send again.",
+  action: "Free space",
+  freedTitle: "The disk was full",
+  freedNote: "There's room again. Send again to carry on.",
+} as const;
+
+/** A folder the Mac rebuilds, kept on another drive (`apps/server/src/stemcells/disk/StemcellsMoves.ts`). */
+export const DISK_MOVE = {
+  section: "On other drives",
+  moveTo: (drive: string) => `Move to ${drive}`,
+  moveToMenu: "Move to…",
+  moveNote:
+    "Moves it whole and leaves a link here, so Xcode and every Cell find it where they always did. New ones are made there too.",
+  on: (drive: string) => `On ${drive}`,
+  onNote: "Xcode and every Cell find it through a link here.",
+  away: (drive: string) =>
+    `${drive} isn't connected. Plug it in to use what's there, or start fresh here.`,
+  back: "Move back",
+  fresh: "Start fresh here",
+  freshConfirm: (title: string, drive: string) =>
+    `${title} on ${drive} stay there. This Mac starts again with an empty folder, which Xcode fills as needed.`,
+  moving: (title: string, drive: string) => `Moving ${title} to ${drive}`,
+  movingBack: (title: string, drive: string) => `Moving ${title} back from ${drive}`,
+  copied: (done: string, total: string) => `${done} of ${total} copied`,
+  measuring: "Measuring it",
+  checking: "Checking the copy",
+  switching: "Switching over",
+  permission:
+    "Waiting for macOS: if it asks whether the simulator may use the drive, allow it on the Mac's screen.",
+  finishing: "Clearing the old copy",
+  moved: (title: string, drive: string) => `${title} moved to ${drive}`,
+  movedBack: (title: string) => `${title}: back on this Mac`,
+  failed: (title: string) => `${title} didn't move`,
+  unreachable: "Couldn't reach the machine",
+  couldNot: "Couldn't move it",
+} as const;

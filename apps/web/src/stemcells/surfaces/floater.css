@@ -1,0 +1,227 @@
+/* A chat's floater (Floater.tsx): a browser or device out of the
+   workbench, as a card. Its room is the chat's canvas; nothing of it takes
+   the pointer but the card. */
+[data-stemcells-floater] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* Beside the chat: upstream's live floater, a card. A click on the page
+   opens it; upstream's grip, edges and buttons stay above (drawn after, at
+   the same 49). */
+[data-stemcells-card] {
+  display: contents;
+}
+[data-stemcells-card-open] {
+  position: absolute;
+  z-index: 49;
+  border-radius: 12px;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-app-region: no-drag;
+}
+[data-stemcells-card-open]:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+/* Pointed at or focused, the card lifts. Each of upstream's layers lifts by
+   itself, so each keeps its place among the desktop browser's (47 to 49),
+   which is drawn at the app's root and lifted by name. */
+:is(
+  [data-stemcells-card] [data-preview-mini-player] > *,
+  [data-stemcells-card-open],
+  [data-preview-viewport]
+) {
+  transition: translate var(--sc-motion-icon-hover-duration) var(--sc-motion-icon-hover-easing);
+}
+[data-stemcells-card]:is(:hover, :focus-within)
+  :is([data-preview-mini-player] > *, [data-stemcells-card-open]),
+[data-preview-viewport][data-stemcells-lifted] {
+  translate: 0 calc(-1 * var(--sc-space-xs));
+}
+
+/* A surface flying between its card and the workbench (flight.ts): the
+   card's ground, cut to where it is. Where it goes waits hidden, laid out
+   at once: the workbench while a card opens, with its panel's own width
+   animation off. */
+[data-stemcells-flight] {
+  position: fixed;
+  z-index: 46;
+  background: var(--muted);
+  pointer-events: none;
+  will-change: clip-path;
+}
+:root[data-stemcells-flying="opening"] [data-stemcells-workbench] {
+  opacity: 0;
+}
+:root[data-stemcells-flying] [data-preview-panel-mode] {
+  transition: none !important;
+}
+
+/* Tucked: with no room beside the chat, a card at the chat's right edge.
+   The canvas cuts it where it goes behind the edge; it stands over the
+   composer's overlay so the composer never takes its pointer. */
+[data-stemcells-tuck] {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+/* The tab: its mark at the chat's edge, the rest of it folded behind the
+   mark, its far end behind the edge so its corners there never show. It
+   unfolds toward the chat from behind the mark, which never moves: its
+   ground slides out from the edge, its words uncovered with it (the same
+   motion, so the ground's edge and the words' meet). At rest only the mark's
+   square takes the pointer. It comes and goes with no motion of its own: a
+   chat narrowing past the room for a floater swaps one for the other. */
+[data-stemcells-tuck-card] {
+  --tuck-mark: 16px;
+  --tuck-pad: var(--sc-space-lg);
+  --tuck-peek: calc(var(--tuck-mark) + 2 * var(--tuck-pad));
+  --tuck-behind: var(--sc-radius-card);
+  --tuck-unfold: var(--sc-motion-settle-duration) var(--sc-motion-settle-easing);
+  position: absolute;
+  right: calc(-1 * var(--tuck-behind));
+  bottom: calc(var(--sc-tuck-floor, 0px) + var(--sc-space-xs));
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  max-width: calc(min(16rem, 100% - 2 * var(--sc-space-md)) + var(--tuck-behind));
+  height: 36px;
+  padding-inline-end: var(--tuck-behind);
+  border-radius: var(--sc-radius-card);
+  color: var(--muted-foreground);
+  font-size: 0.75rem;
+  text-align: start;
+  cursor: pointer;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
+  translate: var(--tuck-pull, 0px) 0;
+  transition: translate var(--tuck-unfold);
+  -webkit-app-region: no-drag;
+}
+[data-stemcells-tuck-ground] {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 1px solid var(--sc-pane-button-edge);
+  border-radius: inherit;
+  background: var(--sc-pane-button-ground);
+  backdrop-filter: blur(var(--sc-glass-blur)) saturate(var(--sc-glass-saturation));
+  box-shadow: var(--sc-glass-shadow);
+  translate: calc(100% - var(--tuck-peek) - var(--tuck-behind)) 0;
+  transition: translate var(--tuck-unfold);
+}
+[data-stemcells-tuck-face] {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  padding-inline-start: var(--tuck-pad);
+  clip-path: inset(0 0 0 100%);
+  transition:
+    clip-path var(--tuck-unfold),
+    opacity var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+:is([data-stemcells-tuck-name], [data-stemcells-tuck-detail]) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[data-stemcells-tuck-name] {
+  line-height: 1rem;
+}
+[data-stemcells-tuck-detail] {
+  font-size: 0.6875rem;
+  line-height: 0.875rem;
+  color: var(--muted-foreground);
+}
+/* The mark's square: all of the tab that takes the pointer at rest. */
+[data-stemcells-tuck-mark] {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tuck-peek);
+  height: 100%;
+  pointer-events: auto;
+}
+[data-stemcells-tuck-icon] {
+  position: relative;
+  display: flex;
+  width: var(--tuck-mark);
+  height: var(--tuck-mark);
+  transition: opacity var(--sc-motion-flick-duration) var(--sc-motion-flick-easing);
+}
+[data-stemcells-tuck-icon] > :is(img, svg) {
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+  object-fit: contain;
+}
+/* A recording, as upstream's floater marks one: a still dot, not its pulse. */
+[data-stemcells-tuck-recording] {
+  position: absolute;
+  inset-block-start: -2px;
+  inset-inline-end: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--destructive);
+  box-shadow: 0 0 0 1.5px var(--background);
+}
+
+/* Unfolded: pointed at a beat, or focused from the keyboard. */
+[data-stemcells-tuck-card]:is([data-out], :focus-visible) {
+  color: var(--foreground);
+  pointer-events: auto;
+}
+[data-stemcells-tuck-card]:is([data-out], :focus-visible) [data-stemcells-tuck-ground] {
+  translate: 0 0;
+}
+[data-stemcells-tuck-card]:is([data-out], :focus-visible) [data-stemcells-tuck-face] {
+  clip-path: inset(0);
+}
+[data-stemcells-tuck-card]:focus-visible {
+  outline: none;
+}
+[data-stemcells-tuck-card]:focus-visible [data-stemcells-tuck-ground] {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* Pushed into the edge, it follows the pointer; past where letting go puts
+   it away, it dims. Going, nothing of it takes the pointer. */
+[data-stemcells-tuck-card][data-dragging] {
+  cursor: grabbing;
+  transition: none;
+}
+[data-stemcells-tuck-card][data-past] :is([data-stemcells-tuck-face], [data-stemcells-tuck-icon]) {
+  opacity: var(--sc-absent);
+}
+[data-stemcells-tuck-card][data-leaving],
+[data-stemcells-tuck-card][data-leaving] [data-stemcells-tuck-mark] {
+  pointer-events: none;
+}
+
+/* Less motion: cards unfold, lift and go back in place; a drag still
+   follows the pointer. */
+@media (prefers-reduced-motion: reduce) {
+  :is(
+    [data-stemcells-tuck-card],
+    [data-stemcells-tuck-ground],
+    [data-stemcells-tuck-face],
+    [data-stemcells-tuck-icon],
+    [data-stemcells-card] [data-preview-mini-player] > *,
+    [data-stemcells-card-open],
+    [data-preview-viewport]
+  ) {
+    transition: none;
+  }
+}

@@ -89,6 +89,8 @@ vi.mock("~/terminal/ghostty/surface", () => ({
         });
       }),
   },
+  terminalFontFamily: () => "monospace",
+  terminalFontSize: () => 12,
 }));
 vi.mock("../state/terminalSessions", async () => {
   const Atom = await import("effect/reactivity/Atom");

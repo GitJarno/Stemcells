@@ -1,6 +1,11 @@
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
+import { AskiStanding } from "../../stemcells/aski/AskiStanding";
+import { useWordsPlace } from "../../stemcells/words/useWordsPlace";
+import { CasualOffer } from "../../stemcells/casual/CasualOffer";
+import { DraftOptions, withDraftWorkspace } from "../../stemcells/draft/DraftOptions";
+import { pondTakes } from "../../stemcells/ascii/pond";
 import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
@@ -396,6 +401,7 @@ export function NewTaskDraftScreen(props: {
   const isImportingContext = flow.draftKey ? contextImports[flow.draftKey] === true : false;
   const isComposerInteractionLocked =
     isIncomingShareTransferPending || flow.submitting || isImportingContext;
+  useWordsPlace(flow, isComposerInteractionLocked);
   const { environments, selectedEnvironmentId, switchEnvironment, switchingToEnvironmentId } = flow;
   const cycleEnvironment = () => {
     if (isComposerInteractionLocked) return true;
@@ -714,7 +720,10 @@ export function NewTaskDraftScreen(props: {
     }
     // Persist locally before clearing or leaving the draft; server setup runs on the thread.
     flow.setSubmitting(true);
+    // Stemcells: the words fall into the pond as the message saves; the draft leaves once both are done.
+    const taken = pondTakes(flow.prompt);
     const queued = await settlePromise(() => enqueueThreadOutboxMessage(message));
+    if (!AsyncResult.isFailure(queued)) await taken;
     flow.setSubmitting(false);
     if (AsyncResult.isFailure(queued)) {
       const error = squashAtomCommandFailure(queued);
@@ -806,7 +815,7 @@ export function NewTaskDraftScreen(props: {
       <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
         <T>What should we work on?</T>
       </Text>
-      <View className="flex-row flex-wrap items-center justify-center gap-x-1">
+      <DraftOptions environment={null}>
         <ComposerInlineControl
           accessibilityHint={gt("Opens the project picker")}
           accessibilityLabel={gt("No project")}
@@ -817,7 +826,7 @@ export function NewTaskDraftScreen(props: {
           onPress={chooseProject}
         />
         {environmentControl}
-      </View>
+      </DraftOptions>
       {shareUnavailableNotice}
     </View>
   ) : (
@@ -851,7 +860,12 @@ export function NewTaskDraftScreen(props: {
         </View>
       </View>
 
-      {environmentControl}
+      <DraftOptions environment={environmentControl} workspace>
+        <CasualOffer
+          disabled={isComposerInteractionLocked}
+          incomingShareId={props.incomingShareId}
+        />
+      </DraftOptions>
       {shareUnavailableNotice}
     </View>
   );
@@ -885,6 +899,7 @@ export function NewTaskDraftScreen(props: {
             testID="new-task-hero-scroll"
           >
             <View style={{ flexGrow: 1 }} />
+            <AskiStanding />
             {hero}
             <View style={{ flexGrow: 2 }} />
           </ScrollView>
@@ -1034,7 +1049,9 @@ export function NewTaskDraftScreen(props: {
         </View>
       ) : null}
       {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : null}
-      {flow.canChooseWorkspace ? workspaceControls : null}
+      {flow.canChooseWorkspace && viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT
+        ? workspaceControls
+        : null}
     </View>
   );
 
@@ -1092,7 +1109,10 @@ export function NewTaskDraftScreen(props: {
           <DraftThreadHeader thread={thread} project={selectedProject} cwd={flow.workspaceCwd} />
         }
         draftMode={{
-          content: heroViewport,
+          content: withDraftWorkspace(
+            heroViewport,
+            flow.canChooseWorkspace ? workspaceControls : null,
+          ),
           controls: draftControls,
           editorRef: promptInputRef,
           sendBlockedReason: setupBlockReason,

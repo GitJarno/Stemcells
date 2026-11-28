@@ -129,6 +129,7 @@ const V2SubagentGroup = memo(function V2SubagentGroup({
                 driver={item.driver}
                 remote={item.remoteChild}
                 status={agents.length === 1 ? status : undefined}
+                subcell={{ name: item.childThreadId ?? item.subagentId, status }}
               />
             ))}
             {agents.length > 3 ? (
