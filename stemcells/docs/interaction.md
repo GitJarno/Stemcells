@@ -31,7 +31,7 @@ Aski and its copies (`aski/`), and the Cell forming (`cell/`).
 - **A copy into a chip** shrinks away there: the Cell stands in its pane
   when the person goes to it.
 - **From Aski's room**, each Cell Aski launches gets a copy from Aski to
-  its row at the top of Awake (The planned rows, below), or to its tab's
+  its row at the top of Awake (A plan's Cells in Awake, below), or to its tab's
   chip while Awake is out of sight (`aski/copies.ts`).
 - **On the phone**, a Cell forming in its card on the home gets a copy
   that buds off Aski's button (`home/copies.ts`). Where Aski's
@@ -92,33 +92,31 @@ when they act.
 - **Reduce Motion**: no band, nothing glides or flies; rows stand in place
   and an entering row's light still blooms.
 
-## The planned rows
+## A plan's Cells in Awake
 
-A Cell Aski's plan starts comes to life as a row at the top of Awake, under
-the pins on the Mac and over T3's list on the phone. The plan sets its rows
-(`stemcells/aski/planned.ts`); one director, shared by the Mac and the phone,
-says when each lands (`stemcells/aski/arrivals.ts`).
+A Cell Aski's plan starts is a row like any other from its first frame: its
+title, its state and its time, in the list's own spacing. It says nothing of
+its Cell's name or model; the plan's card said those before Send. What marks
+its birth is the Cell: a copy flies to its box from Aski and it condenses
+there, glyphs, blocks, hop.
 
-| Beat   | What moves                                                                                          | Timing                                                                     |
-| ------ | --------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Throw  | Aski pulses and a copy flies to the top slot, the same place for every row                          | `travel`; rows 150 ms apart, four forming at most, later ones wait         |
-| Land   | The row stands where the copy landed; the rows under it glide down                                  | the lists' move, from wherever a glide under way has them                  |
-| Form   | The Cell condenses in its box: glyphs, blocks, hop                                                  | one a `form-step`, as the spawn's                                          |
-| Settle | The line steps out of the same glyphs, left to right: project, name, model and effort, title        | two beats after landing, five steps, one a `form-step`                     |
-| Stand  | Its name and model stay a while, then fade; the title glides into their place and its time comes in | 10 s from landing, 3 s at least once its Cell is listed; `leave`, the move |
-
-- **A text step** swaps what is drawn over the words, which keep their room
-  from the first frame: nothing is laid out again, and a settled letter never
-  moves (`decodeAt`).
+- **On the phone** the row is T3's own, entering as any row does: the rows
+  under it move down, it fades in where it lands, its light blooms once. Its
+  Cell forms the first time the row is seen within a minute of its start
+  (`cell/forming.ts`), Cells that start together a stagger apart, each with
+  its copy (`home/copies.ts`). Sent from Aski's chat on a narrow screen, they
+  form as the person comes back to the home.
+- **On the Mac** the row stands at Awake's top, under the pins, a moment
+  before the machine lists its Cell: the plan names its rows
+  (`stemcells/aski/planned.ts`) and one director says when each lands
+  (`stemcells/aski/arrivals.ts`), 150 ms apart, four forming at most. It is
+  the column's own row, so the machine's takes it over with nothing to swap.
+  It keeps its place for ten seconds, while its Cell's first states come and
+  go, so rows that came together are not shuffled by a list ordered by
+  latest change. A row the machine never lists folds away.
 - **A Cell of a plan not yet sent** has no row: a plan's rows are tasks
-  until the person's Send, and each Cell forms here as it is sent.
-- **The machine's own row** takes a planned row over in place: on the Mac
-  the same row goes on with its light; on the phone the born row keeps its
-  place until Awake is out of sight, and T3's row stands there after.
-- **The narrowest column** keeps the title: the effort goes first, then the
-  name, then the model.
-- **Reduce Motion**: rows fade in where they stand; nothing flies or settles.
-- Nothing runs once the rows stand.
+  until the person's Send.
+- **Reduce Motion**: rows fade in where they stand; nothing flies or forms.
 
 ## The work log
 

@@ -4,8 +4,6 @@ import {
   ARRIVAL_BEAT_MS,
   ARRIVALS,
   createArrivals,
-  DECODE_STEPS,
-  decodeAt,
   nextArrival,
 } from "../../../../../stemcells/aski/arrivals.ts";
 import {
@@ -21,10 +19,7 @@ import { LIST_MOTION } from "../motion/listMotion.ts";
 const row = (threadId: string, over: Partial<PlannedRow> = {}): PlannedRow => ({
   threadId,
   projectId: "harbor",
-  projectName: "Harbor",
   title: `Task of ${threadId}`,
-  modelName: "Fable 5.2",
-  effort: "high",
   born: 0,
   ...over,
 });
@@ -82,49 +77,9 @@ describe("when Cells arrive", () => {
     expect(nextArrival(arrived, 5000)).toBe(5000);
   });
 
-  it("the row's leave and fold are the lists' own", () => {
-    expect(ARRIVALS.fade).toBe(LIST_MOTION.leave.duration);
+  it("the row's fold and the most at once are the lists' own", () => {
     expect(ARRIVALS.fold).toBe(LIST_MOTION.move.duration);
     expect(ARRIVALS.most).toBe(LIST_MOTION.mostAtOnce);
-  });
-});
-
-describe("a line settling out of glyphs", () => {
-  const parts = ["Otter", "Fable 5.2", " · high", "Rework the film page"];
-
-  it("steps the same way every time, from nothing to its own words", () => {
-    const steps = Array.from({ length: DECODE_STEPS + 1 }, (_, step) =>
-      decodeAt(parts, step).map((part) => part.text),
-    );
-    expect(steps).toEqual([
-      [":+.:+", ".:..: .::", "", ""],
-      ["+#:+#", ":+::+ :++", " . ..+:", ".::+:. "],
-      ["#@+#@", "+#++# +##", " : ::#+", ":++#+: .+: ::.. .+++"],
-      ["Otter", "Fable 5.2", " + ++@#", "+##@#+ :#+ ++:: :###"],
-      ["Otter", "Fable 5.2", " · high", "Rework +@# ##++ +@@@"],
-      ["Otter", "Fable 5.2", " · high", "Rework the film page"],
-    ]);
-  });
-
-  it("settles left to right as a prefix, so no settled letter moves, and spaces stay spaces", () => {
-    const whole = parts.join("");
-    let settledBefore = 0;
-    for (let step = 0; step <= DECODE_STEPS; step++) {
-      const shown = decodeAt(parts, step);
-      const settled = shown.reduce((sum, part) => sum + part.settled, 0);
-      expect(settled).toBeGreaterThanOrEqual(settledBefore);
-      settledBefore = settled;
-      const text = shown.map((part) => part.text).join("");
-      expect(text.slice(0, settled)).toBe(whole.slice(0, settled));
-      [...text].forEach((char, at) => {
-        if (whole[at] === " ") expect(char).toBe(" ");
-      });
-      // A part shows nothing until the one before it has started.
-      shown.forEach((part, at) => {
-        if (part.started && at > 0) expect(shown[at - 1]!.started).toBe(true);
-      });
-    }
-    expect(settledBefore).toBe(whole.length);
   });
 });
 
@@ -184,11 +139,11 @@ describe("the arrivals", () => {
     expect(played.throws).toEqual([]);
   });
 
-  it("keep a listed row's birth words a while, then they fade; a dropped row folds away", () => {
+  it("a listed row keeps its place a while, then is the machine's to order; a dropped row folds away", () => {
     const { arrivals, here } = stage(false, false);
     setPlannedRows("plan", [row("a"), row("b")]);
     arrivals.sync();
-    vi.advanceTimersByTime(1000);
+    vi.advanceTimersByTime(ARRIVAL_BEAT_MS + ARRIVALS.stagger + 1);
     expect(here()).toEqual(["a", "b"]);
     arrivals.listed(["a"]);
     dropPlannedRow("plan", "b");
@@ -196,10 +151,9 @@ describe("the arrivals", () => {
     expect(arrivals.read().map((each) => each.state)).toEqual(["here", "gone"]);
     vi.advanceTimersByTime(ARRIVALS.fold);
     expect(here()).toEqual(["a"]);
-    // Ten seconds from its landing, a beat after the plan named it.
-    vi.advanceTimersByTime(ARRIVALS.linger - 1000 - ARRIVALS.fold + ARRIVAL_BEAT_MS + 1);
-    expect(arrivals.read().map((each) => each.state)).toEqual(["fading"]);
-    vi.advanceTimersByTime(ARRIVALS.fade);
+    vi.advanceTimersByTime(ARRIVALS.holds - ARRIVALS.fold - ARRIVALS.stagger - ARRIVAL_BEAT_MS - 2);
+    expect(here()).toEqual(["a"]);
+    vi.advanceTimersByTime(ARRIVALS.stagger + ARRIVAL_BEAT_MS + 2);
     expect(here()).toEqual([]);
     // Its plan still names it: it doesn't arrive a second time.
     arrivals.sync();

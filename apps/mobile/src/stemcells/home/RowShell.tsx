@@ -1,6 +1,5 @@
-// What a Cell's row is built from, wherever one stands: Awake's own (`RowCell.tsx`), a planned
-// row forming at its top (`PlannedRows.tsx`), and a plan's row in Aski's chat
-// (`aski/plan/PlanRow.tsx`). The Cell at the row's start, the project's mark, the title's type
+// What a Cell's row is built from, wherever one stands: Awake's own (`RowCell.tsx`) and a plan's
+// row in Aski's chat (`aski/plan/PlanRow.tsx`). The Cell at the row's start, the project's mark, the title's type
 // and what trails the line, so a change to one row carries to the others.
 
 import type { ReactNode } from "react";

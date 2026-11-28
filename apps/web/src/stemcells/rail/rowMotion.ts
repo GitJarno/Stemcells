@@ -6,7 +6,6 @@ import { reducedMotion } from "../tokens/motion";
 const MOVE = { duration: LIST_MOTION.move.duration, easing: cssEasing(LIST_MOTION.move.easing) };
 const ENTER = { duration: LIST_MOTION.enter.duration, easing: cssEasing(LIST_MOTION.enter.easing) };
 const BLOOM = LIST_MOTION.bloom.rise + LIST_MOTION.bloom.fall;
-const NONE: ReadonlySet<string> = new Set();
 
 /**
  * A stage's rows (`keys`, in order) under the lists' one motion (`motion/listMotion.ts`): a row
@@ -14,13 +13,7 @@ const NONE: ReadonlySet<string> = new Set();
  * is `shown`, then its light blooms once (`--cells-bloom` in cells.css). `view` is what the list
  * shows, null until it has been read; another view is the list read again.
  */
-export function useRowMotion(
-  keys: ReadonlyArray<string>,
-  view: string | null,
-  shown: boolean,
-  /** Rows whose arrival is their own entrance (`Planned.tsx`): they only fade in, and only with less motion. */
-  forming: ReadonlySet<string> = NONE,
-) {
+export function useRowMotion(keys: ReadonlyArray<string>, view: string | null, shown: boolean) {
   const list = useRef<HTMLOListElement>(null);
   const gliding = useRef(new Map<string, Animation>());
   const tops = useRef(new Map<string, number>());
@@ -79,10 +72,6 @@ export function useRowMotion(
       if (row === undefined) entering.current.delete(key);
       if (row === undefined || !shown) continue;
       entering.current.delete(key);
-      if (forming.has(key)) {
-        if (still) row.animate([{ opacity: 0 }, { opacity: 1 }], ENTER);
-        continue;
-      }
       if (!still) row.animate([{ opacity: 0 }, { opacity: 1 }], ENTER);
       row
         .querySelector("[data-cells-open]")
@@ -95,7 +84,7 @@ export function useRowMotion(
           { duration: BLOOM, delay: still ? 0 : ENTER.duration, easing: "ease-in-out" },
         );
     }
-  }, [order, view, shown, forming]);
+  }, [order, view, shown]);
 
   return list;
 }

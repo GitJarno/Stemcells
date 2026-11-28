@@ -30,7 +30,6 @@ import {
   unqueued,
   unsendable,
 } from "../../../../../../stemcells/orchestrator/tray.ts";
-import { placeLabel } from "../../../../../../stemcells/words/plans.ts";
 import { markSent } from "./sent";
 import { changePlan, leavePlan, type LivePlan, planOf, readPlans } from "./store";
 
@@ -201,10 +200,7 @@ export function createRunner(hands: () => RunnerHands | null) {
         {
           threadId: act.threadId,
           projectId,
-          projectName: act.place === null ? "" : placeLabel(act),
           title: act.title,
-          modelName: facts.modelName,
-          effort: facts.effort,
           born: live.at,
           driver: facts.driver,
         },
