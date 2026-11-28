@@ -178,7 +178,7 @@ export function PlanRow(props: {
           </Own>
         ) : (
           <span data-plan-place="">
-            {project === null ? null : <CellProjectMarkOf {...project} settles={false} />}
+            {project === null ? null : <CellProjectMarkOf {...project} />}
             <span data-plan-place-name="">{placeLabel(act)}</span>
           </span>
         )}
@@ -323,7 +323,7 @@ function ProjectPick(props: {
           />
         }
       >
-        {project === null ? null : <CellProjectMarkOf {...project} settles={false} />}
+        {project === null ? null : <CellProjectMarkOf {...project} />}
         <span data-plan-place-name="">
           {place === null ? whyLine(act, "place-open") : place.name}
         </span>

@@ -18,11 +18,6 @@ const KEPT = 180;
 /** When each Cell's glyphs start, on `clockSeconds`, by thread id. */
 const formings = new Map<string, number>();
 
-/** The Cell of `threadId` forms from `from` on `clockSeconds`, wherever it shows: a planned row's, as it lands (`home/plannedArrivals.ts`). */
-export function formAt(threadId: string, from: number): void {
-  formings.set(threadId, from);
-}
-
 /**
  * When the Cell of `threadId`, whose chat began at `createdAt`, starts to
  * form: its glyphs' start on `clockSeconds`, the same each time it is asked;

@@ -49,10 +49,10 @@ function Entering(props: {
 }) {
   const { rowKey } = props;
   const reduced = useReducedMotion();
-  // The sidebar's rows stand on T3's ground, not the card's: they only bloom.
+  // The veil is the row's own ground: the card's, or the sidebar's where rows stand on that.
   const sidebar = useHomeSidebar();
-  const fades = !reduced && !sidebar;
-  const card = useResolveClassNames("bg-grouped-card").backgroundColor;
+  const fades = !reduced;
+  const ground = useResolveClassNames(sidebar ? "bg-drawer" : "bg-grouped-card").backgroundColor;
   const veil = useSharedValue(fades ? 1 : 0);
   const light = useSharedValue(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Run the fade and the bloom once on the UI thread as they mount; the entrance is made when they end.
@@ -80,7 +80,7 @@ function Entering(props: {
       {fades ? (
         <Animated.View
           pointerEvents="none"
-          style={[props.fill, { backgroundColor: card }, veiled]}
+          style={[props.fill, { backgroundColor: ground }, veiled]}
         />
       ) : null}
     </>

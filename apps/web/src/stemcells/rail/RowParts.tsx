@@ -3,7 +3,7 @@
  * end. The left column's rows are these (`Cells.tsx`) and so are the rows of Aski's plan
  * (`aski/plan/PlanRow.tsx`): a change here carries to both. `cells.css` draws them.
  */
-import type { CSSProperties, KeyboardEvent, ReactNode, Ref } from "react";
+import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 
 import { STATUS_WORDS } from "../../../../../stemcells/words/awake.ts";
 import type { RowState, RowStatus } from "./awake";
@@ -56,21 +56,8 @@ export function RowCell(props: { children: ReactNode }) {
   return <span data-cells-row-cell="">{props.children}</span>;
 }
 
-export function RowTitle({
-  ref,
-  settles,
-  children,
-}: {
-  ref?: Ref<HTMLSpanElement>;
-  /** A part of a line that settles out of glyphs (`Planned.tsx`). */
-  settles?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <span ref={ref} data-cells-row-title="" data-settle={settles ? "" : undefined}>
-      {children}
-    </span>
-  );
+export function RowTitle(props: { children: ReactNode }) {
+  return <span data-cells-row-title="">{props.children}</span>;
 }
 
 /**

@@ -332,10 +332,7 @@ const available: DesktopUpdateState = {
 const planned = (threadId: string): PlannedRow => ({
   threadId,
   projectId: "project-shop",
-  projectName: "Shop",
   title: "Rework the film page",
-  modelName: "Fable 5.2",
-  effort: "high",
   born: NOW,
 });
 
@@ -794,7 +791,9 @@ describe("a Cell moving along the line", () => {
     );
     const row = rows()[1]!;
     expect(row.dataset.born).toBe("");
-    expect(row.textContent).toContain("Fable 5.2 · high");
+    // From its first frame it reads as any row: its title, and none of its Cell's name or model.
+    expect(row.querySelector("[data-cells-row-title]")?.textContent).toBe("Rework the film page");
+    expect(row.querySelector("[data-cells-birth]")).toBeNull();
     expect(row.querySelector("[data-cells-act]")).toBeNull();
     // The plan's Cell is not one of the machine's yet: Awake counts what it lists.
     await expect.element(screen.getByRole("button", { name: /Awake\s*5/ })).toBeVisible();

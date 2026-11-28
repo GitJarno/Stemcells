@@ -78,33 +78,20 @@ function useShellProject(shell: CellShell) {
 const ROW_MARK = 18;
 const CARD_MARK = 16;
 
-/**
- * The project's icon alone, as a one-line row marks it; none for a chat without a project.
- * `settles` marks it a part of a planned row's line, which settles out of glyphs (`rail/Planned.tsx`).
- */
-export function CellProjectMark(props: { shell: CellShell; settles?: boolean }) {
+/** The project's icon alone, as a one-line row marks it; none for a chat without a project. */
+export function CellProjectMark(props: { shell: CellShell }) {
   const { environmentId, projectId } = props.shell;
-  return (
-    <CellProjectMarkOf
-      environmentId={environmentId}
-      projectId={projectId}
-      settles={props.settles === true}
-    />
-  );
+  return <CellProjectMarkOf environmentId={environmentId} projectId={projectId} />;
 }
 
 /** A row's project mark by the project's own id: a planned row's, before its chat is known here. */
-export function CellProjectMarkOf(props: {
-  environmentId: string;
-  projectId: string;
-  settles: boolean;
-}) {
+export function CellProjectMarkOf(props: { environmentId: string; projectId: string }) {
   const project = useProject(
     scopeProjectRef(props.environmentId as EnvironmentId, props.projectId as ProjectId),
   );
   if (project === null || project.isScratch) return null;
   return (
-    <span data-cells-row-project="" data-settle={props.settles ? "#" : undefined}>
+    <span data-cells-row-project="">
       <ProjectMark project={project} size={ROW_MARK} />
     </span>
   );

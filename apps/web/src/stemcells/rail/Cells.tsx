@@ -93,7 +93,7 @@ import { standingsOf, type Standings } from "./moves";
 import { useLaunchesArrive } from "./launched";
 import { litFor } from "./lit";
 import { Machines } from "./Machines";
-import { BirthWords, useArrivalPlays, useTitleGlide } from "./Planned";
+import { useArrivalPlays } from "./Planned";
 import { PlanRing } from "./PlanRing";
 import { RailButton } from "./RailParts";
 import {
@@ -414,7 +414,7 @@ interface AwakeRow {
   readonly since: string | null;
   /** Going to sleep: it folds away while upstream's settle runs. */
   readonly leaving: boolean;
-  /** Its arrival from Aski's plan, while its line says its birth (`arrivals.ts`). */
+  /** Its arrival from Aski's plan, while it keeps its place at Awake's top (`arrivals.ts`). */
   readonly birth?: Arrival | null;
   /** One of the person's pins, which stay above what arrives. */
   readonly pinned?: boolean;
@@ -560,8 +560,6 @@ function AwakeRows(props: {
     props.rows.map((row) => row.cell.threadId),
     props.view,
     props.shown,
-    // A planned row's arrival is its entrance: it forms, or under Reduce Motion fades in.
-    new Set(props.rows.flatMap((row) => (row.birth ? [row.cell.threadId] : []))),
   );
   // Where a planned row lands (`arrivals.ts`), whether the list is empty or not.
   const arrive = props.stage === "awake" ? "awake" : undefined;
@@ -710,7 +708,7 @@ function CellLine(props: {
   /** None for a planned row whose Cell hasn't started. */
   act: RowAct | null;
   onOpened?: ((threadId: string) => void) | undefined;
-  /** Its arrival from Aski's plan, while its line says its birth (`Planned.tsx`). */
+  /** Its arrival from Aski's plan: its Cell forms as it lands (`Planned.tsx`). */
   birth?: Arrival | null;
   pinned?: boolean;
 }) {
@@ -719,13 +717,8 @@ function CellLine(props: {
   const shell = useCellShell(ref);
   const birth = props.birth ?? null;
   const born = birth?.row ?? null;
-  // Once its birth words have gone, its time comes in after the title has taken their place (cells.css).
-  const [wasBorn, setWasBorn] = useState(born !== null);
-  if (born !== null && !wasBorn) setWasBorn(true);
   const row = useRef<HTMLLIElement>(null);
-  const titled = useRef<HTMLSpanElement>(null);
   useArrivalPlays(row, birth);
-  useTitleGlide(titled, born !== null);
   const onOpen = () => {
     // A planned Cell opens once its chat is known here.
     if (shell === null && born !== null) return;
@@ -743,7 +736,6 @@ function CellLine(props: {
       data-leaving={props.leaving ? "" : undefined}
       data-pinned={props.pinned ? "" : undefined}
       data-born={born === null ? undefined : ""}
-      data-was-born={wasBorn && born === null ? "" : undefined}
       inert={props.leaving}
     >
       <div data-cells-row-fold="">
@@ -761,18 +753,14 @@ function CellLine(props: {
             <CellMark cell={ref} forms={born !== null} driver={born?.driver} />
           </RowCell>
           {shell !== null ? (
-            <CellProjectMark shell={shell} settles={born !== null} />
+            <CellProjectMark shell={shell} />
           ) : born !== null ? (
             <CellProjectMarkOf
               environmentId={props.cell.environmentId}
               projectId={born.projectId}
-              settles
             />
           ) : null}
-          {birth === null ? null : <BirthWords arrival={birth} />}
-          <RowTitle ref={titled} settles={born !== null}>
-            {props.title}
-          </RowTitle>
+          <RowTitle>{props.title}</RowTitle>
           <RowEnd
             lit={light !== null}
             status={status}

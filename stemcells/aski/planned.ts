@@ -5,10 +5,7 @@
 export interface PlannedRow {
   readonly threadId: string;
   readonly projectId: string;
-  readonly projectName: string;
   readonly title: string;
-  readonly modelName: string;
-  readonly effort?: string | undefined;
   /** When the plan made it, in ms since the epoch. */
   readonly born: number;
   /** Its provider's driver (`claudeAgent`, `codex`, …) when the plan knows it: the forming Cell wears its colours. */

@@ -87,7 +87,6 @@ function world() {
     },
     callBack: async (_environmentId, threadId) => void log.push(`call back ${threadId}`),
     tell: async (_environmentId, outcome) => void told.push(outcome),
-    rows: () => {},
     now: () => clock,
     later: (ms, run) => {
       const timer = { at: clock + ms, run, off: false };

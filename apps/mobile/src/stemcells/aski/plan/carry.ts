@@ -64,8 +64,6 @@ export interface Hands {
   readonly callBack: (environmentId: string, threadId: string) => Promise<void>;
   /** Tells the server what came of a plan. */
   readonly tell: (environmentId: string, outcome: OutcomeRequest) => Promise<void>;
-  /** The plans' Cells for the home's list, each time they change (`home/plannedRows.ts`). */
-  readonly rows: (entries: ReadonlyArray<PlanEntry>) => void;
   readonly now: () => number;
   /** Runs `run` after `ms`; returns its cancel. */
   readonly later: (ms: number, run: () => void) => () => void;
@@ -270,7 +268,6 @@ export function carry(trays: Trays, hands: Hands): Carrier {
       told.delete(id);
       sent.delete(id);
     }
-    hands.rows(entries);
     // The machine's chats are watched only while a Cell is queued.
     if (queued) {
       unwatch ??= hands.watch(sweep);

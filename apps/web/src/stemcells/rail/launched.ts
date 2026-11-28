@@ -15,7 +15,7 @@ if (import.meta.env.DEV && typeof window !== "undefined") void import("./planLab
 
 /** The plan a launched Cell's row belongs to. */
 const launchPlanOf = (threadId: string) => `launch:${threadId}`;
-/** A launch's plan is over once its row has said its birth and gone (`ARRIVALS.linger`), with room to spare, ms. */
+/** A launch's plan is over once its row has given its place up (`ARRIVALS.holds`, `giveUp`), with room to spare, ms. */
 const PLAN_ENDS = 90_000;
 
 /** While the column shows: each chat an agent launches on `environmentId` arrives in Awake as a planned row. */

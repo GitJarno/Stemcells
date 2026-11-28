@@ -15,8 +15,6 @@ import {
   thinkWith,
 } from "../../../../../../stemcells/orchestrator/wire.ts";
 import { cellNameOf } from "../../../../../../stemcells/words/cellNames.ts";
-import { throwTo } from "../../home/plannedArrivals";
-import { plannedRowsFeed } from "../../home/planFeed";
 import { isAway } from "../../home/tabs";
 import { cellSelection } from "../../upstream/cellInstance";
 import { askMachine } from "../../upstream/machines";
@@ -66,15 +64,6 @@ export function machineWorld(environmentId: string): World {
       return whole !== undefined && isAway(whole, now);
     },
   });
-}
-
-/** A machine's world, built once for the rows fed in one turn of the event loop. */
-const worlds = new Map<string, World>();
-function worldNow(environmentId: string): World {
-  if (worlds.size === 0) queueMicrotask(() => worlds.clear());
-  const world = worlds.get(environmentId) ?? machineWorld(environmentId);
-  worlds.set(environmentId, world);
-  return world;
 }
 
 const JSON_BODY = { "content-type": "application/json" };
@@ -201,26 +190,6 @@ const hands: Hands = {
   tell: async (environmentId, outcome) => {
     await post(environmentId, OUTCOME_PATH, outcome);
   },
-  rows: plannedRowsFeed({
-    factsOf: (environmentId, act, projectId) => {
-      const world = worldNow(environmentId);
-      const chosen = act.selection ?? act.model ?? newCellDefaults(environmentId, projectId).model;
-      const slug = chosen === null ? undefined : "model" in chosen ? chosen.model : chosen.id;
-      const entry = world.models.find(
-        (model) => model.instanceId === chosen?.instanceId && model.id === slug,
-      );
-      return {
-        modelName: entry?.name ?? slug ?? "",
-        effort: act.model?.effort?.level ?? act.effort ?? undefined,
-        driver: readMachine(environmentId).config?.providers.find(
-          (provider) => provider.instanceId === chosen?.instanceId,
-        )?.driver,
-      };
-    },
-    throwTo,
-    now: () => Date.now(),
-    later: (ms, run) => setTimeout(run, ms),
-  }),
   now: () => Date.now(),
   later: (ms, run) => {
     const timer = setTimeout(run, ms);
