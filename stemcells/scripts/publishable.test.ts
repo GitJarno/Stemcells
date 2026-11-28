@@ -2,7 +2,7 @@
 /**
  * publishable stops a push that names something on the person's private list: a commit's author
  * and committer are published with it, as its lines and message are. It also stops a plan, which
- * belongs in the private notes repository.
+ * belongs in the private notes repository, and a branch on the history before the public one.
  */
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
@@ -28,6 +28,7 @@ function repository() {
   NodeFS.writeFileSync(terms, "# private\nzanzibar\n");
   const work = NodePath.join(root, "work");
   NodeFS.mkdirSync(work);
+  let historyRoot = "";
   const env = (name: string): NodeJS.ProcessEnv => ({
     ...process.env,
     // Not the person's own git config or repository: no hooks, no signing, no leaked GIT_DIR.
@@ -40,6 +41,7 @@ function repository() {
     GIT_COMMITTER_NAME: "Example",
     GIT_COMMITTER_EMAIL: "example@example.com",
     STEMCELLS_PRIVATE_TERMS: terms,
+    STEMCELLS_HISTORY_ROOT: historyRoot,
   });
   const git = (name: string, ...args: string[]) =>
     NodeChildProcess.execFileSync("git", args, { cwd: work, encoding: "utf8", env: env(name) });
@@ -52,13 +54,18 @@ function repository() {
     return git(author, "rev-parse", "HEAD").trim();
   };
   const base = commit("Example", "a.txt", "a\n");
+  historyRoot = base;
+  const old = () => {
+    git("Example", "switch", "-q", "--orphan", "old");
+    return commit("Example", "old.txt", "old\n");
+  };
   const run = (head: string) =>
     NodeChildProcess.spawnSync(publishable, [base, head], {
       cwd: work,
       encoding: "utf8",
       env: env("Example"),
     });
-  return { commit, run };
+  return { commit, old, run };
 }
 
 describe("publishable", () => {
@@ -82,5 +89,12 @@ describe("publishable", () => {
     const result = repo.run(head);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("plan: stemcells/tasks/next.md");
+  });
+
+  it("stops a branch on the history before the public one", () => {
+    const repo = repository();
+    const result = repo.run(repo.old());
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("is on the old history");
   });
 });

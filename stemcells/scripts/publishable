@@ -22,6 +22,23 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
+# The public history starts at this commit: upstream's history and one of ours. A branch without
+# it carries the history before, which must never be pushed again; move its own commits instead.
+root=${STEMCELLS_HISTORY_ROOT:-fa51dcc242f2cf46263a14c2acc250e8a3084299}
+head=${2:-HEAD}
+case "${1:-}" in
+  -) head= ;;
+  --pr)
+    git fetch -q origin "+refs/pull/$2/head:refs/stemcells/publishable/$2"
+    head=refs/stemcells/publishable/$2
+    ;;
+esac
+if [ -n "$head" ] && ! git merge-base --is-ancestor "$root" "$head" 2> /dev/null; then
+  echo "publishable: ${2:-HEAD} is on the old history (it lacks ${root:0:10})" >&2
+  echo "publishable: git fetch origin, then git rebase --onto origin/main <its old base> <branch>" >&2
+  exit 1
+fi
+
 # Plans and notes live in the private notes repository, never here (stemcells/AGENTS.md).
 added_plans() {
   case "${1:-}" in
