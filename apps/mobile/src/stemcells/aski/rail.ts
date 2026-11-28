@@ -2,7 +2,7 @@
 // (`railPlace.ts`): which of them stand there now.
 import { createContext, use, useEffect, useState, useSyncExternalStore } from "react";
 
-export { railStyle } from "./railPlace";
+export { railHolds, railStyle } from "./railPlace";
 
 interface Rail {
   /** What the trophy opens, while Usage stands in front beside the rail. */

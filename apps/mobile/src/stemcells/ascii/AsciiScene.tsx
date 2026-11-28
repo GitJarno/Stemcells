@@ -5,7 +5,7 @@
 
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { AppState, type LayoutChangeEvent, View } from "react-native";
+import { AppState, type LayoutChangeEvent, useWindowDimensions, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from "react-native-reanimated";
 import { useResolveClassNames } from "uniwind";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
@@ -24,6 +24,7 @@ import { CODE_FONT, NEEDS_YOU, TONES } from "../tokens";
 import { useChatsIn, useNewTaskFlow } from "../upstream/pond";
 import { pondTakesWith } from "./pond";
 import { PAGE_SCRIPT } from "./page.generated";
+import { stageHeight } from "./stage";
 
 /** The scenes' type: small, so their characters read as texture and their figures as drawings. */
 const FONT = { family: CODE_FONT, size: 7, line: 8.5 } as const;
@@ -137,8 +138,7 @@ export function AsciiScene(props: { readonly onFailed: () => void }) {
     opacity: withTiming(ready ? 1 : 0, { duration: ENTER.duration, easing: ENTER.easing }),
   }));
 
-  // As wide as the hero and half as tall: a stage, never a strip.
-  const height = width === 0 ? 0 : Math.round(Math.min(300, Math.max(160, width * 0.5)));
+  const height = stageHeight(width, useWindowDimensions().height);
   return (
     <View
       className="mb-4 w-full self-stretch"

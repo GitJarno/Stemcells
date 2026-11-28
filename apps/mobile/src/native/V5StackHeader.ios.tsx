@@ -10,6 +10,7 @@ import { KeyboardController, useKeyboardState } from "react-native-keyboard-cont
 import { isDuoDevice } from "../lib/device-type";
 import { useMobileNavigationTheme } from "../lib/useMobileNavigationTheme";
 import { useDeviceType, useNativeLayoutMetrics } from "./native-layout-metrics";
+import { useAskiOnRail } from "../stemcells/aski/railHost";
 import { HeaderItemsWidthContext } from "./header-items-width";
 import {
   SearchBar,
@@ -257,6 +258,7 @@ export function V5StackHeader(props: {
       trailing.push({ type: "spacer", id: "compose-group", sizing: "fixed", width: 8 });
     trailing.push(compose);
   }
+  useAskiOnRail(trailing);
   // The vertical bar has no keyboard accessory row, so it carries its own dismiss. A regular-width
   // primary column draws a horizontal bar beside the detail column's vertical one. The first
   // trailing item sits at the bar's far end; the flexible space keeps it next to the keyboard.
