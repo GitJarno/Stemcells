@@ -1,7 +1,7 @@
 // The phone's pick: Model, Effort and Access on one grid, the agents' marks in a gutter and
-// every choice a track beside it, one tap that applies at once; a wide sheet sets Model beside
-// the rest. T3's session (the sheet's provider) reads and writes, and its whole catalog stays
-// one tap away.
+// every choice a track or, for effort, a tuner beside it, applied at once; a wide sheet sets Model
+// beside the rest. T3's session (the sheet's provider) reads and writes, and its whole catalog
+// stays one tap away.
 import { useAtomValue } from "@effect/atom-react";
 import * as Haptics from "expo-haptics";
 import { useMessages } from "gt-react-native";
@@ -32,7 +32,9 @@ import {
   type ThreadSettingsSessionProps,
   type ThreadSettingsSessionValue,
 } from "../upstream/modelPick";
+import { EffortTuner } from "./EffortTuner";
 import { ACCESS_WORDS, levelLabel, lineup, type LineupEntry, selectedIn } from "./kit";
+import { ModelTrack } from "./ModelTrack";
 import { PickOffersAccess } from "./pickScope";
 import { useSheetFit } from "./pickSheet";
 
@@ -76,10 +78,23 @@ export function CellPick(
   if (catalogOpen) return <View className="flex-1">{props.catalog}</View>;
 
   const wide = width >= WIDE;
+  const paddingRight = Math.max(20, insets.right + 12);
+  // A track that scrolls runs out to the sheet's edge; beside the rest, to its column's.
+  const bleed = wide ? 0 : paddingRight;
   const selection = session.displayedModelSelection;
   const lines = session.providerGroups.flatMap((group) =>
     linesOf(group, group.providerKey === selection?.instanceId ? selection.model : null),
   );
+  // The mark says which agent a line is; only two of one kind listed need their names.
+  const kinds = new Map<string, Set<string>>();
+  for (const line of lines) {
+    const instances = kinds.get(line.driver ?? "") ?? new Set();
+    instances.add(line.group.providerKey);
+    kinds.set(line.driver ?? "", instances);
+  }
+  const captionOf = (line: Line) =>
+    line.backend ??
+    ((kinds.get(line.driver ?? "")?.size ?? 0) > 1 ? line.group.providerLabel : null);
   const activeLine = lines.find((line) => line.lit !== null);
   const active = activeLine ? selectedIn(activeLine.entries, activeLine.selectedSlug) : null;
   const provider = session.environmentId
@@ -88,13 +103,14 @@ export function CellPick(
         ?.providers.find((entry) => entry.instanceId === session.providerInstanceId) ?? null)
     : null;
 
-  const choose = (option: ModelOption) => {
+  /** `felt`: a tick for the pick, unless the control picking it ticked already. */
+  const choose = (option: ModelOption, felt = true) => {
     if (session.isApplied(option)) return;
     if (!canCommitPendingModel(option, session.providerGroups)) {
       Dialog.alert("Model unavailable", "Set this agent up on the Mac, or pick another model.");
       return;
     }
-    void Haptics.selectionAsync();
+    if (felt) void Haptics.selectionAsync();
     props.onSelectModel(
       props.restoreSelection
         ? { ...option, selection: props.restoreSelection(option.selection) }
@@ -106,8 +122,8 @@ export function CellPick(
     <Section title="Model" inset>
       {/* An agent with a long catalog scrolls here; the sheet only fits what shows. */}
       <ScrollView
-        style={{ maxHeight: window.height * (wide ? 0.6 : 0.4) }}
-        contentContainerStyle={{ gap: 12 }}
+        style={{ maxHeight: window.height * (wide ? 0.6 : 0.4), marginRight: -bleed }}
+        contentContainerStyle={{ gap: 12, paddingRight: bleed }}
         bounces={false}
         showsVerticalScrollIndicator={false}
       >
@@ -115,6 +131,8 @@ export function CellPick(
           <ModelLine
             key={line.key}
             line={line}
+            caption={captionOf(line)}
+            bleed={bleed}
             // The agent this Cell runs stands out; the others wait a step back.
             quiet={activeLine !== undefined && line.group !== activeLine.group}
             onChoose={choose}
@@ -125,15 +143,13 @@ export function CellPick(
   );
   const levels =
     active && active.entry.levels.length > 0 ? (
-      <SegmentedControl<string>
-        options={active.entry.levels.map((level) => ({
-          value: level.id || "default",
-          label: level.label,
-        }))}
-        selected={active.level === null ? NONE : active.level || "default"}
-        onSelect={(value) => {
-          const level = active.entry.levels.find((entry) => (entry.id || "default") === value);
-          if (level) choose(level.model.option);
+      <EffortTuner
+        label="Effort"
+        levels={active.entry.levels}
+        value={active.level}
+        onChange={(id) => {
+          const level = active.entry.levels.find((entry) => entry.id === id);
+          if (level) choose(level.model.option, false);
         }}
       />
     ) : null;
@@ -160,7 +176,7 @@ export function CellPick(
         paddingTop: 22,
         paddingBottom: Math.max(insets.bottom, 16),
         paddingLeft: Math.max(20, insets.left + 12),
-        paddingRight: Math.max(20, insets.right + 12),
+        paddingRight,
       }}
     >
       {wide ? (
@@ -219,15 +235,18 @@ function Section(props: {
 /** One agent's families as one track, its mark in the gutter; a name or note sits on the track's edge. */
 function ModelLine(props: {
   readonly line: Line;
+  /** Over the track: a backend's name, or the agent's own when another of its kind is listed. */
+  readonly caption: string | null;
   readonly quiet: boolean;
+  readonly bleed: number;
   readonly onChoose: (option: ModelOption) => void;
 }) {
   const { line } = props;
   return (
     <View style={{ gap: 4 }}>
-      {line.label ? (
+      {props.caption ? (
         <AppText textRole="label" className="text-foreground-muted" style={{ paddingLeft: INSET }}>
-          {line.label}
+          {props.caption}
         </AppText>
       ) : null}
       <View className="flex-row items-center" style={{ gap: GAP }}>
@@ -238,14 +257,14 @@ function ModelLine(props: {
           <ProviderIcon provider={line.driver} iconUrl={line.iconUrl} size={20} />
         </View>
         {line.entries.length > 0 ? (
-          <SegmentedControl<string>
-            className="flex-1"
+          <ModelTrack
             options={line.entries.map((entry) => ({
               value: entry.key,
               label: entry.label,
               accessibilityLabel: `${entry.label}, ${line.group.providerLabel}`,
             }))}
             selected={line.lit?.key ?? NONE}
+            bleed={props.bleed}
             onSelect={(key) => {
               const entry = line.entries.find((candidate) => candidate.key === key);
               if (entry) props.onChoose(entry.model.option);
@@ -314,8 +333,7 @@ function linesOf(group: ProviderGroup, selected: string | null) {
         lit: selectedIn(entries, selectedSlug)?.entry ?? null,
         driver,
         iconUrl: first?.providerIconUrl,
-        // Two accounts of one agent say which is which; a backend says its name.
-        label: backend?.name ?? (first?.providerBadge?.showBadge ? group.providerLabel : null),
+        backend: backend?.name ?? null,
         notes: [backend?.unavailableReason, backend ? null : update].filter(
           (note): note is string => typeof note === "string",
         ),
@@ -380,18 +398,27 @@ function OptionSections(props: {
     const choices = selectableChoices(descriptor).filter(
       (choice) => !(hasUltracodeSwitch && choice.id === "ultracode"),
     );
+    const value = valueOf(descriptor);
     return (
       <View key={descriptor.id} style={{ gap: 6, paddingLeft: props.inset ? INSET : 0 }}>
-        <View pointerEvents={locked ? "none" : "auto"} style={{ opacity: locked ? 0.5 : 1 }}>
-          <SegmentedControl<string>
-            options={choices.map((choice) => ({
-              value: choice.id,
-              label: descriptor === effort ? levelLabel(choice.label) : choice.label,
-            }))}
-            selected={valueOf(descriptor)}
-            onSelect={(value) => apply(descriptor.id, value)}
+        {descriptor === effort ? (
+          <EffortTuner
+            label={descriptor.label}
+            levels={choices.map((choice) => ({ id: choice.id, label: levelLabel(choice.label) }))}
+            value={choices.some((choice) => choice.id === value) ? value : null}
+            locked={locked}
+            // The tuner ticks for its own steps.
+            onChange={(id) => session.applyOptionChange(descriptor.id, id)}
           />
-        </View>
+        ) : (
+          <View pointerEvents={locked ? "none" : "auto"} style={{ opacity: locked ? 0.5 : 1 }}>
+            <SegmentedControl<string>
+              options={choices.map((choice) => ({ value: choice.id, label: choice.label }))}
+              selected={value}
+              onSelect={(next) => apply(descriptor.id, next)}
+            />
+          </View>
+        )}
         {locked ? (
           <AppText textRole="label" className="text-foreground-muted">
             Ultrathink in your message sets the effort.

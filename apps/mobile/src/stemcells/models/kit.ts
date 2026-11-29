@@ -1,5 +1,5 @@
-// The pick's rule and names: the web's own, imported here and nowhere else, so the phone and
-// the Mac line models up and name them alike.
+// The pick's rule, names and effort's colours: the web's own, imported here and nowhere else, so
+// the phone and the Mac line models up, name them and colour effort alike.
 
 export {
   ACCESS_WORDS,
@@ -11,4 +11,9 @@ export {
   pickName,
   selectedIn,
 } from "../../../../web/src/stemcells/models/lineup.ts";
+export {
+  EFFORT_RAMP,
+  effortPosition,
+  effortTone,
+} from "../../../../web/src/stemcells/models/effortTone.ts";
 export { conciseModelName } from "../../../../../stemcells/models/names.ts";

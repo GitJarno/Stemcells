@@ -20,5 +20,7 @@ export { AppText } from "../../components/ui/AppText";
 export { Chip } from "../../components/ui/Chip";
 export { SymbolView } from "../../components/ui/AppSymbol";
 export { SegmentedControl } from "../../components/ui/SegmentedControl";
+export { segmentedControlColors } from "../../components/ui/segmentedControlColors";
+export { useControlTheme } from "../../components/ui/useControlTheme";
 export * as Dialog from "../../components/ui/Dialog";
 export { environmentServerConfigsAtom } from "../../state/server";
