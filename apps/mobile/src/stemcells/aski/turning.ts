@@ -175,6 +175,14 @@ export function useTitleStyle(role: Role) {
   );
 }
 
+/** The feed of a chat arrived at that was already mounted: in on the turn's clock, as its title. */
+export function useFeedArriving(role: Role) {
+  return useAnimatedStyle(
+    () => ({ opacity: role === "arriving" ? feedArriving(rise.get()) : 1 }),
+    [role],
+  );
+}
+
 /** The feed of the chat being left: 1 anywhere else. */
 export function useFeedLeaving(role: Role) {
   return useAnimatedStyle(
