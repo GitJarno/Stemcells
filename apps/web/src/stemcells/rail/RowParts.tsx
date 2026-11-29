@@ -8,7 +8,6 @@ import { CircleCheckIcon, CircleDashedIcon, CirclePauseIcon, MoonIcon } from "lu
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 
 import { LINE_WORDS, STATUS_WORDS } from "../../../../../stemcells/words/awake.ts";
-import { bodyLift } from "../cell/look";
 import type { RowState, RowStatus } from "./awake";
 import { STATUS_ICON } from "./StatusIcon";
 
@@ -54,16 +53,9 @@ export function RowField(props: { children?: ReactNode }) {
   );
 }
 
-/**
- * The Cell's own box at the row's start: its creature forms there, lifted so its body's weight,
- * not its hat's room, stands on the row's middle. `points`: the creature's, a sprite pixel.
- */
-export function RowCell(props: { points: number; children: ReactNode }) {
-  return (
-    <span data-cells-row-cell="" style={{ translate: `0 ${-bodyLift(props.points)}px` }}>
-      {props.children}
-    </span>
-  );
+/** The Cell's own box at the row's start: its creature forms there. */
+export function RowCell(props: { children: ReactNode }) {
+  return <span data-cells-row-cell="">{props.children}</span>;
 }
 
 export function RowTitle(props: { children: ReactNode }) {
