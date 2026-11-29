@@ -6,11 +6,12 @@
 import { useIsFocused } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 
 import { CellFigure } from "../cell/CellFigure";
 import { cellNameOf, clockSeconds, moment, play } from "../cell/kit";
+import { Shelf } from "../edge/Shelf";
 import type { MachineConnection } from "../upstream/machines";
 import { useThemeAppearance, useThreadShellsSelected } from "../upstream/cells";
 import { AppText } from "../upstream/disk";
@@ -139,13 +140,7 @@ export function Wardrobe(props: {
           ) : null}
         </View>
         {cells.length > 1 ? (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            accessibilityLabel={COLLECTION.cellsToDress}
-            className="-mx-4 grow-0"
-            contentContainerClassName="gap-2 px-4"
-          >
+          <Shelf reach={16} gap={8} accessibilityLabel={COLLECTION.cellsToDress}>
             {cells.map((each) => (
               <Chip
                 key={each}
@@ -156,7 +151,7 @@ export function Wardrobe(props: {
                 <CellMini environmentId={environmentId} threadId={each} />
               </Chip>
             ))}
-          </ScrollView>
+          </Shelf>
         ) : null}
         {threadId === null ? (
           <AppText className="text-xs text-foreground-muted">{COLLECTION.tryOn}</AppText>

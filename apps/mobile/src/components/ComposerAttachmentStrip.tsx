@@ -31,7 +31,7 @@ import {
   retryComposerAttachmentUpload,
   useComposerAttachmentUploadState,
 } from "../state/composer-attachment-uploads";
-import { attachmentLabeller } from "../stemcells/upstream/attachments";
+import { attachmentLabeller, stripReach } from "../stemcells/upstream/attachments";
 
 export interface ComposerAttachmentStripProps {
   readonly environmentId?: EnvironmentId;
@@ -320,6 +320,7 @@ export function ComposerAttachmentStrip(props: ComposerAttachmentStripProps) {
         showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="always"
         className="grow-0"
+        {...stripReach}
       >
         <View className="flex-row gap-2.5">
           {props.attachments.map((attachment) => (

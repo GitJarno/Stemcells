@@ -4,11 +4,12 @@
 // secrets last and apart. Every Cell here stands still.
 
 import { useEffect, useEffectEvent, useState } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { useResolveClassNames } from "uniwind";
 
 import { cellNameOf } from "../cell/kit";
+import { Shelf } from "../edge/Shelf";
 import type { MachineConnection } from "../upstream/machines";
 import { AppText, SymbolView } from "../upstream/disk";
 import { CellMini } from "./CellMini";
@@ -114,16 +115,11 @@ export function FeatsView(props: {
         {near.length === 0 ? (
           <AppText className="px-2 text-sm text-foreground-muted">{COLLECTION.nextUpNone}</AppText>
         ) : (
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            className="-mx-5 grow-0"
-            contentContainerClassName="gap-2 px-5"
-          >
+          <Shelf reach={20} gap={8} snap={NEXT_CARD}>
             {near.map((ladder) => (
               <NextCard key={ladder.measure} ladder={ladder} />
             ))}
-          </ScrollView>
+          </Shelf>
         )}
       </Section>
       {SEGMENTS.map((segment) => (
@@ -297,6 +293,8 @@ export function Bar(props: { readonly ladder: Ladder }) {
   );
 }
 
+const NEXT_CARD = 256;
+
 /** A rung nearly earned: what it is, how near, and what it unlocks. */
 export function NextCard(props: { readonly ladder: Ladder; readonly fill?: boolean }) {
   const { ladder } = props;
@@ -306,7 +304,8 @@ export function NextCard(props: { readonly ladder: Ladder; readonly fill?: boole
     <View
       accessible
       accessibilityLabel={`${featName(next.feat)}. ${ladderProgress(ladder)}. ${rewardLine(next.feat)}`}
-      className={`${props.fill === true ? "w-full" : "w-64"} flex-row items-center gap-3 rounded-2xl bg-grouped-card p-3`}
+      className={`${props.fill === true ? "w-full " : ""}flex-row items-center gap-3 rounded-2xl bg-grouped-card p-3`}
+      style={props.fill === true ? undefined : { width: NEXT_CARD }}
     >
       <RewardCell feat={next.feat} earned={false} points={3} />
       <View className="min-w-0 flex-1 gap-1">

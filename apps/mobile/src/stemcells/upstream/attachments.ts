@@ -9,6 +9,7 @@ import { imageMimeType } from "@t3tools/shared/image";
 import { videoMimeType } from "@t3tools/shared/video";
 
 import { attachmentLabels, type AttachmentKind } from "../attachments/kit";
+import { reaching } from "../edge/reach";
 
 // For `chat/sentImages.ts` and its test, which Node loads: no view comes with these.
 export { EnvironmentId } from "@t3tools/contracts";
@@ -69,3 +70,6 @@ export function mediaLinkLabel(
   const record = records?.find((candidate) => candidate.contextId === contextId);
   return mediaChipLabel(record, records);
 }
+
+/** T3 pads a composer's strip 14 or 16 from the glass or card that clips it: the strip reaches it. */
+export const stripReach = reaching(16);
