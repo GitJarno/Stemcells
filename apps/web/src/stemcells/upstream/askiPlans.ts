@@ -55,6 +55,7 @@ import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 import { ASKI_DRIVERS, isAskisInstance } from "../aski/setup";
 import { conciseModelName } from "../models/names";
+import type { CellShell } from "./cellRow";
 import type { CellRef } from "../tabs/layout";
 import { projectRefOf, projectRefOfKey, startingModel } from "./draftWords";
 import { type CellStart, type DraftSetup, useStartCells } from "./launch";
@@ -458,10 +459,13 @@ function startFacts(
   const models = modelsOf(environmentId);
   const instanceId = act.selection?.instanceId ?? act.model?.instanceId;
   const slug = act.selection?.model ?? act.model?.id;
+  const ready = slug === undefined && projectKey === null ? firstReadyModel(environmentId) : null;
   const named =
     slug === undefined
       ? projectKey === null
-        ? null
+        ? (models.find(
+            (model) => model.instanceId === ready?.instanceId && model.id === ready.model,
+          ) ?? null)
         : defaultWith(environmentId, projectKey, act.effort).entry
       : (models.find((model) => model.instanceId === instanceId && model.id === slug) ?? null);
   const driver = readEnvironmentProviders(environmentId as EnvironmentId)?.find(
@@ -490,6 +494,7 @@ export function usePlanRows(aski: CellRef | null): {
   ) => { readonly environmentId: string; readonly projectId: string } | null;
   readonly factsOf: (act: StartAct) => StartFacts;
   readonly modelOf: (act: StartAct) => PlanModel | null;
+  readonly runningOf: (shell: CellShell) => Pick<StartFacts, "modelName" | "effort">;
 } {
   const home = aski?.environmentId ?? "";
   const projectKeyOf = useProjectKeyOf(home);
@@ -503,6 +508,21 @@ export function usePlanRows(aski: CellRef | null): {
       return { environmentId: ref.environmentId, projectId: ref.projectId };
     },
     factsOf: (act) => startFacts(home, projectKeyOf, act),
+    runningOf: ({ environmentId, modelSelection }) => {
+      const entry = modelsOf(environmentId).find(
+        (model) =>
+          model.instanceId === modelSelection.instanceId && model.id === modelSelection.model,
+      );
+      const level = modelSelection.options?.find((option) =>
+        entry?.effortOption === undefined
+          ? /effort/iu.test(option.id)
+          : option.id === entry.effortOption,
+      )?.value;
+      return {
+        modelName: entry?.name ?? conciseModelName(modelSelection.model),
+        effort: typeof level === "string" ? level : undefined,
+      };
+    },
     modelOf: (act) => {
       if (act.model !== null)
         return { instanceId: act.model.instanceId, id: act.model.id, effort: act.model.effort };
