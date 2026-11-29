@@ -29,17 +29,18 @@ import { leaving, page, useSettleAtOnce, useWakeByHand } from "../needs/live";
 import { useNeeds } from "../needs/stream";
 import type { CellStanding, Condition } from "../needs/wire";
 import { toneTokenOf } from "../glow/light";
-import { resweep, rowCrossing, sweep } from "../motion/beat";
 import { drawnMoonPhase } from "../motion/moon";
-import { type Sight, watchSight } from "../motion/sight";
 import { skyAtStage } from "../motion/sky";
 import { ProjectMark } from "../project/ProjectMark";
+import { currentActivity } from "../cell/activity";
+import { useShownActivity } from "../cell/useShownActivity";
 import { CellMark } from "../tabs/CellMark";
+import { activityOfStatus } from "../tabs/cellMood";
+import { useCellCalls, useCellSubagentsAway } from "../upstream/cellWork";
+import { useCellStatus } from "../upstream/status";
 import { openNewCellPane } from "../tabs/commands";
-import { reducedMotion } from "../tokens/motion";
 import {
   CellAge,
-  CellCard,
   CellProjectMark,
   CellProjectMarkOf,
   compactAge,
@@ -76,6 +77,7 @@ import {
   useSidebar,
 } from "../upstream/ui";
 import {
+  ACTIVITY_WORDS,
   EMPTY_WORDS,
   SLEEP,
   STAGE_WORDS,
@@ -100,11 +102,14 @@ import {
   type RowAct,
   RowCell,
   RowEnd,
-  RowField,
   type RowLight,
+  type RowLook,
+  RowMark,
   rowPlateProps,
   RowTitle,
+  statusOfLook,
 } from "./RowParts";
+import { asksByCell } from "./says";
 import { ProxyTrack } from "../tabs/ProxyTrack";
 import { useRowMotion } from "./rowMotion";
 import { ColumnSky } from "./Sky";
@@ -117,6 +122,9 @@ import "./rail.css";
 import "./cells.css";
 
 const NO_STANDINGS: Standings = new Map();
+
+/** A row's Cell, a sprite pixel to two points: as tall as its two lines. */
+const ROW_POINTS = 2;
 
 /** Asleep Cells the list shows before search takes over. */
 const ASLEEP_SHOWN = 30;
@@ -175,12 +183,16 @@ export function Cells() {
   const asked = waitingSince(
     onList.map(({ need }) => ({ cell: need.parentThreadId ?? need.threadId, since: need.since })),
   );
+  const asks = asksByCell(
+    onList.map(({ need }) => need),
+    now,
+  );
   const ordered = awakeOrder((cells ?? []).filter(here), shelves.pinned, shelves.launches, asked);
   const awake =
     environmentId === null
       ? []
       : ordered.cells.map((cell) =>
-          awakeRowOf(cell, environmentId, sleeping.has(cell.threadId), asked),
+          awakeRowOf(cell, environmentId, sleeping.has(cell.threadId), asked, asks),
         );
   // Aski's planned rows (`arrivals.ts`) stand at Awake's top, under the pins, until the machine
   // lists their Cells; then its row takes over where the planned one stands.
@@ -406,6 +418,8 @@ interface AwakeRow {
   readonly cell: Ref;
   readonly title: string;
   readonly line: string | null;
+  /** What it asks, in one line, while it asks. */
+  readonly ask: string | null;
   /** Null for a planned row the machine doesn't list yet. */
   readonly stage: CellStanding["stage"] | null;
   /** The shared stop that holds it: neither flying nor asking. */
@@ -428,6 +442,7 @@ const plannedRowOf = (
   cell: { environmentId, threadId: birth.threadId },
   title: birth.title,
   line: null,
+  ask: null,
   stage: null,
   holds: null,
   since: null,
@@ -439,10 +454,12 @@ const awakeRowOf = (
   environmentId: string,
   leaving: boolean,
   asked: ReadonlyMap<string, string>,
+  asks: ReadonlyMap<string, string>,
 ): AwakeRow => ({
   cell: { environmentId, threadId: cell.threadId },
   title: cell.title,
   line: cell.line,
+  ask: cell.stage === "needs-you" ? (asks.get(cell.threadId) ?? null) : null,
   stage: cell.stage,
   holds: cell.holds ?? null,
   since: sinceOf(cell, asked),
@@ -625,9 +642,8 @@ function Asleep(props: {
 }
 
 /**
- * An awake Cell on one line: the Cell, its project's mark and its title, and how long it has
- * been like this beside T3's icon for what it does or needs. Flying, its row is a field in its
- * provider's tone; Sleep takes the time's place.
+ * An awake Cell on two lines: its project's mark, its title and where it stands; then its own
+ * words and how long it has been like this. Sleep takes the time's place.
  */
 function AwakeCell(props: {
   row: AwakeRow;
@@ -637,16 +653,28 @@ function AwakeCell(props: {
 }) {
   const { row } = props;
   const ref = { ...row.cell, draftId: null };
+  const shell = useCellShell(ref);
   const { driver, unseen } = useCellLightFacts(ref);
   const state = rowStateOf(row.holds === null ? (row.stage ?? undefined) : undefined, unseen);
-  const tone = toneTokenOf(driver);
+  const status = rowStatusOf(state, shell?.hasPendingApprovals === true);
+  const look: RowLook =
+    row.stage === null ? "starting" : row.holds !== null ? "holding" : (status ?? "seen");
+  const words =
+    look === "working" ? (
+      <FlyingWords cell={ref} />
+    ) : look === "input" || look === "approval" ? (
+      row.ask
+    ) : look === "done" || look === "seen" ? (
+      row.line
+    ) : null;
   return (
     <CellLine
       cell={row.cell}
       title={row.title}
-      line={row.line}
+      look={look}
+      words={words}
       leaving={row.leaving}
-      light={{ state, tone }}
+      light={{ state, tone: toneTokenOf(driver) }}
       when={row.since === null ? null : compactAge(row.since, props.now)}
       act={
         row.stage === null
@@ -660,6 +688,17 @@ function AwakeCell(props: {
   );
 }
 
+/** What a flying Cell is doing, as its creature acts it out (`tabs/CellMark.tsx`). */
+function FlyingWords(props: { cell: { environmentId: string; threadId: string; draftId: null } }) {
+  const status = useCellStatus(props.cell);
+  const working = status === "Working";
+  const calls = useCellCalls(props.cell, working);
+  const away = useCellSubagentsAway(props.cell);
+  const shown = useShownActivity(currentActivity(working, calls));
+  const activity = shown ?? activityOfStatus(status, away);
+  return activity === undefined ? null : ACTIVITY_WORDS[activity];
+}
+
 function AsleepCellRow(props: { cell: AsleepCell; now: number }) {
   const { cell } = props;
   const wake = useWakeByHand();
@@ -670,14 +709,11 @@ function AsleepCellRow(props: { cell: AsleepCell; now: number }) {
     <CellLine
       cell={ref}
       title={cell.title}
-      line={null}
+      look="asleep"
+      words={cell.wakesAt === null ? null : wakesWords(`in ${wakeIn(cell.wakesAt, props.now)}`)}
       leaving={waking}
       light={null}
-      when={
-        cell.wakesAt === null
-          ? compactAge(cell.since, props.now)
-          : wakesWords(`in ${wakeIn(cell.wakesAt, props.now)}`)
-      }
+      when={compactAge(cell.since, props.now)}
       act={{
         label: WAKE,
         icon: <SunIcon aria-hidden />,
@@ -693,14 +729,17 @@ function AsleepCellRow(props: { cell: AsleepCell; now: number }) {
 }
 
 /**
- * One Cell's line: opens its chat, shows the thread's card on hover, and its act (Sleep or
- * Wake) takes the time's place while pointed at. Leaving, it folds away. Its pieces are the
- * rows' own (`RowParts.tsx`), which the rows of Aski's plan are drawn from too.
+ * One Cell's row on two lines that never leave it: its mark, title and status icon over its own
+ * words and time, in the status's colour. Sleep or Wake takes the time's place while pointed at;
+ * leaving, it folds away. Its pieces are the rows' own (`RowParts.tsx`), as the plan's rows are.
  */
 function CellLine(props: {
   cell: Ref;
   title: string;
-  line: string | null;
+  /** Where it stands: the icon at its first line's end, and its time's colour. */
+  look: RowLook;
+  /** Its own words on its second line: what it asks, is doing, or how it landed. */
+  words: ReactNode;
   leaving: boolean;
   light: RowLight | null;
   /** How long it has been like this; upstream's age while the stream doesn't say. */
@@ -726,8 +765,6 @@ function CellLine(props: {
     props.onOpened?.(props.cell.threadId);
   };
   const { light } = props;
-  const status =
-    light === null ? null : rowStatusOf(light.state, shell?.hasPendingApprovals === true);
   return (
     <li
       ref={row}
@@ -739,97 +776,38 @@ function CellLine(props: {
       inert={props.leaving}
     >
       <div data-cells-row-fold="">
-        <CellCard
-          shell={shell}
-          line={props.line}
-          trigger={<div {...rowPlateProps({ light, onOpen })} />}
-        >
-          {light === null ? null : (
-            <RowField>
-              <RowBand on={light.state === "flying"} />
-            </RowField>
-          )}
+        <div {...rowPlateProps({ light, onOpen })} data-cells-lines="">
           <RowCell>
-            <CellMark cell={ref} forms={born !== null} driver={born?.driver} />
+            <CellMark cell={ref} points={ROW_POINTS} forms={born !== null} driver={born?.driver} />
           </RowCell>
-          {shell !== null ? (
-            <CellProjectMark shell={shell} />
-          ) : born !== null ? (
-            <CellProjectMarkOf
-              environmentId={props.cell.environmentId}
-              projectId={born.projectId}
-            />
-          ) : null}
-          <RowTitle>{props.title}</RowTitle>
-          <RowEnd
-            lit={light !== null}
-            status={status}
-            when={
-              props.when ??
-              (shell === null ? null : <CellAge shell={shell} settled={light === null} />)
-            }
-            act={props.act}
-          />
-        </CellCard>
+          <span data-cells-row-lines="">
+            <span data-cells-row-head="">
+              {shell !== null ? (
+                <CellProjectMark shell={shell} />
+              ) : born !== null ? (
+                <CellProjectMarkOf
+                  environmentId={props.cell.environmentId}
+                  projectId={born.projectId}
+                />
+              ) : null}
+              <RowTitle>{props.title}</RowTitle>
+              <RowMark look={props.look} />
+            </span>
+            <span data-cells-row-says="" data-look={props.look}>
+              <span data-cells-row-words="">{props.words}</span>
+              <RowEnd
+                lit={false}
+                status={statusOfLook(props.look)}
+                when={
+                  props.when ??
+                  (shell === null ? null : <CellAge shell={shell} settled={light === null} />)
+                }
+                act={props.act}
+              />
+            </span>
+          </span>
+        </div>
       </div>
     </li>
   );
-}
-
-/** The band's width, a little wider than a word's sheen: a row is wider than a word. */
-const BAND_WIDTH = 48;
-/** The composer's lean (`glow/light.ts`): a shear, its top ahead. */
-const BAND_LEAN = "skewX(-24deg)";
-
-/**
- * The flying Cell's band, crossing its own row on the composer's beat (`motion/beat.ts`): slowly,
- * so a list of flying Cells reads as work going on rather than flashes. Only a transform moves; it holds unseen, steps beside
- * another app and stays still with less motion. A landing lets the pass under way finish, so
- * the light comes to rest rather than going out.
- */
-function RowBand(props: { on: boolean }) {
-  const ref = useRef<HTMLSpanElement>(null);
-  const { on } = props;
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Own the band's crossing and its size, motion and sight watchers while the Cell flies.
-  useLayoutEffect(() => {
-    const band = ref.current;
-    const plate = band?.closest("[data-cells-open]");
-    const column = band?.closest("[data-stemcells-cells]");
-    if (!on || !band || !plate || !column) return;
-    let crossingNow: Animation | null = null;
-    let sight: Sight = "focused";
-    const aim = () => {
-      if (reducedMotion() || sight === "hidden") {
-        crossingNow?.cancel();
-        crossingNow = null;
-        return;
-      }
-      const { from, to } = rowCrossing(plate.getBoundingClientRect().width, BAND_WIDTH);
-      const stepped = sight === "unfocused";
-      if (crossingNow) resweep(crossingNow, from, to, BAND_LEAN, stepped);
-      else crossingNow = sweep(band, from, to, BAND_LEAN, stepped);
-    };
-    aim();
-    // oxlint-disable-next-line t3code/no-raw-resize-observer -- The place goes to the band's animation, never into React state.
-    const sized = new ResizeObserver(aim);
-    sized.observe(column);
-    const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    motion.addEventListener("change", aim);
-    // The plate, which holds still: the band itself rests off it.
-    const unwatch = watchSight(plate, (now) => {
-      sight = now;
-      aim();
-    });
-    return () => {
-      sized.disconnect();
-      motion.removeEventListener("change", aim);
-      unwatch();
-      const pass = crossingNow?.effect?.getComputedTiming().currentIteration;
-      if (typeof pass === "number") crossingNow?.effect?.updateTiming({ iterations: pass + 1 });
-      else crossingNow?.cancel();
-    };
-  }, [on]);
-
-  return <span ref={ref} data-cells-band="" style={{ width: BAND_WIDTH }} />;
 }

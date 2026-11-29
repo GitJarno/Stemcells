@@ -281,6 +281,8 @@
    on the move's curve; with less motion it only fades. */
 [data-cells-row] {
   display: grid;
+  /* The column's width, never its words': a long title is cut short in it. */
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 1fr;
   list-style: none;
   transition: opacity var(--sc-motion-recede-duration) var(--sc-motion-recede-easing);
@@ -329,6 +331,67 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* The column's rows, on two lines: the Cell beside both, its title and where
+   it stands over its own words and time. No field of their own, at rest or
+   flying: the plate shows only under the pointer, and the status's colour,
+   on its icon and time, is the row's one hue. Every word is cut short inside
+   the plate. */
+[data-cells-lines] {
+  gap: 0.625rem;
+  padding-block: var(--sc-space-sm);
+}
+[data-cells-row-lines] {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+[data-cells-row-head],
+[data-cells-row-says] {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+[data-cells-row-head] {
+  gap: var(--sc-space-sm);
+  font-weight: 500;
+}
+[data-cells-row-says] {
+  gap: var(--sc-space-sm);
+  font-size: 0.75rem;
+  line-height: 1rem;
+}
+/* Where it stands, the icon alone at the title's end: one column down the
+   list's edge, read at a glance. */
+[data-cells-row-mark] {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 0.75rem;
+  height: 0.75rem;
+}
+/* A quiet look (seen, holding, asleep, starting) has no colour of its own. */
+[data-cells-row-mark]:not([class]) {
+  color: var(--sc-faint);
+}
+[data-cells-row-mark] > svg {
+  width: 100%;
+  height: 100%;
+}
+[data-cells-row-words] {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--sc-dim);
+  text-overflow: ellipsis;
+}
+/* An ask's own words are what the person reads it for. */
+[data-look="input"] > [data-cells-row-words],
+[data-look="approval"] > [data-cells-row-words] {
+  color: var(--sc-soft);
 }
 /* Asleep: no light, and quieter words. */
 [data-cells-open]:not([data-light]) [data-cells-row-title] {
@@ -443,21 +506,6 @@
 }
 [data-cells-row][data-leaving] [data-cells-light] {
   opacity: 0;
-}
-/* The band while the Cell flies, crossing on the composer's beat; only its
-   transform moves (`RowBand` in Cells.tsx). At rest it waits off the row. */
-[data-cells-band] {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  background: linear-gradient(
-    to right,
-    transparent,
-    color-mix(in srgb, var(--cells-row-tone) 28%, transparent),
-    transparent
-  );
-  transform: translateX(-100vw);
 }
 /* A row entering its stage blooms once (`rowMotion.ts` animates
    `--cells-bloom`): a light over the row's own, then gone. Asleep's rows wear

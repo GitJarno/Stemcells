@@ -109,7 +109,10 @@ const needs: Need[] = [
 const standing = (threadId: string, stage: CellStanding["stage"], line: string): CellStanding => ({
   threadId,
   projectId: "project-shop",
-  title: `Chat ${threadId}`,
+  title:
+    threadId === "thread-b"
+      ? "Chat thread-b, choosing one format for every hero image on the site"
+      : `Chat ${threadId}`,
   stage,
   line,
   createdAt: "2026-10-26T10:00:00.000Z",
@@ -212,25 +215,29 @@ vi.mock("../upstream/thread", () => ({
   useCellTitle: () => null,
 }));
 vi.mock("../tabs/CellMark", () => ({ CellMark: () => <span data-testid="sprite" /> }));
+// A flying row says what its Cell does: here the model thinks, with no call in flight.
+vi.mock("../upstream/status", () => ({
+  useCellStatus: (cell: { threadId: string } | null) =>
+    cell?.threadId === "thread-w" ? "Working" : "Ready",
+}));
+vi.mock("../upstream/cellWork", () => ({
+  useCellCalls: () => [],
+  useCellSubagentsAway: () => 0,
+}));
 // A row's parts read upstream's thread store; here each says a fixed age and project, and the
 // Cells are Claude's, the last to land not yet opened.
-vi.mock("../upstream/cellRow", async () => {
-  const { cloneElement } = await import("react");
-  return {
-    useCellShell: (cell: { threadId: string }) => ({ id: cell.threadId }),
-    useCellLightFacts: (cell: { threadId: string }) => ({
-      driver: "claudeAgent",
-      unseen: cell.threadId === "thread-l2",
-    }),
-    CellAge: () => "5m",
-    compactAge: () => "12m",
-    wakeIn: () => "3h",
-    CellProjectMark: () => <span data-cells-row-project="">shop</span>,
-    CellProjectMarkOf: () => <span data-cells-row-project="">shop</span>,
-    CellCard: (props: { trigger: ReactElement; children: ReactNode }) =>
-      cloneElement(props.trigger, undefined, props.children),
-  };
-});
+vi.mock("../upstream/cellRow", () => ({
+  useCellShell: (cell: { threadId: string }) => ({ id: cell.threadId }),
+  useCellLightFacts: (cell: { threadId: string }) => ({
+    driver: "claudeAgent",
+    unseen: cell.threadId === "thread-l2",
+  }),
+  CellAge: () => "5m",
+  compactAge: () => "12m",
+  wakeIn: () => "3h",
+  CellProjectMark: () => <span data-cells-row-project="">shop</span>,
+  CellProjectMarkOf: () => <span data-cells-row-project="">shop</span>,
+}));
 vi.mock("../project/ProjectMark", () => ({ ProjectMark: () => null }));
 vi.mock("../upstream/rail", () => ({
   isElectron: false,
@@ -368,7 +375,7 @@ function Column() {
 }
 
 describe("the Cells' column", () => {
-  it("opens on every Cell awake, pins first then by the time each row shows, each lit by its state", async () => {
+  it("opens on every Cell awake, pins first then by the time each row shows, each saying where it stands", async () => {
     setup(null);
     await using screen = await render(<Column />);
     await expect
@@ -378,10 +385,6 @@ describe("the Cells' column", () => {
     await expect.element(awake.getByText("Chat thread-w")).toBeInViewport();
     await expect.element(awake.getByText("5m").first()).toBeVisible();
     await expect.element(awake.getByText("shop").first()).toBeVisible();
-    // The asks are answered in their chats: only an asking Cell's light says so.
-    await expect
-      .element(screen.getByText("Delete the 214 original PNGs once the WebP copies are in?"))
-      .not.toBeInTheDocument();
     const rows = [...awake.element().querySelectorAll<HTMLElement>("[data-cells-row]")];
     expect(rows.map((row) => row.dataset.cellsThread)).toEqual([
       "thread-l1",
@@ -391,36 +394,43 @@ describe("the Cells' column", () => {
       "thread-a",
       "thread-b",
     ]);
-    const light = (id: string) => {
-      const plate = awake
-        .element()
-        .querySelector<HTMLElement>(`[data-cells-thread="${id}"] [data-cells-open]`)!;
+    // Each row: where its Cell stands at its title's end, its own words and time under it, the
+    // time in the status's colour.
+    const says = (id: string) => {
+      const row = awake.element().querySelector<HTMLElement>(`[data-cells-thread="${id}"]`)!;
       return [
-        plate.dataset.light,
-        plate.style.getPropertyValue("--cells-row-tone"),
-        plate.querySelector("[data-cells-row-status]")?.getAttribute("aria-label") ?? null,
+        row
+          .querySelector("[data-cells-row-head] [data-cells-row-mark]")
+          ?.getAttribute("aria-label"),
+        row.querySelector("[data-cells-row-says] [data-cells-row-words]")?.textContent,
+        getComputedStyle(row.querySelector("[data-cells-row-says] [data-cells-row-age]")!).color ===
+          getComputedStyle(row.querySelector("[data-cells-row-mark]")!).color,
       ];
     };
-    // The light stays the provider's; the icon says what the Cell does or needs.
-    expect(light("thread-w")).toEqual(["flying", "var(--sc-provider-claude)", "Flying"]);
-    expect(light("thread-a")).toEqual(["needs", "var(--sc-provider-claude)", "Input"]);
-    expect(light("thread-l2")).toEqual(["news", "var(--sc-provider-claude)", "Landed"]);
-    expect(light("thread-l1")).toEqual(["seen", "var(--sc-provider-claude)", null]);
-    // Only a flying Cell's band crosses.
-    await vi.waitFor(() =>
-      expect(
-        awake
-          .element()
-          .querySelector("[data-cells-thread='thread-w'] [data-cells-band]")
-          ?.getAnimations().length,
-      ).toBe(1),
-    );
-    expect(
-      awake
-        .element()
-        .querySelector("[data-cells-thread='thread-l2'] [data-cells-band]")
-        ?.getAnimations().length,
-    ).toBe(0);
+    expect(says("thread-a")).toEqual([
+      "Input",
+      "Delete the 214 original PNGs once the WebP copies are in?",
+      true,
+    ]);
+    expect(says("thread-w")).toEqual(["Flying", "thinking", true]);
+    expect(says("thread-l2")).toEqual(["Landed", "Done: #309 merged", true]);
+    // A seen landing is quiet: its icon and time in neutral ink, not the news's colour.
+    expect(says("thread-l1")).toEqual(["Landed", "Done: #312 merged", true]);
+    const markColour = (id: string) =>
+      getComputedStyle(
+        awake.element().querySelector(`[data-cells-thread="${id}"] [data-cells-row-mark]`)!,
+      ).color;
+    expect(markColour("thread-l1")).not.toBe(markColour("thread-l2"));
+    // One chrome: no row wears a field or a band, flying or not, and every word stays inside.
+    expect(awake.element().querySelector("[data-cells-light], [data-cells-band]")).toBeNull();
+    const list = awake.element().getBoundingClientRect();
+    for (const row of rows) {
+      const plate = row.querySelector<HTMLElement>("[data-cells-open]")!.getBoundingClientRect();
+      expect(plate.right).toBeLessThanOrEqual(list.right);
+      for (const text of row.querySelectorAll<HTMLElement>("[data-cells-row-lines] > * > *")) {
+        expect(text.getBoundingClientRect().right).toBeLessThanOrEqual(plate.right);
+      }
+    }
   });
 
   it("shows the Cells asleep, the latest first, a timed one by when it wakes", async () => {

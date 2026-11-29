@@ -17,6 +17,29 @@ export const STATUS_WORDS = {
   done: "Landed",
 } as const;
 
+/** A row's second line, where no status icon speaks: a seen landing, a held, asleep or starting Cell. */
+export const LINE_WORDS = {
+  seen: "Landed",
+  holding: "Holding",
+  asleep: "Asleep",
+  starting: "Starting",
+} as const;
+
+/** What a flying Cell is doing, after its row's Flying (`cell/activity.ts`). */
+export const ACTIVITY_WORDS = {
+  thinking: "thinking",
+  reading: "reading",
+  searching: "searching",
+  editing: "editing",
+  delegating: "its Subcells at work",
+  running: "running a command",
+  testing: "testing",
+  building: "building",
+  shipping: "shipping",
+  waiting: "waiting",
+  browsing: "browsing",
+} as const;
+
 /** Putting a Cell away and bringing it back. Putting it away until a time is upstream's own Snooze. */
 export const SLEEP = "Sleep";
 export const WAKE = "Wake";
