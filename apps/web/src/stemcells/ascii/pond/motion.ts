@@ -168,11 +168,14 @@ export function pondOf(stage: PondStage, seed: number): Pond {
   if (known) return known;
   const W = stage.cols,
     H = stage.rows * stage.aspect;
+  // A little high: the headline stands on the lower shore (`stage.ts`).
   const rx = W * 0.48,
     ry = H * 0.46,
     cx = W / 2,
-    cy = H / 2;
-  const len = Math.max(8, Math.min(W * 0.26, H * 0.7));
+    cy = H * 0.45;
+  // Its figures follow the narrower way, so a wide pane's pond isn't a giant's.
+  const span = Math.min(W, H * 1.2);
+  const len = Math.max(8, span * 0.26);
   const r = Array.from({ length: 32 }, (_, k) => hash(seed, k, 3));
   // Three or four pads round the edge, kept apart.
   const count = 3 + (r[0]! > 0.5 ? 1 : 0);
@@ -180,10 +183,11 @@ export function pondOf(stage: PondStage, seed: number): Pond {
   for (let k = 0, a = r[1]! * TAU; pads.length < count && k < 24; k++) {
     a += 1.25 + hash(seed, k, 5) * 1.1;
     const at = 0.6 + 0.22 * hash(seed, k, 6),
-      size = (0.03 + 0.035 * hash(seed, k, 7)) * W;
+      size = (0.03 + 0.035 * hash(seed, k, 7)) * span;
     pads.push([
       cx + rx * at * Math.cos(a),
-      cy + ry * at * Math.sin(a),
+      // Kept off the lower shore, where the headline stands.
+      cy + ry * at * Math.sin(a) * (Math.sin(a) > 0 ? 0.55 : 1),
       size,
       hash(seed, k, 8) * TAU,
     ]);
