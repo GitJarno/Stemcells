@@ -68,14 +68,16 @@ Why each:
   new chat's scene below.
 - **No continuous animation.** The beat and the new chat's scene are the only
   loops. The beat runs on the compositor; the scene is drawn by the ASCII
-  motor on the GPU, at most 30 frames a second, over the new chat's headline
-  on the phone (`apps/web/src/stemcells/ascii/`, `ascii/AsciiScene.tsx`): a
-  koi pond for a project, a fire at night for a casual chat, one decoding
-  into the other character by character (0.7 s) as the draft changes. The
-  scene is a second loop on purpose, asked for: a living thing to meet when a
-  chat begins. Both hold still out of sight, while the app is away, and under
-  Reduce Motion (`motion/sight.ts`, the phone's `glow/Wave.tsx`; the scene
-  draws one still frame and changes without decoding).
+  motor on the GPU, at most 30 frames a second, across the new chat's top
+  with its headline on the scene's shore (`apps/web/src/stemcells/ascii/`,
+  `stage.ts`; each app's `ascii/AsciiScene.tsx`): a koi pond for a project, a
+  fire at night for a casual chat, one decoding into the other character by
+  character (0.7 s) as the draft changes. The scene is a second loop on
+  purpose, asked for: a living thing to meet when a chat begins. Both hold
+  still out of sight, while the app is away, and under Reduce Motion
+  (`motion/sight.ts`, the phone's `glow/Wave.tsx`; the scene draws one still
+  frame and changes without decoding). On the Mac only the pane with the
+  window's input plays its scene; the others hold a still frame.
 - **Springs only for hand-offs.** A spring is for motion a gesture started
   or that carries momentum: the page strip after a swipe, a thrown window,
   the media viewer, the spawn's flights. An enter, a leave or a change is

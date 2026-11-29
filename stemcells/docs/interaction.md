@@ -23,11 +23,13 @@ Aski and its copies (`aski/`), and the Cell forming (`cell/`).
 | Hop    | The Cell's own pixels, a crouch, and a hop onto its line                                                                                                                                                                             | Cell        | four `form-step`s, then its mood                                                                                   |
 
 - **One Cell from a draft** plays only the last three beats, in its own
-  pane, starting on Enter. Aski stands over a new chat's headline, where
-  the spawn's Aski stands (`aski/AskiStanding.tsx`): with one Cell, Aski
-  waits there, a still of itself as the headline goes, until the Cell's
-  line shows, then flies to it whole and becomes the Cell; with several,
-  the spawn's Aski takes its place.
+  pane, starting on Enter. A new chat's scene holds Aski as its gold koi
+  (`ascii/AsciiScene.tsx`), so the Cell forms on its line from the glyphs.
+  Where the scene can't run, Aski stands over the headline, where the
+  spawn's Aski stands (`aski/AskiStanding.tsx`), and with one Cell waits
+  there, a still of itself as the headline goes, until the Cell's line
+  shows, then flies to it whole and becomes the Cell. With several Cells
+  the spawn's Aski comes in either way.
 - **A copy into a chip** shrinks away there: the Cell stands in its pane
   when the person goes to it.
 - **From Aski's room**, each Cell Aski launches gets a copy from Aski to
