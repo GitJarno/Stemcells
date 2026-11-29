@@ -1,6 +1,16 @@
 import * as NodeAssert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { coreOf, lineMarks, MOODS, moodOf, orbOf, path, SIZE } from "./look.ts";
+import {
+  BODY_BELOW_MIDDLE,
+  BOX,
+  coreOf,
+  lineMarks,
+  MOODS,
+  moodOf,
+  orbOf,
+  path,
+  SIZE,
+} from "./look.ts";
 
 /** The unit cells a mark's path fills, as `x,y` keys. */
 function cells(d: string): Set<string> {
@@ -81,5 +91,15 @@ test("a project's line keeps what asks in front of its cores and its dots after 
     lineMarks([line[0]!, line[2]!, line[4]!], 3).map((c) => c.name),
     ["old", "unread", "read"],
     "the dots stand after the cores",
+  );
+});
+
+test("a standing body sits low in its box, under a hat's room, by the offset rows lift it", () => {
+  // Hero cells are half a miniature's: the box is 2 × BOX.height of them, the body SIZE.height.
+  const below = 2 * BOX.height - SIZE.height;
+  NodeAssert.ok(BODY_BELOW_MIDDLE > 0, "the body is below the box's middle");
+  NodeAssert.ok(
+    BODY_BELOW_MIDDLE <= below / 2,
+    "no further than a body standing on the box's floor",
   );
 });

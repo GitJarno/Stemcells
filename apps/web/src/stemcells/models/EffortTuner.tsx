@@ -1,18 +1,24 @@
-// Effort as a tuner: a thin rail with a notch per level, filled cool to hot up to the chosen one
-// under a round thumb, each level's word beneath its notch. A press or a drag snaps to a notch;
-// the keyboard steps it as a slider. The phone draws the same (`apps/mobile/…/EffortTuner.tsx`).
+// Effort as a tuner: a track as thick as the segmented tracks beside it, filled cool to hot up to a
+// ball the pointer takes and drags, each level's word beneath its notch; let go and it settles on
+// the nearest. The keyboard steps it as a slider. The phone draws the same, with a tick at each
+// level crossed (`apps/mobile/…/EffortTuner.tsx`).
 import { type CSSProperties, type PointerEvent, useRef, useState } from "react";
 
 import { cn } from "../upstream/ui";
-import { EFFORT_RAMP, effortPosition, effortTone } from "./effortTone";
+import { EFFORT_RAMP, effortPosition } from "./effortTone";
 
 export interface TunerLevel {
   readonly id: string;
   readonly label: string;
 }
 
-/** The thumb's width: the notches sit half of it in from each end, so it never leaves the box. */
-const THUMB = 14;
+/** The track's inset and the ball, as a segmented track's inset and segment height. */
+const INSET = 2;
+const BALL = 24;
+/** From the track's edge to the first and last notch: the ball's centre at either end. */
+const END = INSET + BALL / 2;
+/** A press this close to the ball takes hold of it where it is; farther, the ball comes to it. */
+const REACH = BALL / 2 + 6;
 const RAMP = `linear-gradient(to right, ${EFFORT_RAMP.map(
   (stop, index) => `${stop} ${(index / (EFFORT_RAMP.length - 1)) * 100}%`,
 ).join(", ")})`;
@@ -34,49 +40,49 @@ export function EffortTuner(props: {
   const { levels } = props;
   const count = levels.length;
   const chosen = levels.findIndex((level) => level.id === props.value);
-  const [dragged, setDragged] = useState<number | null>(null);
-  // The notch under the pointer as events arrive, ahead of the render that shows it.
-  const dragRef = useRef<number | null>(null);
-  const railRef = useRef<HTMLDivElement>(null);
-  const sliderRef = useRef<HTMLDivElement>(null);
-  const shown = dragged ?? chosen;
-  const t = effortPosition(shown, count);
+  /** Where the held ball stands, 0 to 1 along its travel; null when nothing holds it. */
+  const [held, setHeld] = useState<number | null>(null);
+  const grab = useRef(0);
+  const trackRef = useRef<HTMLDivElement>(null);
   const locked = props.locked === true;
+  const nearestTo = (along: number) => Math.round(along * (count - 1));
+  const shown = held === null ? chosen : nearestTo(held);
+  const at = held ?? effortPosition(chosen, count);
 
-  const nearest = (clientX: number) => {
-    const rect = railRef.current?.getBoundingClientRect();
-    if (!rect || rect.width <= 0) return Math.max(chosen, 0);
-    const along = Math.min(1, Math.max(0, (clientX - rect.left) / rect.width));
-    return Math.round(along * (count - 1));
+  const alongAt = (clientX: number) => {
+    const rect = trackRef.current?.getBoundingClientRect();
+    const travel = (rect?.width ?? 0) - END * 2;
+    if (!rect || travel <= 0) return 0;
+    return Math.min(1, Math.max(0, (clientX - grab.current - rect.left - END) / travel));
   };
   const commit = (index: number) => {
     const level = levels[Math.min(count - 1, Math.max(0, index))];
     if (level && level.id !== props.value) props.onChange(level.id);
   };
-  const drag = (index: number | null) => {
-    dragRef.current = index;
-    setDragged(index);
-  };
   const press = (event: PointerEvent<HTMLDivElement>) => {
     if (locked || event.button !== 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
-    sliderRef.current?.focus({ preventScroll: true });
+    trackRef.current?.focus({ preventScroll: true });
     const word = (event.target as Element).closest<HTMLElement>("[data-tuner-level]");
-    drag(word ? Number(word.dataset.tunerLevel) : nearest(event.clientX));
+    if (word) {
+      commit(Number(word.dataset.tunerLevel));
+      return;
+    }
+    const rect = trackRef.current?.getBoundingClientRect();
+    const centre = rect ? rect.left + END + at * (rect.width - END * 2) : 0;
+    grab.current =
+      chosen >= 0 && Math.abs(event.clientX - centre) <= REACH ? event.clientX - centre : 0;
+    setHeld(alongAt(event.clientX));
   };
   const move = (event: PointerEvent<HTMLDivElement>) => {
-    if (dragRef.current === null) return;
-    const next = nearest(event.clientX);
-    if (next !== dragRef.current) drag(next);
+    if (held !== null) setHeld(alongAt(event.clientX));
   };
   const release = () => {
-    const at = dragRef.current;
-    if (at === null) return;
-    drag(null);
-    commit(at);
+    if (held === null) return;
+    setHeld(null);
+    commit(nearestTo(held));
   };
-  const along = (at: number): CSSProperties => ({ left: `${at * 100}%` });
 
   return (
     <div
@@ -84,11 +90,11 @@ export function EffortTuner(props: {
       onPointerDown={press}
       onPointerMove={move}
       onPointerUp={release}
-      onPointerCancel={() => drag(null)}
-      onLostPointerCapture={() => drag(null)}
+      onPointerCancel={() => setHeld(null)}
+      onLostPointerCapture={() => setHeld(null)}
     >
       <div
-        ref={sliderRef}
+        ref={trackRef}
         role="slider"
         tabIndex={locked ? -1 : 0}
         aria-label={props.label}
@@ -102,9 +108,9 @@ export function EffortTuner(props: {
         data-effort-level={!locked && chosen >= 0 ? "" : undefined}
         data-effort-row={!locked && chosen < 0 ? "" : undefined}
         className={cn(
-          "group relative h-5 rounded-full outline-none",
+          "group relative h-7 rounded-lg bg-input/40 outline-none",
           !locked && "cursor-pointer",
-          // With no thumb to carry it, focus shows around the rail.
+          // With no ball to carry it, focus shows around the track.
           shown < 0 && "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         )}
         onKeyDown={(event) => {
@@ -120,28 +126,28 @@ export function EffortTuner(props: {
           commit(next);
         }}
       >
-        <div
-          ref={railRef}
-          className="absolute inset-y-0"
-          style={{ left: THUMB / 2, right: THUMB / 2 }}
-        >
-          <div className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-foreground/12" />
-          {shown >= 0 ? (
-            <div
-              className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full transition-[clip-path] duration-150 ease-out motion-reduce:transition-none"
-              style={{
-                backgroundImage: RAMP,
-                clipPath: `inset(0 ${(1 - t) * 100}% 0 0 round 9999px)`,
-              }}
-            />
-          ) : null}
+        {shown >= 0 ? (
+          <div
+            className={cn(
+              "absolute rounded-full",
+              held === null &&
+                "transition-[clip-path] duration-200 ease-out motion-reduce:transition-none",
+            )}
+            style={{
+              inset: INSET,
+              backgroundImage: RAMP,
+              clipPath: `inset(0 calc(${1 - at} * (100% - ${BALL}px)) 0 0 round 9999px)`,
+            }}
+          />
+        ) : null}
+        <div className="absolute inset-y-0" style={{ left: END, right: END }}>
           {levels.map((level, index) => (
             <span
               key={level.id}
               aria-hidden="true"
               className={cn(
-                "absolute top-1/2 size-1.5 -translate-x-1/2 -translate-y-1/2 rounded-full",
-                index <= shown ? "bg-white/80" : "bg-foreground/28",
+                "absolute top-1/2 size-1 -translate-x-1/2 -translate-y-1/2 rounded-full",
+                index < shown ? "bg-white/75" : "bg-foreground/25",
               )}
               style={along(effortPosition(index, count))}
             />
@@ -149,8 +155,14 @@ export function EffortTuner(props: {
           {shown >= 0 ? (
             <span
               aria-hidden="true"
-              className="absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 bg-white shadow-sm/20 transition-[left,border-color] duration-150 ease-out group-focus-visible:outline-2 group-focus-visible:outline-ring motion-reduce:transition-none"
-              style={{ ...along(t), width: THUMB, height: THUMB, borderColor: effortTone(t) }}
+              data-tuner-ball
+              className={cn(
+                "absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-background shadow-sm/20 group-focus-visible:outline-2 group-focus-visible:outline-ring dark:bg-input",
+                held === null
+                  ? "transition-[left,scale] duration-200 ease-out motion-reduce:transition-none"
+                  : "scale-110 transition-[scale] duration-100",
+              )}
+              style={{ ...along(at), width: BALL, height: BALL }}
             />
           ) : null}
         </div>
@@ -179,12 +191,14 @@ export function EffortTuner(props: {
   );
 }
 
+const along = (at: number): CSSProperties => ({ left: `${at * 100}%` });
+
 /** Under its notch; the ends' words stand flush with the tuner's edges instead. */
 function labelPlace(index: number, count: number): CSSProperties {
   if (index === 0) return { left: 0 };
   if (index === count - 1) return { right: 0 };
   return {
-    left: `calc(${THUMB / 2}px + ${effortPosition(index, count)} * (100% - ${THUMB}px))`,
+    left: `calc(${END}px + ${effortPosition(index, count)} * (100% - ${END * 2}px))`,
     transform: "translateX(-50%)",
   };
 }

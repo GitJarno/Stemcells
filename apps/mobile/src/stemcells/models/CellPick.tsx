@@ -79,8 +79,6 @@ export function CellPick(
 
   const wide = width >= WIDE;
   const paddingRight = Math.max(20, insets.right + 12);
-  // A track that scrolls runs out to the sheet's edge; beside the rest, to its column's.
-  const bleed = wide ? 0 : paddingRight;
   const selection = session.displayedModelSelection;
   const lines = session.providerGroups.flatMap((group) =>
     linesOf(group, group.providerKey === selection?.instanceId ? selection.model : null),
@@ -119,11 +117,30 @@ export function CellPick(
   };
 
   const models = (
-    <Section title="Model" inset>
-      {/* An agent with a long catalog scrolls here; the sheet only fits what shows. */}
+    <Section
+      title="Model"
+      inset
+      accessory={
+        <Pressable
+          accessibilityRole="button"
+          hitSlop={8}
+          className="flex-row items-center gap-0.5 active:opacity-60"
+          onPress={() => {
+            fit.whole();
+            setCatalogOpen(true);
+          }}
+        >
+          <AppText textRole="footnote" className="text-foreground-secondary">
+            All models
+          </AppText>
+          <SymbolView name="chevron.right" size={10} tintColorClassName="accent-icon-muted" />
+        </Pressable>
+      }
+    >
+      {/* Many agents scroll here; the sheet only fits what shows. */}
       <ScrollView
-        style={{ maxHeight: window.height * (wide ? 0.6 : 0.4), marginRight: -bleed }}
-        contentContainerStyle={{ gap: 12, paddingRight: bleed }}
+        style={{ maxHeight: window.height * (wide ? 0.6 : 0.4) }}
+        contentContainerStyle={{ gap: 12 }}
         bounces={false}
         showsVerticalScrollIndicator={false}
       >
@@ -132,7 +149,6 @@ export function CellPick(
             key={line.key}
             line={line}
             caption={captionOf(line)}
-            bleed={bleed}
             // The agent this Cell runs stands out; the others wait a step back.
             quiet={activeLine !== undefined && line.group !== activeLine.group}
             onChoose={choose}
@@ -192,19 +208,6 @@ export function CellPick(
       )}
 
       <ChatGptSharingStatus provider={provider} />
-      <Pressable
-        accessibilityRole="button"
-        className="mt-4 flex-row items-center gap-1 self-center px-4 py-2"
-        onPress={() => {
-          fit.whole();
-          setCatalogOpen(true);
-        }}
-      >
-        <AppText textRole="footnote" className="text-foreground-muted">
-          All models
-        </AppText>
-        <SymbolView name="chevron.right" size={11} tintColorClassName="accent-icon-muted" />
-      </Pressable>
     </View>
   );
 }
@@ -238,7 +241,6 @@ function ModelLine(props: {
   /** Over the track: a backend's name, or the agent's own when another of its kind is listed. */
   readonly caption: string | null;
   readonly quiet: boolean;
-  readonly bleed: number;
   readonly onChoose: (option: ModelOption) => void;
 }) {
   const { line } = props;
@@ -264,7 +266,7 @@ function ModelLine(props: {
               accessibilityLabel: `${entry.label}, ${line.group.providerLabel}`,
             }))}
             selected={line.lit?.key ?? NONE}
-            bleed={props.bleed}
+            title={line.group.providerLabel}
             onSelect={(key) => {
               const entry = line.entries.find((candidate) => candidate.key === key);
               if (entry) props.onChoose(entry.model.option);
@@ -403,7 +405,7 @@ function OptionSections(props: {
       <View key={descriptor.id} style={{ gap: 6, paddingLeft: props.inset ? INSET : 0 }}>
         {descriptor === effort ? (
           <EffortTuner
-            label={descriptor.label}
+            label="Effort"
             levels={choices.map((choice) => ({ id: choice.id, label: levelLabel(choice.label) }))}
             value={choices.some((choice) => choice.id === value) ? value : null}
             locked={locked}

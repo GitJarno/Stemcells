@@ -11,7 +11,7 @@ import { useResolveClassNames } from "uniwind";
 import { AskiFigure } from "../aski/AskiFigure";
 import { useIsAskiChat } from "../aski/useAskiChat";
 import { formingFrom } from "../cell/forming";
-import { cellNameOf, clockSeconds } from "../cell/kit";
+import { BODY_BELOW_MIDDLE, cellNameOf, clockSeconds } from "../cell/kit";
 import { ThreadCell } from "../cell/ThreadCell";
 import { RowLight } from "../glow/RowLight";
 import { rowStateOf, type RowStatus, rowStatusOf, STATUS_WORDS } from "../line/kit";
@@ -78,7 +78,12 @@ function Figure(props: { readonly thread: EnvironmentThreadShell; readonly point
   useEffect(sendFor, [thread.id, forming]);
   if (aski) return <AskiFigure height={props.points * 14} ink={ink} ground={card} />;
   return (
-    <View ref={box} onLayout={sendFor} style={lifted ? LIFTED : undefined}>
+    <View
+      ref={box}
+      onLayout={sendFor}
+      // Its body, not its hat's room, on the title's line.
+      style={[{ top: (-BODY_BELOW_MIDDLE * props.points) / 2 }, lifted ? LIFTED : undefined]}
+    >
       <ThreadCell
         thread={thread}
         points={props.points}

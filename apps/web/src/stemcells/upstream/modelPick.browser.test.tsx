@@ -105,10 +105,10 @@ it("picks a family, then its baked-in level, and finds an older one by search", 
   expect(picks.at(-1)).toBe("gemini-3.6-flash-high");
 });
 
-// A line whose names can't all fit equal segments scrolls sideways at their own widths, out to
-// the popup's edge, the lit one in view; a line that fits keeps equal segments. Only two lines
+// A line whose names can't all fit equal segments folds: as many as fit, whole, the lit one among
+// them, and a "+N" whose menu holds the rest; a line that fits keeps every family. Only two lines
 // of one kind of agent carry their names.
-it("keeps every model's name whole, scrolling a long line to its lit one", async () => {
+it("keeps every model's name whole, folding a long line behind a +N", async () => {
   const antigravity = ProviderInstanceId.make("antigravity");
   const entries = deriveProviderInstanceEntries([
     provider("antigravity", "antigravity"),
@@ -143,6 +143,7 @@ it("keeps every model's name whole, scrolling a long line to its lit one", async
     [ProviderInstanceId.make("claudeAgent"), claude],
     [ProviderInstanceId.make("claude_work"), claude],
   ]);
+  const picks: string[] = [];
 
   await using _screen = await render(
     <Picker
@@ -150,37 +151,45 @@ it("keeps every model's name whole, scrolling a long line to its lit one", async
       initial="gemini-4-cobalt"
       entries={entries}
       options={options}
-      picks={[]}
+      picks={picks}
     />,
     { router: false }, // no routes involved
   );
   await userEvent.click(page.getByRole("button", { name: "Choose model" }));
-  const lit = page.getByRole("button", { name: "Cobalt, Antigravity" });
-  await expect.element(lit).toBeVisible();
+  await expect.element(page.getByRole("button", { name: "Cobalt, Antigravity" })).toBeVisible();
   await expect.poll(() => document.getAnimations().length).toBe(0);
   const popup = document.querySelector("[data-model-picker-content]")!.getBoundingClientRect();
   expect(popup.right).toBeLessThanOrEqual(window.innerWidth);
   const line = (name: string) =>
     page.getByRole("group", { name, exact: true }).element() as HTMLElement;
-  const scrollerOf = (group: HTMLElement) =>
-    group.querySelector("[data-pick-model]")!.closest(".group\\/track") as HTMLElement;
+  const segmentsOf = (group: HTMLElement) => [
+    ...group.querySelectorAll<HTMLElement>("[data-pick-model][aria-pressed]"),
+  ];
 
-  const long = scrollerOf(line("Antigravity"));
-  for (const word of long.querySelectorAll<HTMLElement>("[data-pick-word]")) {
+  const long = segmentsOf(line("Antigravity"));
+  expect(long.length).toBeGreaterThan(1);
+  expect(long.length).toBeLessThan(families.length);
+  for (const word of line("Antigravity").querySelectorAll<HTMLElement>("[data-pick-word]")) {
     expect(word.scrollWidth, word.textContent ?? "").toBeLessThanOrEqual(word.clientWidth);
   }
-  expect(long.scrollWidth).toBeGreaterThan(long.clientWidth);
-  expect(Math.abs(long.getBoundingClientRect().right - popup.right)).toBeLessThan(1);
-  const shown = long.getBoundingClientRect();
-  const litBox = lit.element().getBoundingClientRect();
-  expect(litBox.left).toBeGreaterThanOrEqual(shown.left);
-  expect(litBox.right).toBeLessThanOrEqual(shown.right);
+  expect(Math.max(...long.map((segment) => segment.offsetWidth))).toBeLessThanOrEqual(
+    Math.min(...long.map((segment) => segment.offsetWidth)) + 1,
+  );
+  const more = page.getByRole("button", {
+    name: `${families.length - long.length} more Antigravity models`,
+  });
+  await expect.element(more).toBeVisible();
+  expect(more.element().getBoundingClientRect().right).toBeLessThanOrEqual(popup.right);
 
-  const fits = scrollerOf(line("Claude"));
-  const [opus, sonnet] = fits.querySelectorAll<HTMLElement>("[data-pick-model]");
-  expect(fits.scrollWidth).toBe(fits.clientWidth);
-  expect(fits.getBoundingClientRect().right).toBeLessThan(popup.right - 8);
-  expect(Math.abs(opus!.offsetWidth - sonnet!.offsetWidth)).toBeLessThanOrEqual(1);
+  await userEvent.click(more);
+  await userEvent.click(page.getByRole("menuitem", { name: "Flash" }));
+  expect(picks.at(-1)).toBe("gemini-4-flash");
+  await expect.element(page.getByRole("button", { name: "Flash, Antigravity" })).toBeVisible();
+
+  const fits = segmentsOf(line("Claude"));
+  expect(fits).toHaveLength(2);
+  expect(Math.abs(fits[0]!.offsetWidth - fits[1]!.offsetWidth)).toBeLessThanOrEqual(1);
+  expect(line("Claude").querySelector('[aria-label$="more Claude models"]')).toBeNull();
 
   await expect.element(page.getByText("Claude Work", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Claude", { exact: true })).toBeVisible();

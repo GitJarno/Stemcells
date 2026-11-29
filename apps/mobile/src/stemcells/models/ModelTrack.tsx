@@ -1,16 +1,18 @@
-// An agent's track in the phone's pick, as the Mac's (`apps/web/…/PickTrack.tsx`): its families
-// share T3's segmented control while every name fits whole; past that it scrolls sideways, each
-// name at its own width, out to the sheet's edge so it reads as more that way, the lit one
-// scrolled into view on open.
-import { useRef, useState } from "react";
-import { Platform, Pressable, ScrollView, type ScrollViewInstance, View } from "react-native";
+// An agent's track in the phone's pick, as the Mac's (`apps/web/…/PickTrack.tsx`): T3's segmented
+// control, its families in equal segments. When their whole names don't all fit, it folds
+// (`foldLine`): as many as fit, the lit one among them, and a round "+N" beside the track whose
+// menu holds the rest by their whole names.
+import { useState } from "react";
+import { Platform, View } from "react-native";
 
 import {
   AppText,
+  Menu,
   SegmentedControl,
   segmentedControlColors,
   useControlTheme,
 } from "../upstream/modelPick";
+import { foldLine } from "./kit";
 
 interface TrackOption {
   readonly value: string;
@@ -20,24 +22,46 @@ interface TrackOption {
 
 /** A name's room in a segment past its own width: the control's insets on either side. */
 const SEGMENT_PAD = 24;
+/** T3's segmented control's height; the "+N" is a circle of it. */
 const HEIGHT = 36;
+const GAP = 6;
 
 export function ModelTrack(props: {
   readonly options: readonly TrackOption[];
   readonly selected: string;
   readonly onSelect: (value: string) => void;
-  /** How far the sheet's edge lies past the track's end. */
-  readonly bleed: number;
+  /** Over the menu of the families folded away: the agent's name. */
+  readonly title: string;
 }) {
   const { options } = props;
+  const { colors, colorScheme, themeId } = useControlTheme();
+  const { trackColor, mutedColor } = segmentedControlColors(
+    colors,
+    colorScheme,
+    undefined,
+    Platform.OS,
+    themeId,
+  );
   const [width, setWidth] = useState(0);
   const [words, setWords] = useState<Readonly<Record<string, number>>>({});
-  const measured = options.every((option) => words[option.label] !== undefined);
-  const widest = Math.max(0, ...options.map((option) => words[option.label] ?? 0));
-  const scroll = measured && width > 0 && widest + SEGMENT_PAD > width / options.length;
+  const measured = width > 0 && options.every((option) => words[option.label] !== undefined);
+  const { shown, rest } = measured
+    ? foldLine(
+        options,
+        options.findIndex((option) => option.value === props.selected),
+        (some, folded) => {
+          const share = (width - (folded ? HEIGHT + GAP : 0)) / some.length;
+          return some.every((option) => (words[option.label] ?? 0) + SEGMENT_PAD <= share);
+        },
+      )
+    : { shown: options, rest: [] };
 
   return (
-    <View className="flex-1" onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+    <View
+      className="flex-1 flex-row"
+      style={{ gap: GAP }}
+      onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+    >
       {/* Each name at its own width, unseen, in the weight a lit one takes. */}
       <View
         pointerEvents="none"
@@ -64,104 +88,32 @@ export function ModelTrack(props: {
           </AppText>
         ))}
       </View>
-      {scroll ? (
-        <ScrollingTrack {...props} />
-      ) : (
+      <View className="flex-1">
         <SegmentedControl<string>
-          options={options}
+          options={shown}
           selected={props.selected}
           onSelect={props.onSelect}
         />
-      )}
-    </View>
-  );
-}
-
-/** The names past what the track holds, at their own widths, drawn as T3's flat control draws. */
-function ScrollingTrack(props: {
-  readonly options: readonly TrackOption[];
-  readonly selected: string;
-  readonly onSelect: (value: string) => void;
-  readonly bleed: number;
-}) {
-  const { colors, colorScheme, themeId } = useControlTheme();
-  const { trackColor, selectedColor, selectedTextColor, mutedColor } = segmentedControlColors(
-    colors,
-    colorScheme,
-    undefined,
-    Platform.OS,
-    themeId,
-  );
-  const scrollRef = useRef<ScrollViewInstance>(null);
-  const sizes = useRef({ view: 0, content: 0, lit: null as { x: number; width: number } | null });
-  const done = useRef(false);
-  const bringLitIntoView = () => {
-    const { view, content, lit } = sizes.current;
-    if (done.current || view === 0 || content === 0 || lit === null) return;
-    done.current = true;
-    const x = Math.min(Math.max(0, lit.x + lit.width / 2 - view / 2), Math.max(0, content - view));
-    scrollRef.current?.scrollTo({ x, animated: false });
-  };
-
-  return (
-    <ScrollView
-      ref={scrollRef}
-      horizontal
-      bounces={false}
-      showsHorizontalScrollIndicator={false}
-      style={{ marginRight: -props.bleed }}
-      contentContainerStyle={{ paddingRight: props.bleed }}
-      onLayout={(event) => {
-        sizes.current.view = event.nativeEvent.layout.width;
-        bringLitIntoView();
-      }}
-      onContentSizeChange={(contentWidth) => {
-        sizes.current.content = contentWidth;
-        bringLitIntoView();
-      }}
-    >
-      <View
-        className="flex-row rounded-full p-[3px]"
-        style={{ minHeight: HEIGHT, backgroundColor: trackColor }}
-      >
-        {props.options.map((option) => {
-          const selected = option.value === props.selected;
-          return (
-            <Pressable
-              key={option.value}
-              accessibilityRole="button"
-              accessibilityLabel={option.accessibilityLabel}
-              accessibilityState={{ selected }}
-              onPress={() => props.onSelect(option.value)}
-              onLayout={
-                selected
-                  ? (event) => {
-                      sizes.current.lit = {
-                        x: event.nativeEvent.layout.x,
-                        width: event.nativeEvent.layout.width,
-                      };
-                      bringLitIntoView();
-                    }
-                  : undefined
-              }
-              className="items-center justify-center rounded-full px-3 active:opacity-70"
-              style={{
-                minHeight: HEIGHT - 6,
-                backgroundColor: selected ? selectedColor : undefined,
-              }}
-            >
-              <AppText
-                textRole="footnote"
-                numberOfLines={1}
-                className={selected ? "font-t3-bold" : "font-t3-medium"}
-                style={{ color: selected ? selectedTextColor : mutedColor }}
-              >
-                {option.label}
-              </AppText>
-            </Pressable>
-          );
-        })}
       </View>
-    </ScrollView>
+      {rest.length > 0 ? (
+        <Menu
+          title={props.title}
+          actions={rest.map((option) => ({ id: option.value, title: option.label }))}
+          onPressAction={({ nativeEvent }) => props.onSelect(nativeEvent.event)}
+          accessible
+          accessibilityRole="button"
+          accessibilityLabel={`${rest.length} more models`}
+        >
+          <View
+            className="items-center justify-center rounded-full"
+            style={{ width: HEIGHT, height: HEIGHT, backgroundColor: trackColor }}
+          >
+            <AppText textRole="footnote" className="font-t3-medium" style={{ color: mutedColor }}>
+              +{rest.length}
+            </AppText>
+          </View>
+        </Menu>
+      ) : null}
+    </View>
   );
 }

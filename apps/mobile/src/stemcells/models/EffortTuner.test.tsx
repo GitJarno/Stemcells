@@ -14,6 +14,7 @@ interface Adjustable {
 // VoiceOver's adjustable element, as React Native hands it its swipes.
 let adjustable: Adjustable | null = null;
 vi.mock("react-native", () => ({
+  Platform: { OS: "ios" },
   View: (props: Children & { accessibilityRole?: string }) => {
     if (props.accessibilityRole === "adjustable") adjustable = props as unknown as Adjustable;
     return <div>{props.children}</div>;
@@ -27,10 +28,10 @@ vi.mock("react-native-gesture-handler", () => ({
 }));
 vi.mock("react-native-reanimated", () => ({
   default: { View: () => null },
-  interpolateColor: () => "",
+  runOnJS: (fn: unknown) => fn,
   useAnimatedStyle: () => ({}),
-  useDerivedValue: () => ({ value: 0 }),
-  useReducedMotion: () => false,
+  useSharedValue: (value: unknown) => ({ value, set: () => {} }),
+  withSpring: (value: number) => value,
   withTiming: (value: number) => value,
 }));
 vi.mock("react-native-svg", () => ({
@@ -41,9 +42,15 @@ vi.mock("react-native-svg", () => ({
   Stop: () => null,
 }));
 const ticks = vi.fn(async () => {});
-vi.mock("expo-haptics", () => ({ selectionAsync: ticks }));
+vi.mock("expo-haptics", () => ({
+  selectionAsync: ticks,
+  impactAsync: async () => {},
+  ImpactFeedbackStyle: { Soft: "soft" },
+}));
 vi.mock("../upstream/modelPick", () => ({
   AppText: ({ children }: Children) => <span>{children}</span>,
+  segmentedControlColors: () => ({ trackColor: "#eee", selectedColor: "#fff" }),
+  useControlTheme: () => ({ colors: {}, colorScheme: "light", themeId: "default" }),
 }));
 
 const { EffortTuner } = await import("./EffortTuner");

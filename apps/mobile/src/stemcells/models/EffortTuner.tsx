@@ -1,33 +1,35 @@
-// Effort as a tuner, as the Mac draws it (`apps/web/…/EffortTuner.tsx`): a thin rail with a notch
-// per level, filled cool to hot up to the chosen one under a round thumb, each level's word beneath
-// its notch. A tap or a drag snaps to a notch, a tick at each one crossed; VoiceOver adjusts it.
+// Effort as a tuner, as the Mac draws it (`apps/web/…/EffortTuner.tsx`): a track as thick as the
+// segmented controls beside it, filled cool to hot up to a ball the finger presses and drags, a
+// tick at each level it crosses; let go and it settles on the nearest. VoiceOver adjusts it.
 import * as Haptics from "expo-haptics";
-import { useEffectEvent, useRef, useState } from "react";
-import { View } from "react-native";
+import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { Platform, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
-  interpolateColor,
+  runOnJS,
   useAnimatedStyle,
-  useDerivedValue,
-  useReducedMotion,
+  useSharedValue,
+  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
-import { AppText } from "../upstream/modelPick";
-import { EFFORT_RAMP, effortPosition, effortTone } from "./kit";
+import { AppText, segmentedControlColors, useControlTheme } from "../upstream/modelPick";
+import { EFFORT_RAMP } from "./kit";
 
 export interface TunerLevel {
   readonly id: string;
   readonly label: string;
 }
 
-/** The thumb's width: the notches sit half of it in from each end, so it never leaves the box. */
-const THUMB = 22;
-const RAIL = 4;
-const NOTCH = 6;
-/** The rail's row, tall enough to take a finger. */
-const ROW = 32;
+/** T3's segmented control's height and inset, so the tuner reads as one of the tracks. */
+const HEIGHT = 36;
+const INSET = 3;
+const BALL = HEIGHT - INSET * 2;
+const DOT = 4;
+/** A press this close to the ball takes hold of it where it is; farther, the ball comes to it. */
+const REACH = BALL / 2 + 10;
+const SETTLE = { damping: 22, stiffness: 320, mass: 0.7 } as const;
 
 export function EffortTuner(props: {
   readonly label: string;
@@ -42,59 +44,54 @@ export function EffortTuner(props: {
   const count = levels.length;
   const chosen = levels.findIndex((level) => level.id === props.value);
   const locked = props.locked === true;
-  const [width, setWidth] = useState(0);
-  const [dragged, setDragged] = useState<number | null>(null);
-  // The notch under the finger as the gesture reports it, ahead of the render that shows it.
-  const dragRef = useRef<number | null>(null);
-  const reduceMotion = useReducedMotion();
-  const shown = dragged ?? chosen;
-  const span = Math.max(0, width - THUMB);
-  const step = count > 1 ? span / (count - 1) : 0;
-  const tones = levels.map((_, index) => effortTone(effortPosition(index, count)));
-  const notches = levels.map((_, index) => index);
-
-  const position = useDerivedValue(() =>
-    withTiming(Math.max(shown, 0), { duration: reduceMotion ? 0 : 140 }),
+  const { colors, colorScheme, themeId } = useControlTheme();
+  const { trackColor, selectedColor } = segmentedControlColors(
+    colors,
+    colorScheme,
+    undefined,
+    Platform.OS,
+    themeId,
   );
-  const thumbStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: position.value * step }],
-    borderColor: count > 1 ? interpolateColor(position.value, notches, tones) : tones[0],
-  }));
-  const fillStyle = useAnimatedStyle(() => ({ width: position.value * step }));
+  const [width, setWidth] = useState(0);
+  // The level under the finger while it holds the ball, ahead of the pick it becomes.
+  const [held, setHeld] = useState<number | null>(null);
+  const shown = held ?? chosen;
+  const span = Math.max(0, width - INSET * 2 - BALL);
+  const step = count > 1 ? span / (count - 1) : 0;
 
-  const nearest = (x: number) =>
-    step > 0 ? Math.min(count - 1, Math.max(0, Math.round((x - THUMB / 2) / step))) : 0;
-  const drag = (index: number | null) => {
-    dragRef.current = index;
-    setDragged(index);
-  };
+  /** What the worklets read: the drawing's measure and the pick, as the last render left them. */
+  const geometry = useSharedValue({ step, last: count - 1, chosen, locked });
+  const at = useSharedValue(Math.max(chosen, 0) * step);
+  const hold = useSharedValue(-1);
+  const grab = useSharedValue(0);
+  const pressed = useSharedValue(0);
+  const laidOutStep = useRef(step);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- hands the UI thread's gesture the new measure and pick; a new pick glides the ball there, a new measure moves it at once
+  useLayoutEffect(() => {
+    geometry.set({ step, last: count - 1, chosen, locked });
+    const measured = laidOutStep.current !== step;
+    laidOutStep.current = step;
+    if (hold.value >= 0) return;
+    const target = Math.max(chosen, 0) * step;
+    at.set(measured ? target : withSpring(target, SETTLE));
+  }, [at, chosen, count, geometry, hold, locked, step]);
+
   const commit = (index: number) => {
     const level = levels[Math.min(count - 1, Math.max(0, index))];
     if (level && level.id !== props.value) props.onChange(level.id);
   };
-  const begin = useEffectEvent((x: number) => {
-    if (locked) return;
-    const index = nearest(x);
-    if (index !== shown) void Haptics.selectionAsync();
-    drag(index);
-  });
-  const slide = useEffectEvent((x: number) => {
-    if (dragRef.current === null) return;
-    const index = nearest(x);
-    if (index === dragRef.current) return;
+  const crossed = useEffectEvent((index: number) => {
     void Haptics.selectionAsync();
-    drag(index);
+    setHeld(index);
   });
-  const end = useEffectEvent(() => {
-    const at = dragRef.current;
-    if (at === null) return;
-    drag(null);
-    commit(at);
+  const settled = useEffectEvent((index: number) => {
+    setHeld(null);
+    if (index !== chosen) {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
+      commit(index);
+    }
   });
-  const cancel = useEffectEvent(() => drag(null));
-  const tapped = useEffectEvent((x: number) => {
-    if (locked) return;
-    const index = nearest(x);
+  const tapped = useEffectEvent((index: number) => {
     if (index === chosen) return;
     void Haptics.selectionAsync();
     commit(index);
@@ -106,25 +103,70 @@ export function EffortTuner(props: {
     void Haptics.selectionAsync();
     commit(index);
   };
-  // Built once: the worklets plugin copies what a gesture's callbacks close over when it's built.
-  // Sideways sets the level; up and down still move the sheet.
-  const [gesture] = useState(() =>
-    Gesture.Race(
-      Gesture.Pan()
-        .runOnJS(true)
-        .activeOffsetX([-4, 4])
-        .failOffsetY([-14, 14])
-        .onStart((event) => begin(event.x))
-        .onUpdate((event) => slide(event.x))
-        .onEnd(() => end())
-        .onFinalize(() => cancel()),
-      Gesture.Tap()
-        .runOnJS(true)
-        .onEnd((event, success) => {
-          if (success) tapped(event.x);
-        }),
-    ),
-  );
+
+  // Built once, on the UI thread: it reads the drawing through `geometry`, never a render's closure.
+  // Sideways moves the ball; up and down still move the sheet.
+  const [gesture] = useState(() => {
+    const follow = (x: number) => {
+      "worklet";
+      const { step: gap, last } = geometry.value;
+      const along = Math.min(gap * last, Math.max(0, x - grab.value - INSET - BALL / 2));
+      at.set(along);
+      const index = Math.round(along / gap);
+      if (index !== hold.value) {
+        hold.set(index);
+        runOnJS(crossed)(index);
+      }
+    };
+    const pan = Gesture.Pan()
+      .activeOffsetX([-4, 4])
+      .failOffsetY([-14, 14])
+      .onBegin(() => {
+        if (geometry.value.locked) return;
+        pressed.set(withTiming(1, { duration: 110 }));
+      })
+      .onStart((event) => {
+        const { step: gap, chosen: lit, locked: still } = geometry.value;
+        if (still || gap <= 0) return;
+        const centre = INSET + BALL / 2 + at.value;
+        grab.set(lit >= 0 && Math.abs(event.x - centre) <= REACH ? event.x - centre : 0);
+        hold.set(lit);
+        follow(event.x);
+      })
+      .onUpdate((event) => {
+        if (hold.value >= 0) follow(event.x);
+      })
+      .onEnd((_event, success) => {
+        const index = hold.value;
+        if (!success || index < 0) return;
+        at.set(withSpring(index * geometry.value.step, SETTLE));
+        hold.set(-1);
+        runOnJS(settled)(index);
+      })
+      .onFinalize(() => {
+        pressed.set(withTiming(0, { duration: 160 }));
+        if (hold.value < 0) return;
+        // Taken by the sheet or cancelled: back where it stood.
+        const { step: gap, chosen: lit } = geometry.value;
+        at.set(withSpring(Math.max(lit, 0) * gap, SETTLE));
+        hold.set(-1);
+        runOnJS(settled)(lit);
+      });
+    const tap = Gesture.Tap().onEnd((event, success) => {
+      const { step: gap, last, locked: still } = geometry.value;
+      if (!success || still || gap <= 0) return;
+      const index = Math.min(last, Math.max(0, Math.round((event.x - INSET - BALL / 2) / gap)));
+      at.set(withSpring(index * gap, SETTLE));
+      runOnJS(tapped)(index);
+    });
+    return Gesture.Race(pan, tap);
+  });
+
+  const ballStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: at.value }, { scale: 1 + pressed.value * 0.1 }],
+  }));
+  const fillStyle = useAnimatedStyle(() => ({ width: at.value + BALL }));
+  const lit = shown >= 0 && span > 0;
 
   return (
     <GestureDetector gesture={gesture}>
@@ -139,22 +181,27 @@ export function EffortTuner(props: {
           stepBy(event.nativeEvent.actionName === "increment" ? 1 : -1)
         }
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-        style={{ opacity: locked ? 0.5 : 1 }}
+        style={{ gap: 6, opacity: locked ? 0.5 : 1 }}
       >
-        <View style={{ height: ROW, marginHorizontal: THUMB / 2 }}>
-          <View
-            className="rounded-full bg-foreground/12"
-            style={{ marginTop: (ROW - RAIL) / 2, height: RAIL }}
-          />
-          {shown >= 0 && span > 0 ? (
+        <View
+          className="rounded-full"
+          style={{ height: HEIGHT, backgroundColor: trackColor, overflow: "hidden" }}
+        >
+          {lit ? (
             <Animated.View
-              className="absolute rounded-full"
               style={[
-                { left: 0, top: (ROW - RAIL) / 2, height: RAIL, overflow: "hidden" },
+                {
+                  position: "absolute",
+                  left: INSET,
+                  top: INSET,
+                  height: BALL,
+                  borderRadius: BALL / 2,
+                  overflow: "hidden",
+                },
                 fillStyle,
               ]}
             >
-              <Svg width={span} height={RAIL}>
+              <Svg width={span + BALL} height={BALL}>
                 <Defs>
                   <LinearGradient id="effort-ramp" x1="0" y1="0" x2="1" y2="0">
                     {EFFORT_RAMP.map((stop, index) => (
@@ -162,42 +209,44 @@ export function EffortTuner(props: {
                     ))}
                   </LinearGradient>
                 </Defs>
-                <Rect width={span} height={RAIL} fill="url(#effort-ramp)" />
+                <Rect width={span + BALL} height={BALL} fill="url(#effort-ramp)" />
               </Svg>
             </Animated.View>
           ) : null}
-          {levels.map((level, index) => (
-            <View
-              key={level.id}
-              className={index <= shown ? "bg-white/80" : "bg-foreground/30"}
-              style={{
-                position: "absolute",
-                left: index * step - NOTCH / 2,
-                top: (ROW - NOTCH) / 2,
-                width: NOTCH,
-                height: NOTCH,
-                borderRadius: NOTCH / 2,
-              }}
-            />
-          ))}
-          {shown >= 0 && span > 0 ? (
+          {span > 0
+            ? levels.map((level, index) => (
+                <View
+                  key={level.id}
+                  className={index < shown ? "bg-white/75" : "bg-foreground/25"}
+                  style={{
+                    position: "absolute",
+                    left: INSET + BALL / 2 + index * step - DOT / 2,
+                    top: (HEIGHT - DOT) / 2,
+                    width: DOT,
+                    height: DOT,
+                    borderRadius: DOT / 2,
+                  }}
+                />
+              ))
+            : null}
+          {lit ? (
             <Animated.View
-              className="absolute bg-white"
               style={[
                 {
-                  left: -THUMB / 2,
-                  top: (ROW - THUMB) / 2,
-                  width: THUMB,
-                  height: THUMB,
-                  borderRadius: THUMB / 2,
-                  borderWidth: 2.5,
+                  position: "absolute",
+                  left: INSET,
+                  top: INSET,
+                  width: BALL,
+                  height: BALL,
+                  borderRadius: BALL / 2,
+                  backgroundColor: selectedColor,
                   shadowColor: "#000",
-                  shadowOpacity: 0.18,
-                  shadowRadius: 2,
+                  shadowOpacity: 0.16,
+                  shadowRadius: 3,
                   shadowOffset: { width: 0, height: 1 },
                   elevation: 2,
                 },
-                thumbStyle,
+                ballStyle,
               ]}
             />
           ) : null}
@@ -228,12 +277,12 @@ export function EffortTuner(props: {
 
 /** Under its notch, as wide as the space between two; the ends' words stand flush with the edges. */
 function labelPlace(index: number, count: number, step: number) {
-  const slot = Math.max(step, THUMB);
+  const slot = Math.max(step, BALL);
   if (index === 0) return { position: "absolute", left: 0, textAlign: "left" } as const;
   if (index === count - 1) return { position: "absolute", right: 0, textAlign: "right" } as const;
   return {
     position: "absolute",
-    left: THUMB / 2 + index * step - slot / 2,
+    left: INSET + BALL / 2 + index * step - slot / 2,
     width: slot,
     textAlign: "center",
   } as const;

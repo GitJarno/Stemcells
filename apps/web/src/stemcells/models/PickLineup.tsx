@@ -48,13 +48,21 @@ import {
   shouldShowInstanceBadge,
   useProviderWorkspaceSnapshotRefresh,
 } from "../upstream/modelPick";
-import { cn } from "../upstream/ui";
+import {
+  cn,
+  Menu,
+  MenuGroup,
+  MenuGroupLabel,
+  MenuItem,
+  MenuPopup,
+  MenuTrigger,
+} from "../upstream/ui";
 import { EffortTuner } from "./EffortTuner";
 import { everyVersion, lineup, type LineupEntry, selectedIn } from "./lineup";
 import { conciseModelName } from "./names";
 import { PickSection } from "./PickSection";
 import { PickLevels, PickSlots } from "./pickSlots";
-import { PickTrack, SEGMENT_WIDTH } from "./PickTrack";
+import { PickTrack, usePickFold } from "./PickTrack";
 
 /** T3's model list's props (`ModelPickerContent`), which the pick takes in its place. */
 export interface PickLineupProps {
@@ -417,10 +425,9 @@ export function PickLineup(props: PickLineupProps) {
         />
       </div>
       <PickSection title="Model" gutter>
-        {/* Reaches the popup's edge, so a track that scrolls runs out to it. */}
         <div
           ref={linesRef}
-          className="-me-2.5 flex max-h-72 min-h-0 flex-col gap-1.5 overflow-y-auto overscroll-contain pe-2.5"
+          className="flex max-h-72 min-h-0 flex-col gap-1.5 overflow-y-auto overscroll-contain"
           onKeyDown={moveAmongChips}
         >
           {lines.map((line) => (
@@ -469,6 +476,47 @@ export function PickLineup(props: PickLineupProps) {
   );
 }
 
+/** The families a folded track holds back, in a menu under its round "+N". */
+function MoreModels(props: {
+  readonly rest: readonly LineupEntry<ModelEsque>[];
+  readonly agent: string;
+  readonly disabledReason: (slug: string) => string | null;
+  readonly onPick: (slug: string, event: MouseEvent) => void;
+}) {
+  return (
+    <Menu>
+      <MenuTrigger
+        render={
+          <button
+            type="button"
+            // The arrows reach it as they do the segments.
+            data-pick-model
+            tabIndex={-1}
+            aria-label={`${props.rest.length} more ${props.agent} models`}
+            className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-input/40 text-muted-foreground text-xs tabular-nums outline-none transition-colors hover:bg-input/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-input/70 data-popup-open:text-foreground"
+          />
+        }
+      >
+        +{props.rest.length}
+      </MenuTrigger>
+      <MenuPopup align="end">
+        <MenuGroup>
+          <MenuGroupLabel>{props.agent}</MenuGroupLabel>
+          {props.rest.map((chip) => (
+            <MenuItem
+              key={chip.key}
+              disabled={props.disabledReason(chip.model.slug) !== null}
+              onClick={(event) => props.onPick(chip.model.slug, event)}
+            >
+              {chip.label}
+            </MenuItem>
+          ))}
+        </MenuGroup>
+      </MenuPopup>
+    </Menu>
+  );
+}
+
 /** "Update to 2.1.321 for its newest models.": under its agent's track, so it names neither. */
 function updateNote(models: ReadonlyArray<{ readonly minVersion: string }> | undefined) {
   if (!models?.length) return null;
@@ -497,6 +545,46 @@ function PickLine(props: {
 }) {
   const { line } = props;
   const note = "ps-7 text-muted-foreground text-xs leading-snug";
+  const fold = usePickFold(line.chips, line.chips.findIndex(props.lit), props.searching);
+  const segment = (chip: LineupEntry<ModelEsque>) => {
+    const reason = props.disabledReason(chip.model.slug);
+    const unavailable = chip.model.isUnavailable === true;
+    const button = (
+      <button
+        key={chip.key}
+        type="button"
+        data-pick-model
+        aria-pressed={props.lit(chip)}
+        aria-label={`${chip.label}, ${line.entry.displayName}${unavailable ? ", unavailable" : ""}`}
+        tabIndex={chip === props.tabStop ? 0 : -1}
+        disabled={reason !== null}
+        className={cn(
+          SEGMENT,
+          !props.searching && "flex-1",
+          unavailable && "line-through decoration-muted-foreground/60",
+        )}
+        onClick={(event) => props.onPick(chip.model.slug, event)}
+      >
+        <span data-pick-word className="truncate">
+          {chip.label}
+        </span>
+        {chip.model.badge === "new" ? (
+          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-update" />
+        ) : null}
+      </button>
+    );
+    return reason === null ? (
+      button
+    ) : (
+      <SharedTooltipTrigger
+        key={chip.key}
+        render={<span className={cn("flex min-w-0", !props.searching && "flex-1")} />}
+        label={reason}
+      >
+        {button}
+      </SharedTooltipTrigger>
+    );
+  };
   return (
     <div
       data-pick-line
@@ -529,48 +617,31 @@ function PickLine(props: {
         </span>
         {line.chips.length > 0 ? (
           // A search's hits keep their own widths and wrap.
-          <PickTrack wrap={props.searching}>
-            {line.chips.map((chip) => {
-              const reason = props.disabledReason(chip.model.slug);
-              const unavailable = chip.model.isUnavailable === true;
-              const button = (
-                <button
-                  key={chip.key}
-                  type="button"
-                  data-pick-model
-                  aria-pressed={props.lit(chip)}
-                  aria-label={`${chip.label}, ${line.entry.displayName}${unavailable ? ", unavailable" : ""}`}
-                  tabIndex={chip === props.tabStop ? 0 : -1}
-                  disabled={reason !== null}
-                  className={cn(
-                    SEGMENT,
-                    !props.searching && SEGMENT_WIDTH,
-                    unavailable && "line-through decoration-muted-foreground/60",
-                  )}
-                  onClick={(event) => props.onPick(chip.model.slug, event)}
-                >
-                  <span data-pick-word className="truncate">
-                    {chip.label}
-                  </span>
-                  {chip.model.badge === "new" ? (
-                    <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-update" />
-                  ) : null}
-                </button>
-              );
-              return reason === null ? (
-                button
-              ) : (
-                <SharedTooltipTrigger
-                  key={chip.key}
-                  render={
-                    <span className={cn("flex min-w-0", !props.searching && SEGMENT_WIDTH)} />
-                  }
-                  label={reason}
-                >
-                  {button}
-                </SharedTooltipTrigger>
-              );
-            })}
+          <PickTrack
+            rowRef={fold.rowRef}
+            wordsRef={fold.wordsRef}
+            wrap={props.searching}
+            words={line.chips.map((chip) => (
+              <span
+                key={chip.key}
+                className="flex items-center gap-1.5 whitespace-nowrap px-2 text-xs"
+              >
+                {chip.label}
+                {chip.model.badge === "new" ? <span className="size-1.5" /> : null}
+              </span>
+            ))}
+            more={
+              fold.rest.length > 0 ? (
+                <MoreModels
+                  rest={fold.rest}
+                  agent={line.entry.displayName}
+                  disabledReason={props.disabledReason}
+                  onPick={props.onPick}
+                />
+              ) : null
+            }
+          >
+            {fold.shown.map(segment)}
           </PickTrack>
         ) : (
           <span className="min-h-7 flex-1 content-center text-muted-foreground text-xs">

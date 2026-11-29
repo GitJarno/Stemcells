@@ -101,7 +101,7 @@ function SelectTrack(props: {
     <>
       {props.effort ? (
         <EffortTuner
-          label={descriptor.label}
+          label="Effort"
           levels={choices.map((choice) => ({ id: choice.id, label: levelLabel(choice.label) }))}
           value={lit}
           locked={props.locked}

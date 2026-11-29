@@ -11,9 +11,6 @@ export {
   pickName,
   selectedIn,
 } from "../../../../web/src/stemcells/models/lineup.ts";
-export {
-  EFFORT_RAMP,
-  effortPosition,
-  effortTone,
-} from "../../../../web/src/stemcells/models/effortTone.ts";
+export { EFFORT_RAMP } from "../../../../web/src/stemcells/models/effortTone.ts";
+export { foldLine } from "../../../../web/src/stemcells/models/fold.ts";
 export { conciseModelName } from "../../../../../stemcells/models/names.ts";
