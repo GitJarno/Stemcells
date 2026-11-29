@@ -60,7 +60,7 @@ function Tuner(props: { initial: string | null; locked?: boolean; changes: strin
       label="Effort"
       levels={LEVELS}
       value={value}
-      locked={props.locked}
+      locked={props.locked === true}
       onChange={(id) => {
         props.changes.push(id);
         setValue(id);
