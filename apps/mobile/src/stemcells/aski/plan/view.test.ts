@@ -30,35 +30,28 @@ describe("what a plan's rows say", () => {
     expect(spans.at(-1)).toMatchObject({ risky: false });
   });
 
-  it("says the model a Cell starts on, or the default, dim", () => {
-    const base = { model: null, effort: null };
-    expect(modelLine(base, [])).toEqual({ text: "Default model", dim: true });
-    expect(modelLine({ ...base, effort: "high" }, [])).toEqual({
-      text: "Default model · high",
-      dim: true,
-    });
-    expect(
-      modelLine(
-        {
-          ...base,
-          selection: {
-            instanceId: "claudeAgent",
-            model: "claude-fable-5-1",
-            options: [{ id: "effort", value: "high" }],
-          },
-        },
-        [
-          {
-            instanceId: "claudeAgent",
-            id: "claude-fable-5-1",
-            name: "Fable 5.1",
-            provider: "claude",
-            efforts: ["low", "high"],
-            effortOption: "effort",
-          },
-        ],
-      ),
-    ).toEqual({ text: "Fable 5.1 · high", dim: false });
+  it("names the model a Cell starts or runs on as the picker does, never a bare default", () => {
+    const fable = {
+      instanceId: "claudeAgent",
+      id: "claude-fable-5-1",
+      name: "Fable 5.1",
+      provider: "claude",
+      efforts: ["low", "high"],
+      effortOption: "effort",
+    };
+    const selection = {
+      instanceId: "claudeAgent",
+      model: "claude-fable-5-1",
+      options: [{ id: "effort", value: "high" }],
+    };
+    expect(modelLine(selection, [fable])).toBe("Fable 5.1 · high");
+    // A model the catalog doesn't list yet goes by its own id.
+    expect(modelLine({ instanceId: "claudeAgent", model: "claude-opus-5-5" }, [])).toBe(
+      "claude-opus-5-5",
+    );
+    // None known here yet: nothing, rather than a word for it.
+    expect(modelLine(null, [])).toBe("");
+    expect(modelLine(null, [], true)).toBe("own worktree");
   });
 
   it("counts what is switched off before the plan is sent, and leaves it out after", () => {
@@ -128,6 +121,6 @@ describe("what a plan's rows say", () => {
     // After a Cell of its own project it works where that one did; in another, apart.
     expect(getsWorktree(tray, tray.acts[1]!.act as StartAct, true)).toBe(false);
     expect(getsWorktree(tray, tray.acts[2]!.act as StartAct, false)).toBe(true);
-    expect(modelLine(first!, [], true).text).toBe("Default model · own worktree");
+    expect(modelLine(null, [], true)).toBe("own worktree");
   });
 });

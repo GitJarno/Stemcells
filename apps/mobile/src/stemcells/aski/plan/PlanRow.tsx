@@ -502,6 +502,11 @@ function Sent(props: RowProps) {
         ? STATUS_WORDS.started
         : "";
   const line = props.says.line ?? "";
+  const defaults = useNewCellDefaults(props.environmentId, projectId);
+  // The model it runs on once its chat is here, else the one it starts on: as the picker names it.
+  const model =
+    thread?.modelSelection ??
+    selectionOf(act, { defaultModel: defaults.model, models: props.models });
   return (
     <View className="gap-1 px-4 py-2.5">
       <Pressable
@@ -549,7 +554,9 @@ function Sent(props: RowProps) {
         <AppText className="text-xs text-foreground-muted" numberOfLines={2}>
           {line !== ""
             ? line
-            : `${project === null ? `${placeLabel(act)} · ` : ""}${modelLine(act, props.models, props.apart).text}`}
+            : [project === null ? placeLabel(act) : "", modelLine(model, props.models, props.apart)]
+                .filter(Boolean)
+                .join(" · ")}
         </AppText>
       ) : null}
       {one.status === "failed" && one.reason !== undefined ? (

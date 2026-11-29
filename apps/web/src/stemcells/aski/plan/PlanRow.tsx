@@ -28,7 +28,6 @@ import {
 } from "../../../../../../stemcells/orchestrator/tray.ts";
 import {
   CALL_BACK,
-  DEFAULT_MODEL,
   DROP,
   OWN_WORKTREE,
   placeLabel,
@@ -122,8 +121,11 @@ export function PlanRow(props: {
   // So does a plan drawn outside Aski's chat, where no server is known to pick from.
   const fixed =
     act.selection !== undefined || act.place?.projectId !== undefined || props.environmentId === "";
-  const model = facts?.modelName ?? act.model?.name ?? "";
-  const effort = facts?.effort ?? act.model?.effort?.level ?? act.effort;
+  // The model its chat runs on once it is here, else the one it starts on: as the picker names it.
+  const running = sent && shell !== null ? props.rows.runningOf(shell) : null;
+  const model = running?.modelName ?? facts?.modelName ?? act.model?.name ?? "";
+  const effort =
+    running !== null ? running.effort : (facts?.effort ?? act.model?.effort?.level ?? act.effort);
   const why = waiting ? whyLines(act, props.holding) : [];
 
   const line = useRef<HTMLDivElement>(null);
@@ -202,9 +204,7 @@ export function PlanRow(props: {
             </span>
           </Own>
         ) : (
-          <span data-plan-meta="">
-            {[model || (waiting ? DEFAULT_MODEL : ""), effort].filter(Boolean).join(" · ")}
-          </span>
+          <span data-plan-meta="">{[model, effort].filter(Boolean).join(" · ")}</span>
         )}
         <RowEnd
           lit={lit}

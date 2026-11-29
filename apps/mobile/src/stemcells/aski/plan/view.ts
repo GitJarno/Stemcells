@@ -10,7 +10,7 @@ import {
 } from "../../../../../../stemcells/orchestrator/plan.ts";
 import { type CellSeen, flyingOf } from "../../../../../../stemcells/orchestrator/rows.ts";
 import { beforeOf, counts, type Tray } from "../../../../../../stemcells/orchestrator/tray.ts";
-import { DEFAULT_MODEL, headline, OWN_WORKTREE } from "../../../../../../stemcells/words/plans.ts";
+import { headline, OWN_WORKTREE } from "../../../../../../stemcells/words/plans.ts";
 import { conciseModelName } from "../../../../../../stemcells/models/names.ts";
 
 export {
@@ -30,37 +30,33 @@ export const SWITCH_HINT = "Swipe left to switch it off or back on";
 export const switchLabel = (title: string, off: boolean): string =>
   `Switch ${title} ${off ? "on" : "off"}`;
 
+/** A model as a Cell runs on it: its provider instance, its slug and its options. */
+export interface ShownModel {
+  readonly instanceId: string;
+  readonly model: string;
+  readonly options?: ReadonlyArray<{ readonly id: string; readonly value: unknown }> | undefined;
+}
+
 /**
- * The model and effort a Cell starts on: "Fable 5.1 · high", or the default, dim. `apart` adds
- * that it gets a worktree of its own, for a row that isn't a Cell yet.
+ * The model and effort a Cell starts or runs on, as the composer's picker names them:
+ * "Fable 5.1 · high". `apart` adds that it gets a worktree of its own, for a row that isn't a
+ * Cell yet. Empty while no model is known here yet.
  */
 export function modelLine(
-  act: Pick<StartAct, "model" | "selection" | "effort">,
+  selection: ShownModel | null,
   models: ReadonlyArray<ModelEntry>,
   apart = false,
-): { readonly text: string; readonly dim: boolean } {
-  const where = apart ? ` · ${OWN_WORKTREE}` : "";
-  if (act.selection !== undefined) {
-    const { instanceId, model, options } = act.selection;
-    const entry = models.find((one) => one.instanceId === instanceId && one.id === model);
-    const level = options?.find((one) => one.id === entry?.effortOption)?.value;
-    const name = entry?.name ?? conciseModelName(model);
-    return {
-      text: `${typeof level === "string" ? `${name} · ${level}` : name}${where}`,
-      dim: false,
-    };
-  }
-  if (act.model !== null) {
-    const level = act.model.effort?.level;
-    return {
-      text: `${level === undefined ? act.model.name : `${act.model.name} · ${level}`}${where}`,
-      dim: false,
-    };
-  }
-  return {
-    text: `${act.effort === null ? DEFAULT_MODEL : `${DEFAULT_MODEL} · ${act.effort}`}${where}`,
-    dim: true,
-  };
+): string {
+  const where = apart ? OWN_WORKTREE : null;
+  if (selection === null) return where ?? "";
+  const entry = models.find(
+    (one) => one.instanceId === selection.instanceId && one.id === selection.model,
+  );
+  const level = selection.options?.find((one) =>
+    entry?.effortOption === undefined ? /effort/iu.test(one.id) : one.id === entry.effortOption,
+  )?.value;
+  const name = entry?.name ?? conciseModelName(selection.model);
+  return [name, typeof level === "string" ? level : null, where].filter(Boolean).join(" · ");
 }
 
 /**

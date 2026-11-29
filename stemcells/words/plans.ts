@@ -108,7 +108,6 @@ export const FLOOR_LINE = "Aski couldn’t read that as Cells to start. It went 
 export const LEFT_OVER = (words: string): string => `Given to no Cell: “${words}”`;
 export const DROP = "Drop";
 export const CALL_BACK = "Call back";
-export const DEFAULT_MODEL = "Default model";
 export const DICTATED = "Dictated";
 
 /** A row's place, as it reads. */
