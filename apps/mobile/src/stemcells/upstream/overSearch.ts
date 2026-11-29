@@ -18,6 +18,7 @@ import {
   useNativeColumnLayoutMetrics,
   useNativeLayoutMetrics,
 } from "../../native/native-layout-metrics";
+import { ROW_INSET } from "../home/edge";
 import { footBar, type FootBar } from "../home/footSearch";
 import { homeFoot } from "./homeFoot";
 
@@ -35,7 +36,11 @@ export function useOverSearch(): {
   const insets = useSafeAreaInsets();
   const deviceType = useDeviceType();
   const workspace = useWorkspaceTabs();
-  const sides = deviceType === "phone" ? { left: 29, right: 23 } : { left: 20, right: 20 };
+  // Upright, what stands over the list keeps the rows' edges (`home/edge.ts`).
+  const sides =
+    deviceType === "phone" || deviceType === "duo-folded"
+      ? { left: ROW_INSET, right: ROW_INSET }
+      : { left: 20, right: 20 };
   const sidebarPicker = useSidebarWorkspaceTabs() === "picker";
   // As T3's toolbar stands its search at the foot (`WorkspaceToolbar.tsx`, `bottomSearch`).
   const bar = footBar(isDuoDevice(deviceType) && !sidebarPicker, workspace?.state.tabs.threads);

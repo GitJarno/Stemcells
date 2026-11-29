@@ -42,6 +42,7 @@ export { SharedTooltipTrigger } from "../../components/ui/shared-tooltip";
 export { Toggle, ToggleGroup } from "../../components/ui/toggle-group";
 export { InlineButton } from "../../components/ui/button";
 export { isCommandPaletteOpen } from "../../commandPaletteBus";
+export { observeResize } from "../../lib/observeResize";
 export { modelPickerJumpIndexFromCommand, resolveShortcutCommand } from "../../keybindings";
 export { primaryServerKeybindingsAtom } from "../../state/server";
 export {

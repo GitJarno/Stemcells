@@ -5,6 +5,7 @@ import type { ViewStyle } from "react-native";
 
 import * as Upstream from "../../../features/threads/thread-list-v2-row-appearance";
 import type { MobileThemeVariables } from "../../../lib/mobileTheme";
+import { ROW_INSET } from "../../home/edge";
 
 export * from "../../../features/threads/thread-list-v2-row-appearance";
 
@@ -19,7 +20,7 @@ export const THREAD_LIST_V2_ROW_DIVIDERS = false;
 
 /** A card: inset from the screen's edges, apart from the next, its corners round; a swipe stays inside it. */
 const CARD = {
-  marginHorizontal: 12,
+  marginHorizontal: ROW_INSET,
   marginBottom: 8,
   borderRadius: 20,
   overflow: "hidden",

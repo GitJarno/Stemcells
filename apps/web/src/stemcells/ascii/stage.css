@@ -1,0 +1,45 @@
+/* A new chat's stage (AsciiScene.tsx), in upstream's composer overlay: the
+   overlay's spacer over the composer gives way to the stage's, so the scene
+   runs from the chat's top, the headline stands on its lower shore and the
+   composer keeps the foot. On a short pane the spacer shrinks first, so the
+   headline comes down to the composer and never under it. */
+[data-chat-composer-overlay="true"][data-stemcells-staged]::before {
+  flex-basis: 0;
+}
+[data-chat-composer-overlay="true"][data-stemcells-staged] > .chat-composer-lane {
+  margin-top: auto;
+}
+[data-stemcells-stage] {
+  display: contents;
+}
+[data-stemcells-stage-spacer] {
+  flex: 0 1 var(--sc-stage-headline, 0px);
+  min-height: 0;
+}
+[data-stemcells-stage-headline] {
+  position: relative;
+  z-index: 1;
+  flex: none;
+  pointer-events: auto;
+}
+/* The scene: the overlay's whole width, under the pane's own buttons, which
+   float over it. It fades in on its first frame. */
+[data-stemcells-pond] {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  z-index: 0;
+  height: var(--sc-stage-scene, 0px);
+  color: var(--foreground);
+  pointer-events: none;
+}
+[data-stemcells-pond] > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--sc-motion-fade-duration) var(--sc-motion-fade-easing);
+}
+[data-stemcells-pond] > canvas[data-ready] {
+  opacity: 1;
+}

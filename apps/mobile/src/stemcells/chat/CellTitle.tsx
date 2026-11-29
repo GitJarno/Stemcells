@@ -12,6 +12,7 @@ import { useChatRole, usePipeStyle, useTitleStyle } from "../aski/turning";
 import { useIsAskiChat } from "../aski/useAskiChat";
 import { formingFrom } from "../cell/forming";
 import {
+  bodyLift,
   cellNameOf,
   clockSeconds,
   oneLinerOf,
@@ -113,6 +114,8 @@ function Title(props: {
           <Pressable
             accessible={false}
             hitSlop={8}
+            // Its body's weight, not its hat's room, level with the two lines beside it.
+            style={{ top: -bodyLift(POINTS) }}
             onTouchStart={() => {
               hand.current = { travel: undefined, soothed: false };
             }}

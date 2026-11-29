@@ -3,7 +3,7 @@ import * as NodeZlib from "node:zlib";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { frameShown, keylined, paletteOf, sceneFor, wornLook } from "./kit";
+import { BODY_BELOW_MIDDLE, frameShown, keylined, paletteOf, sceneFor, wornLook } from "./kit";
 import { pngOf, pngUri } from "./png";
 import { stillUri } from "./still";
 
@@ -76,10 +76,20 @@ describe("a Cell held still as an image", () => {
     );
   });
 
-  it("is its awake frame at rest, eyes open, keylined on the light ground, one per body", () => {
+  it("is its awake frame at rest, eyes open, raised by its weight, keylined on the light ground, one per body", () => {
     const look = ["outfit:workshop/welder"];
-    const art = frameShown(sceneFor(wornLook(look), "awake", undefined, 0), "", undefined, false)
+    const drawn = frameShown(sceneFor(wornLook(look), "awake", undefined, 0), "", undefined, false)
       .drawn.detail;
+    // Up into the hat's empty room, as a row lifts a Cell, so a square image centres its body.
+    const by = Math.min(
+      BODY_BELOW_MIDDLE,
+      drawn.findIndex((row) => /[^.]/.test(row)),
+    );
+    expect(by).toBeGreaterThan(0);
+    const art = [
+      ...drawn.slice(by),
+      ...Array.from({ length: by }, () => ".".repeat(drawn[0]!.length)),
+    ];
     const palette = paletteOf("codex");
     for (const ground of ["black", "light"] as const) {
       const uri = stillUri(look, "codex", ground);

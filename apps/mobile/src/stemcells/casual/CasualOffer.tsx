@@ -84,6 +84,7 @@ export function CasualOffer(props: {
     <Chip
       label={CASUAL_CHAT.start}
       icon="bubble.left"
+      action
       accessibilityHint="Makes this a chat in no project"
       disabled={props.disabled || starting}
       onPress={() => void start()}

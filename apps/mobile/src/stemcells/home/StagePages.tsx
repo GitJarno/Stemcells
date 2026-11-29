@@ -117,6 +117,8 @@ export function StagePages<Stage extends string>(props: {
   readonly home: ReturnType<typeof useStagePages<Stage>>;
   readonly tab: Stage;
   readonly render: (stage: Stage) => ReactNode;
+  /** How far the home stands in from the screen (`edge.ts`): the sky and veils still meet its edges. */
+  readonly edges?: { readonly left: number; readonly right: number };
 }) {
   const { home, tab } = props;
   const sidebar = useHomeSidebar();
@@ -178,8 +180,19 @@ export function StagePages<Stage extends string>(props: {
         );
       })}
       {/* One top edge in every posture; the sidebar's foot is the split's own. */}
-      <ScreenVeils bottom={!sidebar} barBottom={barBottom} />
-      <Sky night={skyAtStage(tab) === SKY_AT.night} />
+      <View
+        pointerEvents="box-none"
+        style={{
+          position: "absolute",
+          top: 0,
+          bottom: 0,
+          left: -(props.edges?.left ?? 0),
+          right: -(props.edges?.right ?? 0),
+        }}
+      >
+        <ScreenVeils bottom={!sidebar} barBottom={barBottom} />
+        <Sky night={skyAtStage(tab) === SKY_AT.night} />
+      </View>
       <StagePill top={inset} />
       <CopyLayer shown={inFront} />
     </View>

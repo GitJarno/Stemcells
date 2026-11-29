@@ -1,6 +1,6 @@
 // The pick's Effort and Access sections, under its Model section on the same grid: the model's
-// levels as one track with its switches (Fast, Ultracode) on the caption's line, any other choice
-// a section of its own, then Access as one track. Every choice is a press: nothing opens a menu.
+// levels as a tuner with its switches (Fast, Ultracode) on the caption's line, any other choice a
+// track of its own, then Access as one track. Every choice is a press: nothing opens a menu.
 // T3's traits hook reads and writes each option.
 import { useMessages } from "gt-react";
 import { WorkflowIcon } from "lucide-react";
@@ -21,6 +21,7 @@ import {
   useProviderRuntimeModeLimits,
   useTraitsSelection,
 } from "../upstream/modelPick";
+import { EffortTuner } from "./EffortTuner";
 import { ACCESS_WORDS, levelLabel } from "./lineup";
 import { PickSection } from "./PickSection";
 import { PickLevels } from "./pickSlots";
@@ -95,31 +96,42 @@ function SelectTrack(props: {
   const choices = selectableProviderOptionChoices(descriptor).filter(
     (choice) => !(hasUltracodeSwitch && choice.id === "ultracode"),
   );
+  const lit = choices.some((choice) => choice.id === value) ? value : null;
   return (
     <>
-      <ToggleGroup
-        className="w-full"
-        aria-label={descriptor.label}
-        disabled={props.locked}
-        value={choices.some((choice) => choice.id === value) ? [value] : []}
-        onValueChange={(next) => {
-          if (next[0] !== undefined && next[0] !== value) traits.changeSelect(descriptor, next[0]);
-        }}
-      >
-        {choices.map((choice) => (
-          <Toggle
-            key={choice.id}
-            value={choice.id}
-            className="flex-1"
-            title={choice.description}
-            // T3's picker focuses the level marked so, the one picked, else a row's first.
-            data-effort-level={props.effort && choice.id === value ? "" : undefined}
-            data-effort-row={props.effort ? undefined : ""}
-          >
-            {props.effort ? levelLabel(choice.label) : choice.label}
-          </Toggle>
-        ))}
-      </ToggleGroup>
+      {props.effort ? (
+        <EffortTuner
+          label="Effort"
+          levels={choices.map((choice) => ({ id: choice.id, label: levelLabel(choice.label) }))}
+          value={lit}
+          locked={props.locked}
+          onChange={(id) => traits.changeSelect(descriptor, id)}
+        />
+      ) : (
+        <ToggleGroup
+          className="w-full"
+          aria-label={descriptor.label}
+          disabled={props.locked}
+          value={lit === null ? [] : [lit]}
+          onValueChange={(next) => {
+            if (next[0] !== undefined && next[0] !== value)
+              traits.changeSelect(descriptor, next[0]);
+          }}
+        >
+          {choices.map((choice) => (
+            <Toggle
+              key={choice.id}
+              value={choice.id}
+              className="flex-1"
+              title={choice.description}
+              // T3's picker focuses a row's first when no level is picked.
+              data-effort-row=""
+            >
+              {choice.label}
+            </Toggle>
+          ))}
+        </ToggleGroup>
+      )}
       {props.locked ? (
         <p className="text-muted-foreground text-xs">{messages(ULTRATHINK_IN_BODY_NOTE)}</p>
       ) : null}

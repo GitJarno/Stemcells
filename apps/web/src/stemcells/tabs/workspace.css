@@ -348,8 +348,10 @@
    line over the composer, at the size the chat reads in. The project in it
    is still upstream's picker, in the page's ink; the rest takes the meta
    ink. Upstream sizes the headline with Tailwind's theme sizes, so the
-   pane lowers those for the headline alone. */
-[data-stemcells-pane] [data-chat-composer-stack="true"] > .bottom-full {
+   pane lowers those for the headline alone, over the composer or on the
+   new chat's stage (ascii/stage.css). */
+[data-stemcells-pane] [data-chat-composer-stack="true"] > .bottom-full,
+[data-stemcells-pane] [data-stemcells-stage-headline] {
   --text-3xl: var(--text-sm);
   --text-3xl--line-height: var(--text-sm--line-height);
   --text-2xl: var(--text-sm);
@@ -358,7 +360,8 @@
   --text-base--line-height: var(--text-sm--line-height);
   --tracking-tight: normal;
 }
-[data-stemcells-pane] [data-chat-composer-stack="true"] > .bottom-full h1 {
+[data-stemcells-pane] [data-chat-composer-stack="true"] > .bottom-full h1,
+[data-stemcells-pane] [data-stemcells-stage-headline] h1 {
   color: var(--sc-meta-ink);
 }
 

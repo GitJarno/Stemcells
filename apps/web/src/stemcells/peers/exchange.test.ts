@@ -52,6 +52,12 @@ describe("a message's gist", () => {
       "Devices points at the drive.",
     );
     expect(bodyOf("Note: the drive is full.", "Spatula")).toBe("Note: the drive is full.");
+    expect(
+      bodyOf("From Spatula (the drive's Cell), passing on a note: it's full.", "Spatula"),
+    ).toBe("Passing on a note: it's full.");
+    expect(bodyOf("From now on, the drive is full.", "Spatula")).toBe(
+      "From now on, the drive is full.",
+    );
     expect(bodyOf("Spatula: Devices points at the drive.")).toBe(
       "Spatula: Devices points at the drive.",
     );

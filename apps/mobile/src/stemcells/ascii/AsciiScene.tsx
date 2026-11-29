@@ -5,7 +5,7 @@
 
 import { useIsFocused } from "@react-navigation/native";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { AppState, type LayoutChangeEvent, useWindowDimensions, View } from "react-native";
+import { AppState, type LayoutChangeEvent, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from "react-native-reanimated";
 import { useResolveClassNames } from "uniwind";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
@@ -24,7 +24,6 @@ import { CODE_FONT, NEEDS_YOU, TONES } from "../tokens";
 import { useChatsIn, useNewTaskFlow } from "../upstream/pond";
 import { pondTakesWith } from "./pond";
 import { PAGE_SCRIPT } from "./page.generated";
-import { stageHeight } from "./stage";
 
 /** The scenes' type: small, so their characters read as texture and their figures as drawings. */
 const FONT = { family: CODE_FONT, size: 7, line: 8.5 } as const;
@@ -45,7 +44,7 @@ function useInFront(): boolean {
   return front;
 }
 
-export function AsciiScene(props: { readonly onFailed: () => void }) {
+export function AsciiScene(props: { readonly height: number; readonly onFailed: () => void }) {
   const flow = useNewTaskFlow();
   const scene: SceneName = flow.isScratchDraft ? "fireside" : "pond";
   // The casual chats before this one: a star each over the fire.
@@ -138,12 +137,11 @@ export function AsciiScene(props: { readonly onFailed: () => void }) {
     opacity: withTiming(ready ? 1 : 0, { duration: ENTER.duration, easing: ENTER.easing }),
   }));
 
-  const height = stageHeight(width, useWindowDimensions().height);
   return (
     <View
-      className="mb-4 w-full self-stretch"
+      className="w-full self-stretch"
       onLayout={(event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width)}
-      style={{ height }}
+      style={{ height: props.height }}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >

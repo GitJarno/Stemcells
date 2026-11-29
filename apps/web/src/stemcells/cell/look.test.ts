@@ -1,6 +1,17 @@
 import * as NodeAssert from "node:assert/strict";
 import { test } from "vite-plus/test";
-import { coreOf, lineMarks, MOODS, moodOf, orbOf, path, SIZE } from "./look.ts";
+import {
+  BODY_BELOW_MIDDLE,
+  bodyLift,
+  BOX,
+  coreOf,
+  lineMarks,
+  MOODS,
+  moodOf,
+  orbOf,
+  path,
+  SIZE,
+} from "./look.ts";
 
 /** The unit cells a mark's path fills, as `x,y` keys. */
 function cells(d: string): Set<string> {
@@ -82,4 +93,17 @@ test("a project's line keeps what asks in front of its cores and its dots after 
     ["old", "unread", "read"],
     "the dots stand after the cores",
   );
+});
+
+test("a row lifts a Cell by its body's weight, heavier below its outline's middle", () => {
+  // Hero cells are half a miniature's: the box is 2 × BOX.height of them, the body SIZE.height.
+  const floor = 2 * BOX.height;
+  const outlineBelow = floor - SIZE.height / 2 - BOX.height;
+  NodeAssert.ok(Number.isInteger(BODY_BELOW_MIDDLE), "whole cells keep the art on its grid");
+  NodeAssert.ok(
+    BODY_BELOW_MIDDLE >= outlineBelow,
+    "a dome's weight sits under its outline's middle",
+  );
+  NodeAssert.ok(BODY_BELOW_MIDDLE < BOX.height, "and inside the box's lower half");
+  NodeAssert.equal(bodyLift(2), BODY_BELOW_MIDDLE);
 });

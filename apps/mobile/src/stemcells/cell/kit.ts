@@ -28,6 +28,8 @@ export { FRAMES, type Ground, keylined } from "../../../../web/src/stemcells/cel
 export { ACTS, BODIES, paletteOf } from "../../../../web/src/stemcells/cell/kit.ts";
 export {
   asksYou,
+  BODY_BELOW_MIDDLE,
+  bodyLift,
   BOX,
   type Mood,
   MOODS,

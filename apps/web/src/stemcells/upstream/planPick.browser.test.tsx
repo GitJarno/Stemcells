@@ -63,11 +63,10 @@ it("offers a plan's Cell its model's effort levels alone, and hands back the lev
     return <ComposerEffortColumn traits={traits} />;
   }
   await using _screen = await render(<Column />, { router: false });
-  await expect.element(page.getByRole("button", { name: "Medium", exact: true })).toBeVisible();
+  const effort = page.getByRole("slider", { name: "Thinking" });
+  await expect.element(effort).toHaveAttribute("aria-valuetext", "Medium");
   expect(document.body.textContent).not.toMatch(/Session Mode|Fast/);
-  await userEvent.click(page.getByRole("button", { name: "High", exact: true }));
+  await userEvent.click(page.getByText("High", { exact: true }));
   expect(picked).toEqual([{ option: "thought_level", level: "high" }]);
-  await expect
-    .element(page.getByRole("button", { name: "High", exact: true }))
-    .toHaveAttribute("aria-pressed", "true");
+  await expect.element(effort).toHaveAttribute("aria-valuetext", "High");
 });

@@ -5,6 +5,7 @@ import { CellBuds } from "../cell/CellBuds";
 import { CellFigure } from "../cell/CellFigure";
 import { CellModelFigure } from "../cell/CellModelFigure";
 import { useForming } from "../cell/forming";
+import { bodyLift } from "../cell/look";
 import { useCellModelOn } from "../cell/modelPreview";
 import { useShownActivity } from "../cell/useShownActivity";
 import { useCellGround } from "../upstream/appearance";
@@ -27,10 +28,9 @@ import { useRosterLook } from "./roster";
 const POINTS = 1;
 
 /**
- * A chat's Cell, small: its look dealt by thread id with the crew in view (`roster.ts`; a draft
- * keeps it once sent), its face and acts from the chat's status. Its box holds all of it, hats
- * too, so centring the box centres the Cell; `points` is a sprite pixel. Given a `stage`, its
- * Subcells at work stand at its right as buds, and a Cell starting there forms in its box.
+ * A chat's Cell, small, its look dealt by thread id (`roster.ts`) and its face from the chat's
+ * status. Its box holds hats too, lifted so its body's weight centres on what's beside it
+ * (`bodyLift`); `points` is a sprite pixel. A `stage` adds its Subcells' buds and its forming.
  */
 export function CellMark(props: {
   cell: CellRef | null;
@@ -79,6 +79,7 @@ export function CellMark(props: {
   return (
     <span
       className="relative flex shrink-0"
+      style={{ translate: `0 ${-bodyLift(props.points ?? POINTS)}px` }}
       data-stemcells-cell-status={status ?? "idle"}
       data-stemcells-cell-box={props.stage ? props.cell?.threadId : undefined}
     >
