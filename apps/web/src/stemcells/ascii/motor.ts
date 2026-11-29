@@ -348,6 +348,11 @@ export class Motor {
     return this.#grid;
   }
 
+  /** Lets the GPU context go, so a page that plays scenes again and again holds one at a time. */
+  release(): void {
+    this.#gl.getExtension("WEBGL_lose_context")?.loseContext();
+  }
+
   #program(scene: Scene): WebGLProgram {
     let program = this.#programs.get(scene);
     if (!program) {
