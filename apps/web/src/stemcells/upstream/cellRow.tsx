@@ -1,7 +1,7 @@
 /**
- * Upstream's thread row, in the parts the column's rows draw (`rail/Cells.tsx`): a chat's age,
- * its project's mark and the thread's hover card. The layout is ours; each part
- * is the sidebar's own, so a sync brings its changes.
+ * Upstream's thread row, in the parts the column's rows draw (`rail/Cells.tsx`): a chat's age
+ * and its project's mark. The layout is ours; each part is the sidebar's own, so a sync brings
+ * its changes.
  */
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
@@ -11,15 +11,7 @@ import {
   resolveSettledThreadTimestamp,
   resolveThreadActivityTimestamp,
 } from "@t3tools/client-runtime/state/thread-sort";
-import { GitBranchIcon } from "lucide-react";
-import type { ReactElement, ReactNode } from "react";
-
-import { ThreadHoverCard, ThreadHoverCardPopup } from "../../components/ThreadHoverCard";
-import { ThreadPullRequestsMiniList } from "../../components/ThreadStatusIndicators";
-import { MiddleTruncate } from "../../components/ui/middle-truncate";
-import { Tooltip, TooltipTrigger } from "../../components/ui/tooltip";
 import { useNowMinute } from "../../hooks/useNowMinute";
-import { useSupportsMultiplePullRequests } from "../../hooks/useSupportsMultiplePullRequests";
 import { useProject, useQuietThreadShell } from "../../state/entities";
 import { formatRelativeTimeLabel } from "../../timestampFormat";
 import { ProjectMark } from "../project/ProjectMark";
@@ -70,15 +62,10 @@ export function CellAge(props: { shell: CellShell; settled?: boolean }) {
   return cellWhen(props.shell, props.settled === true, Date.parse(`${nowMinute}:00.000Z`));
 }
 
-function useShellProject(shell: CellShell) {
-  return useProject(scopeProjectRef(shell.environmentId, shell.projectId));
-}
+/** A row's project mark in px: the size of the sidebar's own. */
+const ROW_MARK = 16;
 
-/** A row's project mark, and the hover card's beside the project's name, in px. */
-const ROW_MARK = 18;
-const CARD_MARK = 16;
-
-/** The project's icon alone, as a one-line row marks it; none for a chat without a project. */
+/** The project's icon alone, as a row marks it; none for a chat without a project. */
 export function CellProjectMark(props: { shell: CellShell }) {
   const { environmentId, projectId } = props.shell;
   return <CellProjectMarkOf environmentId={environmentId} projectId={projectId} />;
@@ -94,58 +81,5 @@ export function CellProjectMarkOf(props: { environmentId: string; projectId: str
     <span data-cells-row-project="">
       <ProjectMark project={project} size={ROW_MARK} />
     </span>
-  );
-}
-
-/**
- * The thread's hover card around a row, as the sidebar's: the Cell's own word first, then its
- * project, branch and pull requests.
- */
-export function CellCard(props: {
-  shell: CellShell | null;
-  line: string | null;
-  trigger: ReactElement;
-  children: ReactNode;
-}) {
-  const { shell } = props;
-  return (
-    <Tooltip>
-      <TooltipTrigger render={props.trigger}>{props.children}</TooltipTrigger>
-      {shell === null ? null : <CellCardPopup shell={shell} line={props.line} />}
-    </Tooltip>
-  );
-}
-
-function CellCardPopup(props: { shell: CellShell; line: string | null }) {
-  const { shell } = props;
-  const project = useShellProject(shell);
-  const multiple = useSupportsMultiplePullRequests(shell.environmentId);
-  return (
-    <ThreadHoverCardPopup side="right" align="start" sideOffset={4}>
-      <ThreadHoverCard
-        title={shell.title}
-        footer={
-          multiple && shell.pullRequests.length > 0 ? (
-            <div className="border-t border-border/60 pt-2 pl-0.5 text-xs text-muted-foreground">
-              <ThreadPullRequestsMiniList pullRequests={shell.pullRequests} />
-            </div>
-          ) : null
-        }
-      >
-        {props.line ? <div className="text-foreground/75">{props.line}</div> : null}
-        {project !== null && !project.isScratch ? (
-          <div className="flex min-w-0 items-center gap-2">
-            <ProjectMark project={project} size={CARD_MARK} />
-            <div className="min-w-0 truncate text-foreground/75">{project.title}</div>
-          </div>
-        ) : null}
-        {shell.branch ? (
-          <div className="flex min-w-0 items-center gap-2">
-            <GitBranchIcon className="size-3 shrink-0 stroke-muted-foreground" />
-            <MiddleTruncate value={shell.branch} className="flex" />
-          </div>
-        ) : null}
-      </ThreadHoverCard>
-    </ThreadHoverCardPopup>
   );
 }

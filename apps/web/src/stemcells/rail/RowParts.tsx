@@ -1,11 +1,13 @@
 /**
- * The pieces a Cell's one-line row is drawn from: its plate, the Cell's box, its title and its
- * end. The left column's rows are these (`Cells.tsx`) and so are the rows of Aski's plan
- * (`aski/plan/PlanRow.tsx`): a change here carries to both. `cells.css` draws them.
+ * The pieces a Cell's row is drawn from: its plate, the Cell's box, its title, its end and, in
+ * the left column (`Cells.tsx`), its status mark. The rows of Aski's plan
+ * (`aski/plan/PlanRow.tsx`) are drawn from them too: a change here carries to both. `cells.css`
+ * draws them.
  */
+import { CircleCheckIcon, CircleDashedIcon, CirclePauseIcon, MoonIcon } from "lucide-react";
 import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
 
-import { STATUS_WORDS } from "../../../../../stemcells/words/awake.ts";
+import { LINE_WORDS, STATUS_WORDS } from "../../../../../stemcells/words/awake.ts";
 import type { RowState, RowStatus } from "./awake";
 import { STATUS_ICON } from "./StatusIcon";
 
@@ -109,3 +111,42 @@ function RowStatusIcon(props: { status: RowStatus | null }) {
     </span>
   );
 }
+
+/** Where a row's Cell stands, as its mark says: a status in its colour, or a quiet one. */
+export type RowLook = RowStatus | keyof typeof LINE_WORDS;
+
+const status = (look: RowStatus) => ({ ...STATUS_ICON[look], word: STATUS_WORDS[look] });
+const quiet = (Icon: typeof CircleCheckIcon, look: keyof typeof LINE_WORDS) => ({
+  Icon,
+  word: LINE_WORDS[look],
+});
+
+const LOOKS: Readonly<
+  Record<
+    RowLook,
+    { readonly Icon: typeof CircleCheckIcon; readonly className?: string; readonly word: string }
+  >
+> = {
+  working: status("working"),
+  input: status("input"),
+  approval: status("approval"),
+  done: status("done"),
+  seen: quiet(CircleCheckIcon, "seen"),
+  holding: quiet(CirclePauseIcon, "holding"),
+  asleep: quiet(MoonIcon, "asleep"),
+  starting: quiet(CircleDashedIcon, "starting"),
+};
+
+/** Where a row's Cell stands, at its first line's end: the icon alone, named for one who can't see it. */
+export function RowMark(props: { look: RowLook }) {
+  const { Icon, className, word } = LOOKS[props.look];
+  return (
+    <span data-cells-row-mark="" className={className} role="img" aria-label={word}>
+      <Icon aria-hidden />
+    </span>
+  );
+}
+
+/** A status's look also colours its time; a quiet one's time stays in neutral ink. */
+export const statusOfLook = (look: RowLook): RowStatus | null =>
+  look === "working" || look === "input" || look === "approval" || look === "done" ? look : null;
