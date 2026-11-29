@@ -4,9 +4,10 @@
 
 import { Image } from "expo-image";
 import { useEffect, useId, useRef } from "react";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, useWindowDimensions, View } from "react-native";
 import { useResolveClassNames } from "uniwind";
 
+import { Shelf } from "../edge/Shelf";
 import { attachmentLabeller } from "../upstream/attachments";
 import {
   AppActivityIndicator,
@@ -34,6 +35,7 @@ export function MessageImages(props: {
   readonly onPressPreview: (source: FilePreviewSource) => void;
 }) {
   const { environmentId } = props;
+  const reach = useWindowDimensions().width;
   const images = sentImages(environmentId, props.attachments, props.pending ?? []);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep each uploaded picture's own file in the session's store, where its sent message finds it.
   useEffect(() => rememberSentImages(environmentId, images), [environmentId, images]);
@@ -41,13 +43,9 @@ export function MessageImages(props: {
   const labelOf = attachmentLabeller(
     props.attachments.length > 0 ? props.attachments : (props.pending ?? []),
   );
+  // Reaching a window's width past the bubble's column, the row is cut by the feed's own edges.
   return (
-    <ScrollView
-      horizontal
-      showsHorizontalScrollIndicator={false}
-      className="grow-0"
-      contentContainerClassName="grow justify-end gap-2"
-    >
+    <Shelf reach={reach} gap={8} end>
       {images.map((image) => (
         <SentImageTile
           key={image.key}
@@ -57,7 +55,7 @@ export function MessageImages(props: {
           onPressPreview={props.onPressPreview}
         />
       ))}
-    </ScrollView>
+    </Shelf>
   );
 }
 

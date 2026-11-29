@@ -1,8 +1,9 @@
 import { type ReactNode, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import { DRIVE_INSIDE, diskBytes } from "../../../../../stemcells/words/disk.ts";
+import { Shelf } from "../edge/Shelf";
 import {
   AppText,
   Button,
@@ -451,12 +452,7 @@ export function DrivePanel(props: {
       </View>
 
       {machines.length > 1 || ownDrives > 1 ? (
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          className="-mx-5"
-          contentContainerClassName="gap-4 px-5"
-        >
+        <Shelf reach={20} gap={16}>
           {machines.map((each) => (
             <MachineTiles
               key={each.environmentId}
@@ -470,7 +466,7 @@ export function DrivePanel(props: {
               }}
             />
           ))}
-        </ScrollView>
+        </Shelf>
       ) : null}
 
       {reach === "relay" ? (
