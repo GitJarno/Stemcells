@@ -1,7 +1,7 @@
 // The pick's Model section: one line per agent, its mark in the gutter and its models by family as
-// one track, everything on screen at once; the effort column and footer T3 hands the picker stack
-// under it as the Effort and Access sections. It takes T3's model list's place and props, so the
-// trigger, popup, keyboard shortcuts and model writes stay T3's.
+// one track (`PickTrack.tsx`); the effort column and footer T3 hands the picker stack under it as
+// the Effort and Access sections. It takes T3's model list's place and props, so the trigger,
+// popup, keyboard shortcuts and model writes stay T3's.
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMessages } from "gt-react";
@@ -46,15 +46,15 @@ import {
   resolveShortcutCommand,
   SharedTooltipTrigger,
   shouldShowInstanceBadge,
-  Toggle,
-  ToggleGroup,
   useProviderWorkspaceSnapshotRefresh,
 } from "../upstream/modelPick";
 import { cn } from "../upstream/ui";
+import { EffortTuner } from "./EffortTuner";
 import { everyVersion, lineup, type LineupEntry, selectedIn } from "./lineup";
 import { conciseModelName } from "./names";
 import { PickSection } from "./PickSection";
 import { PickLevels, PickSlots } from "./pickSlots";
+import { PickTrack, SEGMENT_WIDTH } from "./PickTrack";
 
 /** T3's model list's props (`ModelPickerContent`), which the pick takes in its place. */
 export interface PickLineupProps {
@@ -103,12 +103,8 @@ interface Line {
 /** A segment of an agent's track, drawn as T3's segmented toggles are, so every row reads alike. */
 const SEGMENT =
   "relative flex h-6 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground outline-none transition-colors hover:bg-background/55 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs/10 dark:hover:bg-input/32 dark:aria-pressed:bg-input/72";
-const TRACK = "flex min-w-0 flex-1 gap-0.5 rounded-lg bg-input/40 p-0.5";
 
 const pickKey = (instanceId: ProviderInstanceId, slug: string) => `${instanceId}\u0000${slug}`;
-
-/** A level's toggle value; the family's own model is level "", which a toggle can't carry. */
-const toggleValue = (level: string) => level || "default";
 
 export function PickLineup(props: PickLineupProps) {
   const { searchInputRef } = props;
@@ -252,6 +248,16 @@ export function PickLineup(props: PickLineupProps) {
     const best = (line: Line) => Math.min(...line.chips.map((chip) => rankOf(line.entry, chip)));
     lines.sort((a, b) => best(a) - best(b));
   }
+  // The mark says which agent a line is; only two of one kind listed need their names.
+  const kinds = new Map<string, Set<ProviderInstanceId>>();
+  for (const line of lines) {
+    const instances = kinds.get(line.entry.driverKind) ?? new Set();
+    instances.add(line.entry.instanceId);
+    kinds.set(line.entry.driverKind, instances);
+  }
+  const captionOf = (line: Line) =>
+    line.backend?.name ??
+    ((kinds.get(line.entry.driverKind)?.size ?? 0) > 1 ? line.entry.displayName : null);
 
   const pick = (instanceId: ProviderInstanceId, slug: string, additive: boolean) => {
     if (props.getModelDisabledReason?.(instanceId, slug)) return;
@@ -361,28 +367,15 @@ export function PickLineup(props: PickLineupProps) {
 
   const levels =
     active && active.entry.levels.length > 0 && activeLine ? (
-      <ToggleGroup
-        className="w-full"
-        aria-label="Effort"
-        value={active.level === null ? [] : [toggleValue(active.level)]}
-        onValueChange={(value) => {
-          const level = active.entry.levels.find(
-            (candidate) => toggleValue(candidate.id) === value[0],
-          );
+      <EffortTuner
+        label="Effort"
+        levels={active.entry.levels}
+        value={active.level}
+        onChange={(id) => {
+          const level = active.entry.levels.find((candidate) => candidate.id === id);
           if (level) pick(activeLine.entry.instanceId, level.model.slug, false);
         }}
-      >
-        {active.entry.levels.map((level) => (
-          <Toggle
-            key={level.id}
-            value={toggleValue(level.id)}
-            className="flex-1"
-            data-effort-level={level.id === active.level ? "" : undefined}
-          >
-            {level.label}
-          </Toggle>
-        ))}
-      </ToggleGroup>
+      />
     ) : null;
 
   return (
@@ -390,7 +383,8 @@ export function PickLineup(props: PickLineupProps) {
       data-model-picker-content="true"
       className={cn(
         "flex w-screen max-w-104 flex-col",
-        props.docked && "max-sm:w-full max-sm:max-w-none",
+        // A narrow window's docked popup takes the width it has: no track sizes it.
+        props.docked && "max-sm:w-[calc(var(--available-width)-2px)] max-sm:max-w-none",
       )}
     >
       <div className="flex shrink-0 items-center gap-2 border-b border-border/70 px-3">
@@ -423,15 +417,17 @@ export function PickLineup(props: PickLineupProps) {
         />
       </div>
       <PickSection title="Model" gutter>
+        {/* Reaches the popup's edge, so a track that scrolls runs out to it. */}
         <div
           ref={linesRef}
-          className="flex max-h-72 min-h-0 flex-col gap-1.5 overflow-y-auto overscroll-contain"
+          className="-me-2.5 flex max-h-72 min-h-0 flex-col gap-1.5 overflow-y-auto overscroll-contain pe-2.5"
           onKeyDown={moveAmongChips}
         >
           {lines.map((line) => (
             <PickLine
               key={line.key}
               line={line}
+              caption={captionOf(line)}
               quiet={!running.has(line.entry.instanceId)}
               searching={searching}
               lit={(chip) => lit(line, chip)}
@@ -487,6 +483,8 @@ function updateNote(models: ReadonlyArray<{ readonly minVersion: string }> | und
 /** One agent's line: its mark in the gutter, its families as one track; notes start at the track. */
 function PickLine(props: {
   readonly line: Line;
+  /** Over the track: a backend's name, or the agent's own when another of its kind is listed. */
+  readonly caption: string | null;
   readonly quiet: boolean;
   readonly searching: boolean;
   readonly lit: (chip: LineupEntry<ModelEsque>) => boolean;
@@ -508,7 +506,7 @@ function PickLine(props: {
       }
       className={cn("flex flex-col gap-1", line.locked && "opacity-60")}
     >
-      {line.backend ? <span className={note}>{line.backend.name}</span> : null}
+      {props.caption ? <span className={note}>{props.caption}</span> : null}
       <div className="flex items-center gap-2">
         <span
           className={cn(
@@ -530,8 +528,8 @@ function PickLine(props: {
           />
         </span>
         {line.chips.length > 0 ? (
-          // A search's hits keep their own widths and wrap; a family line shares its track evenly.
-          <div className={cn(TRACK, props.searching && "flex-wrap")}>
+          // A search's hits keep their own widths and wrap.
+          <PickTrack wrap={props.searching}>
             {line.chips.map((chip) => {
               const reason = props.disabledReason(chip.model.slug);
               const unavailable = chip.model.isUnavailable === true;
@@ -546,12 +544,14 @@ function PickLine(props: {
                   disabled={reason !== null}
                   className={cn(
                     SEGMENT,
-                    !props.searching && "flex-1",
+                    !props.searching && SEGMENT_WIDTH,
                     unavailable && "line-through decoration-muted-foreground/60",
                   )}
                   onClick={(event) => props.onPick(chip.model.slug, event)}
                 >
-                  <span className="truncate">{chip.label}</span>
+                  <span data-pick-word className="truncate">
+                    {chip.label}
+                  </span>
                   {chip.model.badge === "new" ? (
                     <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-update" />
                   ) : null}
@@ -562,14 +562,16 @@ function PickLine(props: {
               ) : (
                 <SharedTooltipTrigger
                   key={chip.key}
-                  render={<span className={cn("flex min-w-0", !props.searching && "flex-1")} />}
+                  render={
+                    <span className={cn("flex min-w-0", !props.searching && SEGMENT_WIDTH)} />
+                  }
                   label={reason}
                 >
                   {button}
                 </SharedTooltipTrigger>
               );
             })}
-          </div>
+          </PickTrack>
         ) : (
           <span className="min-h-7 flex-1 content-center text-muted-foreground text-xs">
             {line.backend?.unavailableReason ?? null}
