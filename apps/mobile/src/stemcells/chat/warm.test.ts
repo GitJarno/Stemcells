@@ -11,11 +11,10 @@ interface Props {
 const behind = (props: Props, held: Props) => !props.ready && held.ready;
 /** What the screen holds of each chat's latest props, set after each draw. */
 const drawn = new Map<string, Props>();
-const chat = (key: string, props: Partial<Props> = {}, passing = false, fresh = false) => ({
+const chat = (key: string, props: Partial<Props> = {}, passing = false) => ({
   key,
   props: { feed: [key], ready: true, onSend: () => key, ...props },
   passing,
-  fresh,
   latest: (of: string) => drawn.get(of),
   behind,
 });
@@ -59,14 +58,6 @@ describe("keepWarm", () => {
     const first = turns(chat("a"));
     const again = keepWarm(first, chat("a", { feed: ["a"] }), 3);
     expect(again).toBe(first);
-  });
-
-  it("mounts a chat again when it is arrived at with a show, once", () => {
-    const warm = turns(chat("a"), chat("b"));
-    const arrived = keepWarm(warm, chat("a", {}, false, true), 3);
-    expect(keys(arrived)).toEqual(["a", "b"]);
-    expect(arrived[0]?.born).not.toBe(warm[0]?.born);
-    expect(keepWarm(arrived, chat("a", {}, false, true), 3)).toBe(arrived);
   });
 
   it("shows what a chat had while its messages are read again", () => {

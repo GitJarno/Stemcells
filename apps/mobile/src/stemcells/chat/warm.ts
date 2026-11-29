@@ -29,8 +29,6 @@ export interface WarmFront<Props> {
   readonly passing: boolean;
   /** The props `key`'s chat was last drawn with, read as one of its handlers is called. */
   readonly latest: (key: string) => object | undefined;
-  /** Arrived at with a show of its own (Aski's turn), which plays over a chat mounting. */
-  readonly fresh?: boolean;
   /**
    * True while `props` have less to show than `held`: the chat's messages are being read again.
    * The chat keeps what it showed until they are back.
@@ -49,9 +47,9 @@ export function keepWarm<Props extends object>(
   limit: number = WARM_CHATS,
 ): ReadonlyArray<WarmChat<Props>> {
   const latest = warm.reduce((most, chat) => Math.max(most, chat.seen), 0);
-  const kept = warm.find((chat) => chat.key === front.key);
-  // Only as it comes to the front: in front already, it is the mount the show played over.
-  const held = front.fresh === true && kept?.seen !== latest ? undefined : kept;
+  // A chat arrived at with Aski's turn stays the mount it was: mounting again would draw its
+  // composer from nothing under the show (`aski/FeedFade.tsx` fades a kept feed in).
+  const held = warm.find((chat) => chat.key === front.key);
   const handlers: WarmHandlers = held?.handlers ?? new Map();
   const handler = (name: string) => {
     let stable = handlers.get(name);
@@ -76,7 +74,7 @@ export function keepWarm<Props extends object>(
     passing: front.passing,
   };
   const next = (
-    kept === undefined ? [...warm, entry] : warm.map((chat) => (chat === kept ? entry : chat))
+    held === undefined ? [...warm, entry] : warm.map((chat) => (chat === held ? entry : chat))
   ).filter((chat) => chat.key === front.key || !chat.passing);
   if (next.length <= limit) return next;
   const oldest = next.reduce((least, chat) => (chat.seen < least.seen ? chat : least));

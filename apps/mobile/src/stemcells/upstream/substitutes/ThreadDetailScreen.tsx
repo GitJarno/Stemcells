@@ -10,7 +10,6 @@ import {
   type ThreadDetailScreenProps,
 } from "../../../features/threads/ThreadDetailScreen";
 import { usePlanFeed } from "../../aski/plan/usePlanFeed";
-import { arrivesNow } from "../../aski/turning";
 import { useIsAskiChat } from "../../aski/useAskiChat";
 import { ChatGallery } from "../../chat/ChatGallery";
 import { ChatInView } from "../../chat/inView";
@@ -39,7 +38,6 @@ export function ThreadDetailScreen(props: ThreadDetailScreenProps) {
     props,
     latest,
     passing: props.draftMode !== undefined,
-    fresh: arrivesNow(props.selectedThread.id),
     behind,
   });
   if (chats !== warm) setWarm(chats);
