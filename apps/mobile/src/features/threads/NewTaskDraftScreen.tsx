@@ -1,12 +1,11 @@
 import { T, useGT, useMessages, Var } from "gt-react-native";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { DraftEnvironmentControl } from "./DraftEnvironmentControl";
-import { AskiStanding } from "../../stemcells/aski/AskiStanding";
+import { DraftStage } from "../../stemcells/draft/DraftStage";
 import { useWordsPlace } from "../../stemcells/words/useWordsPlace";
 import { CasualOffer } from "../../stemcells/casual/CasualOffer";
 import { DraftOptions, withDraftWorkspace } from "../../stemcells/draft/DraftOptions";
 import { pondTakes } from "../../stemcells/ascii/pond";
-import { NativeScrollEdgeEffectsContext } from "../../native/NativeScrollViewMarker";
 import { DraftThreadHeader } from "./DraftThreadHeader";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
@@ -36,7 +35,6 @@ import {
 } from "@react-navigation/native";
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
-import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { KeyboardController, KeyboardStickyView } from "react-native-keyboard-controller";
 
 import {
@@ -869,43 +867,11 @@ export function NewTaskDraftScreen(props: {
       {shareUnavailableNotice}
     </View>
   );
-  // The nested hero scroll view does not receive UIKit's automatic navigation inset in split columns.
-  const heroViewport = (headerInset: number, bottomInset: number, viewportHeight: number) =>
-    viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? null : (
-      <NativeScrollEdgeEffectsContext
-        value={{ top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" }}
-      >
-        <View
-          collapsable={false}
-          style={{
-            position: "absolute",
-            top: headerInset,
-            bottom: bottomInset,
-            left: 0,
-            right: 0,
-            overflow: "hidden",
-          }}
-        >
-          <ScrollView
-            alwaysBounceVertical={false}
-            className="flex-1"
-            contentInsetAdjustmentBehavior="never"
-            contentContainerClassName="grow items-center"
-            contentContainerStyle={{ paddingVertical: 24 }}
-            keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "on-drag"}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}
-            style={{ flex: 1 }}
-            testID="new-task-hero-scroll"
-          >
-            <View style={{ flexGrow: 1 }} />
-            <AskiStanding />
-            {hero}
-            <View style={{ flexGrow: 2 }} />
-          </ScrollView>
-        </View>
-      </NativeScrollEdgeEffectsContext>
-    );
+  const heroViewport = (_headerInset: number, bottomInset: number, viewportHeight: number) => (
+    <DraftStage bottomInset={bottomInset} short={viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT}>
+      {hero}
+    </DraftStage>
+  );
 
   const contextProjectLabel = flow.isScratchDraft
     ? gt("No project")

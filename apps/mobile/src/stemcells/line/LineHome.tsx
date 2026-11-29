@@ -4,11 +4,12 @@
 // (`inbox/useInbox.ts`); the app icon counts every ask, whatever the picks show.
 
 import { useEffect, useSyncExternalStore, useState, type ReactNode } from "react";
-import { View } from "react-native";
+import { useWindowDimensions, View } from "react-native";
 
 import { takeAskedStage, useAskedStage } from "../aski/turn";
 import { DiskFoot } from "../disk/DiskPlate";
 import { useAppBadge } from "../push/badge";
+import { homeEdges } from "../home/edge";
 import { EmptyTab } from "../home/EmptyTab";
 import { StagePages, useStagePages } from "../home/StagePages";
 import { CellStates, HomeTabsContext, tabChoice } from "../home/state";
@@ -16,6 +17,7 @@ import { type AllClear, useInbox } from "../inbox/useInbox";
 import { inTab } from "../home/tabs";
 import { useLineMotion } from "../home/useLineMotion";
 import { type EnvironmentThreadShell, resolveThreadWorkingStartedAt } from "../upstream/cells";
+import { useUprightPhone } from "../upstream/home";
 import { answering } from "./answer";
 import { clearedWords, EMPTY_WORDS, type LineStage, STEM_CELL_FACTS } from "./kit";
 import { askCount, type CellState, cellKey, countsOf, lineOf, SEGMENTS } from "./line";
@@ -149,6 +151,7 @@ export function LineHome(props: {
     },
     environmentId: props.environmentId,
   };
+  const edges = homeEdges(useUprightPhone(), useWindowDimensions().width);
   const asked = useAskedStage();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- turns to the stage Aski showed, which its button's store holds until a home takes it
   useEffect(() => {
@@ -158,8 +161,8 @@ export function LineHome(props: {
   }, [asked, home]);
   return (
     <HomeTabsContext value={home}>
-      <View style={{ flex: 1 }}>
-        <StagePages home={stages} tab={tab} render={page} />
+      <View style={{ flex: 1, marginLeft: edges.left, marginRight: edges.right }}>
+        <StagePages home={stages} tab={tab} render={page} edges={edges} />
         <DiskFoot />
         <UndoLine />
       </View>

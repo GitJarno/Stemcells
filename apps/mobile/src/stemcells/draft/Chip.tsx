@@ -1,6 +1,6 @@
-// A new chat's options as quiet chips under its headline: the machine, the checkout, the branch, a
-// casual chat. One look for all of them: a hairline, a shade above the ground, the icon and the
-// words muted, no chevron.
+// A new chat's options under its headline. A choice (the machine, the checkout, the branch) is a
+// field: a hairline, a shade above the ground, and iOS's pop-up mark after its value. An action
+// (a casual chat) is a soft capsule on a line of its own, as the Mac's button.
 
 import { createContext, type ReactNode, use } from "react";
 import { Pressable, View } from "react-native";
@@ -18,12 +18,15 @@ export function Chip(props: {
   readonly renderIcon?: (size: number) => ReactNode;
   readonly suffix?: ReactNode;
   readonly tone?: "warning";
+  /** Does something rather than choose a value: drawn as a capsule on its own line, no mark. */
+  readonly action?: boolean;
   readonly disabled?: boolean;
   readonly onPress?: () => void;
   readonly accessibilityLabel?: string;
   readonly accessibilityHint?: string;
 }) {
-  return (
+  const chooses = !props.action && props.onPress !== undefined;
+  const chip = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={props.accessibilityLabel ?? props.label}
@@ -32,7 +35,11 @@ export function Chip(props: {
       disabled={props.disabled || !props.onPress}
       onPress={props.onPress}
       hitSlop={4}
-      className="mx-0.5 my-0.5 h-8 max-w-[240px] flex-row items-center gap-1.5 rounded-[10px] border border-foreground/10 bg-subtle px-2.5 active:opacity-60"
+      className={
+        props.action
+          ? "h-8 max-w-[260px] flex-row items-center gap-1.5 rounded-full bg-foreground/[0.07] px-3.5 active:opacity-60"
+          : "mx-0.5 my-0.5 h-8 max-w-[240px] flex-row items-center gap-1.5 rounded-[10px] border border-foreground/10 bg-subtle pl-2.5 pr-2 active:opacity-60"
+      }
       style={{ opacity: props.disabled ? 0.45 : 1 }}
     >
       {props.renderIcon ? (
@@ -58,8 +65,19 @@ export function Chip(props: {
         {props.label}
       </AppText>
       {props.suffix}
+      {chooses ? (
+        <SymbolView
+          // Android reads a choice by the caret its own menus use.
+          name={{ ios: "chevron.up.chevron.down", android: "keyboard_arrow_down" }}
+          size={9}
+          tintColorClassName="accent-icon-muted"
+          type="monochrome"
+        />
+      ) : null}
     </Pressable>
   );
+  // A line of its own under the choices, wherever it falls among them.
+  return props.action ? <View className="mt-2.5 w-full items-center">{chip}</View> : chip;
 }
 
 /** The hero's chips, in rows that wrap round the middle. */

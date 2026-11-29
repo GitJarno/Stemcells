@@ -172,7 +172,7 @@ export function pondOf(stage: PondStage, seed: number): Pond {
     ry = H * 0.46,
     cx = W / 2,
     cy = H / 2;
-  const len = Math.max(8, Math.min(W * 0.22, H * 0.7));
+  const len = Math.max(8, Math.min(W * 0.26, H * 0.7));
   const r = Array.from({ length: 32 }, (_, k) => hash(seed, k, 3));
   // Three or four pads round the edge, kept apart.
   const count = 3 + (r[0]! > 0.5 ? 1 : 0);
