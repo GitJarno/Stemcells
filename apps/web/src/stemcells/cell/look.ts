@@ -64,11 +64,29 @@ export const SIZE = {
   height: STANDING.findLastIndex(filled) - TOP + 1,
 } as const;
 
+/** Where a standing Cell's weight sits, in hero cells from its art's top: a dome is heavy below. */
+const WEIGHT = (() => {
+  let cells = 0;
+  let rows = 0;
+  STANDING.forEach((row, y) => {
+    for (const cell of row) {
+      if (cell === ".") continue;
+      cells += 1;
+      rows += y + 0.5;
+    }
+  });
+  return cells === 0 ? BOX.height : rows / cells;
+})();
+
 /**
- * How far a standing Cell's body sits below its box's middle, in hero cells (half a miniature's):
- * the box keeps room over it for a hat, so a row centres the body on its title, not the box.
+ * How far a standing Cell's weight sits below its box's middle, in whole hero cells (half a
+ * miniature's), so the art stays on its grid. The box keeps room over the body for a hat and the
+ * body is heavier below than above, so centring the box, or the body's outline, reads low.
  */
-export const BODY_BELOW_MIDDLE = TOP + SIZE.height / 2 - BOX.height;
+export const BODY_BELOW_MIDDLE = Math.round(WEIGHT) - BOX.height;
+
+/** How far to lift a Cell drawn `points` to a miniature's cell, so its weight sits where its box's middle would. */
+export const bodyLift = (points: number) => (BODY_BELOW_MIDDLE * points) / 2;
 
 /** The body's own colours, which the mark fills; its face is cut out of it. */
 const BODY = new Set(["B", "b", "L", "O"]);

@@ -2,6 +2,7 @@ import * as NodeAssert from "node:assert/strict";
 import { test } from "vite-plus/test";
 import {
   BODY_BELOW_MIDDLE,
+  bodyLift,
   BOX,
   coreOf,
   lineMarks,
@@ -94,12 +95,15 @@ test("a project's line keeps what asks in front of its cores and its dots after 
   );
 });
 
-test("a standing body sits low in its box, under a hat's room, by the offset rows lift it", () => {
+test("a row lifts a Cell by its body's weight, heavier below its outline's middle", () => {
   // Hero cells are half a miniature's: the box is 2 × BOX.height of them, the body SIZE.height.
-  const below = 2 * BOX.height - SIZE.height;
-  NodeAssert.ok(BODY_BELOW_MIDDLE > 0, "the body is below the box's middle");
+  const floor = 2 * BOX.height;
+  const outlineBelow = floor - SIZE.height / 2 - BOX.height;
+  NodeAssert.ok(Number.isInteger(BODY_BELOW_MIDDLE), "whole cells keep the art on its grid");
   NodeAssert.ok(
-    BODY_BELOW_MIDDLE <= below / 2,
-    "no further than a body standing on the box's floor",
+    BODY_BELOW_MIDDLE >= outlineBelow,
+    "a dome's weight sits under its outline's middle",
   );
+  NodeAssert.ok(BODY_BELOW_MIDDLE < BOX.height, "and inside the box's lower half");
+  NodeAssert.equal(bodyLift(2), BODY_BELOW_MIDDLE);
 });

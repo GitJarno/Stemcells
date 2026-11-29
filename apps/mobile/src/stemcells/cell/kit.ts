@@ -29,6 +29,7 @@ export { ACTS, BODIES, paletteOf } from "../../../../web/src/stemcells/cell/kit.
 export {
   asksYou,
   BODY_BELOW_MIDDLE,
+  bodyLift,
   BOX,
   type Mood,
   MOODS,

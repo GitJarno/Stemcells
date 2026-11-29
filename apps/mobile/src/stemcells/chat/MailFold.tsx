@@ -2,7 +2,7 @@ import type { ComponentType } from "react";
 import * as Haptics from "expo-haptics";
 import { type ColorValue, Image, Pressable, View } from "react-native";
 
-import { bodyOf, mailWord } from "../../../../../stemcells/words/cellMail.ts";
+import { bodyOf, MAIL } from "../../../../../stemcells/words/cellMail.ts";
 import { AskiFigure } from "../aski/AskiFigure";
 import { useIsAskiChat } from "../aski/useAskiChat";
 import { cellNameOf } from "../cell/kit";
@@ -28,7 +28,7 @@ interface FoldProps<Environment, Thread> {
   readonly iconSubtleColor: ColorValue;
 }
 
-/** A message from another Cell, folded to one line: Stemcells' mark, Cell Mail, its sender. */
+/** A message from another Cell, folded to one line: Stemcells' mark, "Mail from", its sender. */
 export function MailFold<Environment extends string, Thread extends string>(
   props: FoldProps<Environment, Thread> & {
     readonly fallback: ComponentType<FoldProps<Environment, Thread>>;
@@ -63,7 +63,7 @@ function SentMailFold(props: {
 }) {
   const aski = useIsAskiChat(props.sender);
   const name = aski ? "Aski" : cellNameOf(props.sender);
-  const lead = `${mailWord(aski)} from`;
+  const lead = `${MAIL} from`;
   const summary = bodyOf(props.summary, name);
   const stills = useCellStills(props.environmentId, aski ? NO_ONE : new Set([props.sender]));
   const toggle = () => {
@@ -182,4 +182,4 @@ function SenderPill(props: {
   );
 }
 
-const PILL = { gap: TEXT / 4, paddingHorizontal: 5, paddingVertical: 2, borderRadius: 6 } as const;
+const PILL = { gap: TEXT / 4, paddingVertical: 2 } as const;

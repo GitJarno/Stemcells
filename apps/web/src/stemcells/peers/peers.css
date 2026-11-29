@@ -59,7 +59,7 @@
   font-weight: 500;
 }
 
-/* "Cell Mail from Otter:", the colon against what comes before it. */
+/* "Mail from Otter:", the colon against what comes before it. */
 .sc-peer-colon {
   flex: none;
   margin-inline-start: -0.375rem;

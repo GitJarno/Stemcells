@@ -170,8 +170,8 @@ export function PlanRow(props: {
       >
         {state === null ? null : <RowField />}
         {sent ? (
-          <RowCell>
-            <CellMark cell={cell} forms={cardFormKey(threadId)} driver={facts?.driver} />
+          <RowCell points={1}>
+            <CellMark cell={cell} points={1} forms={cardFormKey(threadId)} driver={facts?.driver} />
           </RowCell>
         ) : null}
         {waiting && !fixed ? (

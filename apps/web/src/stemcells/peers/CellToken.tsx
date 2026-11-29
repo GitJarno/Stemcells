@@ -2,6 +2,7 @@
 // Another Cell a chat names: its Cell held still and its name as a token. A pause over it peeks at
 // what it's on; a click opens it beside the chat that named it, or brings it forward where it's
 // open, and its pane rings once.
+import { bodyLift } from "../cell/look";
 import { VERDICTS } from "../needs/boardRows";
 import { useNeeds } from "../needs/stream";
 import type { Stage } from "../needs/wire";
@@ -97,7 +98,11 @@ export function CellToken(props: {
 
 function TokenFace(props: { cell: CellRef; points: number }) {
   return (
-    <span className="sc-cell-token-face" aria-hidden>
+    <span
+      className="sc-cell-token-face"
+      aria-hidden
+      style={{ translate: `0 ${-bodyLift(props.points)}px` }}
+    >
       <CellMini
         environmentId={props.cell.environmentId}
         threadId={props.cell.threadId}

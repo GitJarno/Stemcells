@@ -17,12 +17,12 @@ describe("what a chat calls another", () => {
     );
   });
 
-  it("calls a send Cell Mail, to whom, with its gist", () => {
+  it("calls a send Mail, to whom, with its gist", () => {
     expect(sentLabel({ to: "thread-1", text: "Can I take 0043? It's next." })).toBe(
-      `Cell Mail to ${cellNameOf("thread-1")}: Can I take 0043?`,
+      `Mail to ${cellNameOf("thread-1")}: Can I take 0043?`,
     );
     expect(sentLabel({ to: "thread-1", text: "Took 0044.\nDetails…" })).toBe(
-      `Cell Mail to ${cellNameOf("thread-1")}: Took 0044.`,
+      `Mail to ${cellNameOf("thread-1")}: Took 0044.`,
     );
   });
 });

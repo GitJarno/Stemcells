@@ -777,7 +777,7 @@ function CellLine(props: {
     >
       <div data-cells-row-fold="">
         <div {...rowPlateProps({ light, onOpen })} data-cells-lines="">
-          <RowCell>
+          <RowCell points={ROW_POINTS}>
             <CellMark cell={ref} points={ROW_POINTS} forms={born !== null} driver={born?.driver} />
           </RowCell>
           <span data-cells-row-lines="">

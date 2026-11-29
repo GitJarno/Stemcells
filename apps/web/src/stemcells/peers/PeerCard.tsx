@@ -2,7 +2,7 @@
 import { Undo2Icon } from "lucide-react";
 import { use, useState } from "react";
 
-import { mailWord } from "../../../../../stemcells/words/cellMail.ts";
+import { MAIL } from "../../../../../stemcells/words/cellMail.ts";
 import { SubcellMark } from "../cell/SubcellMark";
 import {
   ChatMarkdown,
@@ -49,7 +49,7 @@ export function PeerCard(props: { readonly row: MessageRow; readonly sender: Sen
   // A Cell elsewhere goes by the name its frame gave it: its own tab's.
   const name = sender.machine === null ? peerNameOf(sender.cell, shell) : cellNameOf(sender.cell);
   const aski = sender.machine === null && isAskiChat(sender.cell, shell);
-  const mail = `${mailWord(aski)} from`;
+  const mail = `${MAIL} from`;
   const note = usePeerNote(message.id) ?? { kind: "says" as const, answers: null, answered: false };
   const text = bodyOf(message.text, name);
   const { ref: contentRef, tallEnough: long } = useTallEnoughToFold(text.trim().length > 0);
