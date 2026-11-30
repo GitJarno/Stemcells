@@ -26,6 +26,7 @@ export type Choice =
   | { readonly kind: "goAhead" }
   | { readonly kind: "didIt" }
   | { readonly kind: "nothingToDo" }
+  | { readonly kind: "skip" }
   | { readonly kind: "nudge" }
   | { readonly kind: "stopAndReply" }
   | { readonly kind: "wait" }
@@ -188,6 +189,16 @@ const nothingToDo = option(
   "Nothing to do",
   { kind: "nothingToDo" },
   { consequence: "The Cell sleeps. Nothing is sent." },
+);
+/**
+ * The chat's own way past its ask, in Nothing to do's place: the ask leaves every screen and
+ * its Cell stays as it is, awake, its pane open. Its next run asks afresh.
+ */
+export const SKIP: CardOption = option(
+  "skip",
+  "Skip",
+  { kind: "skip" },
+  { consequence: "Clears the ask. The Cell stays awake, and nothing is sent." },
 );
 const reply = (placeholder: string) =>
   option("reply", "Reply…", { kind: "reply" }, { words: placeholder });

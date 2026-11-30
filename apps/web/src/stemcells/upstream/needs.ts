@@ -28,7 +28,7 @@ import { useNowMinute } from "~/hooks/useNowMinute";
 import { resolvePrimaryEnvironmentHttpUrl } from "~/environments/primary";
 import { readDesktopPrimaryBearerToken } from "~/environments/primary/desktopAuth";
 import { newMessageId } from "~/lib/utils";
-import { buildPlanMessage } from "../needs/actions";
+import { buildPlanMessage, SKIP_PATH } from "../needs/actions";
 import { appAtomRegistry } from "~/rpc/atomRegistry";
 import { readThreadShell, useProject } from "~/state/entities";
 import { environmentPresentations, environmentSummaries } from "~/state/presentation";
@@ -41,6 +41,7 @@ import { selectionOnAccount } from "./accountSelection";
 import { requestMachine } from "./machineRequest";
 import { repositoryUrlOf } from "../needs/inline";
 import { markHandSettle, unmarkHandSettle } from "../tabs/handSettles";
+import { postToPrimary } from "./limitResume";
 
 export type ApprovalDecision = ProviderApprovalDecision;
 export { usePrimaryEnvironmentId } from "~/state/environments";
@@ -254,6 +255,12 @@ export async function sendThreadCommand(
       if (!outcome.ok) unmarkHandSettle(thread);
       return outcome;
     }
+    case "skip":
+      return postToPrimary(SKIP_PATH, { key: command.key }).then(
+        (response): CommandOutcome =>
+          response.ok ? { ok: true } : { ok: false, why: "Couldn't skip it." },
+        (): CommandOutcome => ({ ok: false, why: "Not connected to this Mac's server." }),
+      );
   }
 }
 

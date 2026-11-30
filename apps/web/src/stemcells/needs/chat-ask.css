@@ -21,11 +21,19 @@
     forwards;
 }
 
+/* The headline leads; what the ask is and its age stand at the right of its first line. */
+[data-chat-ask-head] {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sc-space-md);
+}
 [data-chat-ask-kicker] {
   display: flex;
+  flex: none;
   align-items: center;
   gap: var(--sc-space-sm);
-  min-height: 1.5rem;
+  min-height: 1.25rem;
+  margin-inline-start: auto;
   color: var(--sc-dim);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
@@ -49,6 +57,8 @@
 
 [data-chat-ask-headline] {
   display: -webkit-box;
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   font-weight: 500;
   -webkit-box-orient: vertical;

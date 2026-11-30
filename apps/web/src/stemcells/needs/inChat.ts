@@ -58,14 +58,20 @@ function quotesOf(need: Need): ReadonlyArray<{ kind: AskPassage["kind"]; words: 
   return [{ kind: "ask", words: [asked?.ask ?? prose.text] }];
 }
 
+const unlinked = (words: string) => words.replace(/\[([^\]\n]+)\]\((?:<[^>\n]+>|[^)\s]+)\)/g, "$1");
+
 /** The passages of `text` the ask quotes, in reading order; each the last place its words stand. */
 export function askPassagesIn(need: Need, text: string): ReadonlyArray<AskPassage> {
   const found: AskPassage[] = [];
   for (const { kind, words } of quotesOf(need))
     words.forEach((each, index) => {
-      const quote = each.trim();
-      const start = quote === "" ? -1 : text.lastIndexOf(quote);
-      if (start >= 0) found.push({ kind, index, start, end: start + quote.length });
+      // A step the server linked to what the reply showed reads in the reply unlinked.
+      const quote = [each.trim(), unlinked(each.trim())].find(
+        (words) => words !== "" && text.includes(words),
+      );
+      if (quote === undefined) return;
+      const start = text.lastIndexOf(quote);
+      found.push({ kind, index, start, end: start + quote.length });
     });
   return found.sort((a, b) => a.start - b.start);
 }

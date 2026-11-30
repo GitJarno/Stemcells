@@ -48,3 +48,31 @@ export const makeLedgerFile = Effect.gen(function* () {
 
   return { load, save };
 });
+
+const Skips = Schema.Array(Schema.String);
+const decodeSkips = Schema.decodeUnknownEffect(Schema.fromJsonString(Skips));
+const encodeSkips = Schema.encodeEffect(Schema.fromJsonString(Skips));
+
+/** The asks the person skipped, by key, `skips.json` beside the ledger: the needs list leaves them out. */
+export const makeSkipsFile = Effect.gen(function* () {
+  const config = yield* ServerConfig.ServerConfig;
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const folder = path.join(config.stateDir, "stemcells");
+  const file = path.join(folder, "skips.json");
+
+  const load = fs.readFileString(file).pipe(
+    Effect.flatMap(decodeSkips),
+    Effect.orElseSucceed((): ReadonlyArray<string> => []),
+  );
+  const save = Effect.fn("UpstreamAsks.saveSkips")(
+    function* (keys: ReadonlyArray<string>) {
+      yield* fs.makeDirectory(folder, { recursive: true });
+      const temporary = `${file}.tmp`;
+      yield* fs.writeFileString(temporary, yield* encodeSkips(keys));
+      yield* fs.rename(temporary, file);
+    },
+    Effect.catchCause((cause) => Effect.logWarning("Couldn't keep the skipped asks", cause)),
+  );
+  return { load, save };
+});

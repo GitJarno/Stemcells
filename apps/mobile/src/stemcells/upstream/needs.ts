@@ -26,7 +26,8 @@ import { appAtomRegistry } from "../../state/atom-registry";
 import { readEnvironmentScope } from "../../state/session";
 import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 import { useQuietThreadStructure } from "../../state/use-thread-detail";
-import { buildPlanMessage, type ChatMessage, type ThreadCommand } from "../line/kit";
+import { buildPlanMessage, type ChatMessage, SKIP_PATH, type ThreadCommand } from "../line/kit";
+import { askMachine } from "./machines";
 
 export { Toast } from "../../components/ui/Toast";
 export * as Dialog from "../../components/ui/Dialog";
@@ -162,6 +163,16 @@ export async function sendThreadCommand(
       });
     case "settle":
       return run(threadEnvironment.settle, { environmentId, input: { threadId } });
+    case "skip":
+      return askMachine(environmentId, SKIP_PATH, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ key: command.key }),
+      }).then(
+        (response): CommandOutcome =>
+          response?.ok === true ? { ok: true } : { ok: false, why: "Couldn't skip it." },
+        (): CommandOutcome => ({ ok: false, why: "Couldn't reach the Mac." }),
+      );
   }
 }
 

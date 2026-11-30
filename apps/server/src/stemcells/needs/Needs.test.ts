@@ -234,6 +234,47 @@ it.effect(
 );
 
 it.effect(
+  "drops a skipped ask on every screen, leaves its Cell awake, and asks again next run",
+  () =>
+    Effect.scoped(
+      Effect.gen(function* () {
+        yield* TestClock.setTime(NOW);
+        const fake = yield* fakeSource;
+        fake.put(shellFixture({ id: "floof" }));
+        fake.replies.set("floof", "The fix is in.\n\nWant me to push it?");
+        fake.put(asking("bongo", MINUTE));
+        let kept: ReadonlyArray<string> = [];
+        const file = {
+          load: Effect.sync(() => kept),
+          save: (keys: ReadonlyArray<string>) => Effect.sync(() => void (kept = keys)),
+        };
+        const needs = yield* make(fake.source, file);
+        const key = (yield* needs.list).needs.find((need) => need.threadId === "floof")!.key;
+
+        yield* needs.skip(key);
+        const after = yield* listWhere(needs.changes, (list) => list.needs.length === 1);
+        assert.deepStrictEqual(numbered(after), ["2 bongo"]);
+        const floof = after.cells.find((cell) => cell.threadId === "floof");
+        assert.strictEqual(floof?.stage, "done");
+        assert.deepStrictEqual(kept, [key]);
+
+        // A restart reads the skip back.
+        const cells = (list: NeedsList) => list.needs.map((need) => need.threadId);
+        const restarted = yield* Effect.scoped(
+          Effect.flatMap(make(fake.source, file), (n) => n.list),
+        );
+        assert.deepStrictEqual(cells(restarted), ["bongo"]);
+
+        // Its next run's ask is a new one.
+        fake.put(shellFixture({ id: "floof", latestRunId: runId("run-2") }));
+        yield* fake.announce("floof");
+        const next = yield* listWhere(needs.changes, (list) => list.needs.length === 2);
+        assert.deepStrictEqual(cells(next), ["bongo", "floof"]);
+      }),
+    ),
+);
+
+it.effect(
   "marks a run quiet past 12 minutes as stuck, and clears it at the next sign of life",
   () =>
     Effect.scoped(

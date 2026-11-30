@@ -14,13 +14,13 @@ const buttonsOf = (need: ReturnType<typeof needFixture>) => {
 };
 
 describe("the ask's buttons", () => {
-  it("leave words to the composer, and the first never settles the Cell", () => {
+  it("leave words to the composer, skip rather than sleep, and never put Skip first", () => {
     expect(
       buttonsOf(needFixture({ kind: "prose", prose: proseFixture("question", "Which one?") })),
-    ).toEqual({ primary: null, rest: ["Nothing to do"], notNow: "later" });
+    ).toEqual({ primary: null, rest: ["Skip"], notNow: "later" });
     expect(
       buttonsOf(needFixture({ kind: "prose", prose: proseFixture("offer", "Shall I go on?") })),
-    ).toEqual({ primary: "Go ahead", rest: ["Nothing to do"], notNow: "later" });
+    ).toEqual({ primary: "Go ahead", rest: ["Skip"], notNow: "later" });
   });
 
   it("offer Not now only where the card has a Later", () => {

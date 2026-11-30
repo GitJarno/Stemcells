@@ -129,16 +129,18 @@ function InlineAsk(props: AskProps & { disk: DiskFailure; freeSpace: (() => void
         if (props.leaving && event.target === event.currentTarget) props.onLeft();
       }}
     >
-      <div data-chat-ask-kicker="">
-        <StatusIcon status={status} />
-        <span>
-          {STATUS_WORDS[status]} · {compactAge(need.since, now)}
-        </span>
-      </div>
-      <div data-chat-ask-headline="">
-        <Jump to={jump(headline, 0, true)} kind={headline}>
-          <Words text={card.headline} cell={ref} repo={repo} />
-        </Jump>
+      <div data-chat-ask-head="">
+        <div data-chat-ask-headline="">
+          <Jump to={jump(headline, 0, true)} kind={headline}>
+            <Words text={card.headline} cell={ref} repo={repo} />
+          </Jump>
+        </div>
+        <div data-chat-ask-kicker="">
+          <StatusIcon status={status} />
+          <span>
+            {STATUS_WORDS[status]} · {compactAge(need.since, now)}
+          </span>
+        </div>
       </div>
       {steps.length > 0 ? (
         <ol data-chat-ask-steps="">

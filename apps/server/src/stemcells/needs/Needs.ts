@@ -7,9 +7,11 @@ import * as Effect from "effect/Effect";
 import * as Equal from "effect/Equal";
 import * as Layer from "effect/Layer";
 import * as Option from "effect/Option";
+import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 
+import * as UpstreamAsks from "../upstream/asks.ts";
 import * as UpstreamNeeds from "../upstream/needs.ts";
 import { leadOf } from "./brief.ts";
 import { stopOf, type Stop } from "../../../../../stemcells/closeOut/closeOut.ts";
@@ -61,6 +63,8 @@ export class Needs extends Context.Service<
     readonly list: Effect.Effect<NeedsList>;
     /** The list now, then the whole list again each time it changes. */
     readonly changes: Stream.Stream<NeedsList>;
+    /** Takes an ask off the list and leaves its Cell as it is, awake; its next run asks afresh. */
+    readonly skip: (key: string) => Effect.Effect<void>;
   }
 >()("t3/stemcells/needs/Needs") {}
 
@@ -79,8 +83,20 @@ const ABSENCE_MS = 3 * 60 * 1000;
 const SETTLES_KEPT_MS = 24 * 60 * 60 * 1000;
 /** A bound on what each list carries: a busy day's settles fit well under it. */
 const SETTLES_HELD = 200;
+/** Skipped asks kept: a key names one run's ask, so only the latest few ever still match. */
+const SKIPS_HELD = 500;
 
-export const make = Effect.fn("Needs.make")(function* (source: UpstreamNeeds.NeedsSource) {
+/** Where the skipped asks' keys are kept across restarts. */
+export interface SkipsFile {
+  readonly load: Effect.Effect<ReadonlyArray<string>>;
+  readonly save: (keys: ReadonlyArray<string>) => Effect.Effect<void>;
+}
+const UNKEPT: SkipsFile = { load: Effect.succeed([]), save: () => Effect.void };
+
+export const make = Effect.fn("Needs.make")(function* (
+  source: UpstreamNeeds.NeedsSource,
+  skipsFile: SkipsFile = UNKEPT,
+) {
   const latest = yield* SubscriptionRef.make<NeedsList | null>(null);
   const shells = new Map<string, UpstreamNeeds.Shell>();
   const details = new Map<string, NeedDetail>();
@@ -90,6 +106,9 @@ export const make = Effect.fn("Needs.make")(function* (source: UpstreamNeeds.Nee
   let settles: ReadonlyArray<{ readonly threadId: string; readonly at: number }> = [];
   let numbering = EMPTY_NUMBERING;
   let sent: NeedsList | null = null;
+  let skipped = new Set(yield* skipsFile.load);
+  /** A skip asks the follow loop for a new list, so lists are only ever made one at a time. */
+  const skipsChanged = yield* Queue.sliding<void>(1);
 
   // A card's detail is read once. A miss (answered meanwhile, or unreadable)
   // is read again next time, until the shell says the ask is gone.
@@ -161,7 +180,9 @@ export const make = Effect.fn("Needs.make")(function* (source: UpstreamNeeds.Nee
       (signal) => Effect.map(detailOf(signal), (detail) => ({ signal, detail })),
       { concurrency: READS },
     );
-    const kept = read.filter(({ signal, detail }) => isNeed(signal, detail, now));
+    const kept = read.filter(
+      ({ signal, detail }) => isNeed(signal, detail, now) && !skipped.has(signal.key),
+    );
     numbering = renumber(
       numbering,
       kept.map(({ signal }) => signal),
@@ -230,7 +251,10 @@ export const make = Effect.fn("Needs.make")(function* (source: UpstreamNeeds.Nee
     yield* publish;
     yield* Stream.merge(
       source.changedThreads(snapshot.sequence),
-      Stream.map(Stream.tick(TIME_CHECK), () => []),
+      Stream.merge(
+        Stream.map(Stream.tick(TIME_CHECK), () => []),
+        Stream.map(Stream.fromQueue(skipsChanged), () => []),
+      ),
     ).pipe(
       Stream.runForEach((changed) =>
         Effect.gen(function* () {
@@ -285,7 +309,19 @@ export const make = Effect.fn("Needs.make")(function* (source: UpstreamNeeds.Nee
   const list = Stream.runHead(changes).pipe(
     Effect.map(Option.getOrElse((): NeedsList => ({ needs: [], later: [], cells: [] }))),
   );
-  return Needs.of({ list, changes });
+  const skip = Effect.fn("Needs.skip")(function* (key: string) {
+    if (skipped.has(key)) return;
+    skipped = new Set([...skipped, key].slice(-SKIPS_HELD));
+    yield* skipsFile.save([...skipped]);
+    yield* Queue.offer(skipsChanged, undefined);
+  });
+  return Needs.of({ list, changes, skip });
 });
 
-export const layer = Layer.effect(Needs, Effect.flatMap(UpstreamNeeds.makeNeedsSource, make));
+export const layer = Layer.effect(
+  Needs,
+  Effect.gen(function* () {
+    const source = yield* UpstreamNeeds.makeNeedsSource;
+    return yield* make(source, yield* UpstreamAsks.makeSkipsFile);
+  }),
+);
