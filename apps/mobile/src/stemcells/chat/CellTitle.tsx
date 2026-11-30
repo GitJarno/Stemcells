@@ -145,10 +145,12 @@ function Title(props: {
   const [left, setLeft] = useState<number | null | undefined>(undefined);
   const placed = useRef<ViewInstance>(null);
   const measuring = useRef<() => void>(undefined);
+  const start = row?.glassStart;
   const capsule = Math.max(
     height,
-    left == null || row === null ? width - buttons - 2 * GAP : row.glassStart - GAP - left,
+    left == null || start == null ? width - buttons - 2 * GAP : start - GAP - left,
   );
+  const shown = left !== undefined && (row === null || start !== undefined);
   // What it draws, its hat to its feet, centred: its box keeps room over its head for the tallest hat.
   const boxTop = (height - CELL.height) / 2 - (drawnTop(look) * POINTS) / 2;
   const badge = badgeOn(boxTop, height);
@@ -184,10 +186,13 @@ function Title(props: {
     <View
       ref={placed}
       pointerEvents="box-none"
-      style={{ width, height, opacity: left === undefined ? 0 : 1 }}
+      style={{ width, height, opacity: shown ? 1 : 0 }}
       onLayout={() => {
         measuring.current?.();
-        measuring.current = measureSettled(() => placed.current, setLeft);
+        measuring.current = measureSettled(
+          () => placed.current,
+          (at) => setLeft(at?.x ?? null),
+        );
       }}
     >
       <View

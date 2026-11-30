@@ -24,7 +24,11 @@ export const ChatHeaderContext = createContext<{
  */
 export interface ChatRow {
   readonly width: number;
-  readonly glassStart: number;
+  /**
+   * Where the bar's glass after the title begins in the window: undefined while the chat's screen
+   * is measured, null if it can't be.
+   */
+  readonly glassStart: number | null | undefined;
   readonly glass: number;
 }
 
@@ -62,20 +66,21 @@ export function barGlass(device: DeviceType): { readonly button: number; readonl
  */
 export function glassStart(bar: {
   readonly metrics: NativeLayoutMetrics;
-  /** The window's width, and an inspector's column beside the chat's. */
-  readonly window: number;
-  readonly inspector: number;
+  /**
+   * The chat's screen in the window, measured: its column stands wherever the home, an inspector
+   * or the Duo's vertical bar leaves it.
+   */
+  readonly screen: { readonly x: number; readonly width: number };
   readonly device: DeviceType;
   readonly code: boolean;
   readonly ring: boolean;
 }): number {
-  const { metrics, device } = bar;
-  const besideBar = metrics.verticalBarEdge === "right";
-  const right = besideBar ? metrics.width : bar.window - bar.inspector;
-  const margin = besideBar ? 0 : device === "pad" ? 10 : isDuoDevice(device) ? 20 : 16;
+  const { metrics, device, screen } = bar;
+  const margin =
+    metrics.verticalBarEdge === "right" ? 0 : device === "pad" ? 10 : isDuoDevice(device) ? 20 : 16;
   const { button, shared } = barGlass(device);
   const glass = bar.code && bar.ring ? shared : (bar.code ? button : 0) + (bar.ring ? button : 0);
-  return right - (deriveSharedTopBand(metrics)?.right ?? 0) - margin - glass;
+  return screen.x + screen.width - (deriveSharedTopBand(metrics)?.right ?? 0) - margin - glass;
 }
 
 /**
