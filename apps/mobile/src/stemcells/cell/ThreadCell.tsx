@@ -12,6 +12,7 @@ import {
 import { CellFigure } from "./CellFigure";
 import { CellModelFigure } from "./CellModelFigure";
 import { useCellModelOn } from "./modelPreview";
+import type { Notch } from "./notch";
 import { faceOf, faceTurnsAt } from "./mood";
 import { useCellLook } from "./roster";
 
@@ -43,6 +44,8 @@ export function ThreadCell(props: {
   readonly held?: boolean;
   /** It heads its chat: drawn from its model while that preview is on (`modelPreview.ts`). */
   readonly stage?: boolean;
+  /** Cut around a mark that stands over it (`notch.tsx`). */
+  readonly notch?: Notch;
 }) {
   const { thread } = props;
   const driver = useDriverOf(thread);
@@ -78,6 +81,7 @@ export function ThreadCell(props: {
         look={look}
         points={props.points}
         held={props.held}
+        notch={props.notch}
       />
     );
   return (
@@ -93,6 +97,7 @@ export function ThreadCell(props: {
       formingFrom={props.formingFrom}
       held={props.held}
       landedAt={landedAt}
+      notch={props.notch}
     />
   );
 }

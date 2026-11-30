@@ -10,6 +10,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { now, onBeat } from "./clock";
 import { type Drawing, drawingOfSprite } from "./figure";
+import { type Notch, Notched } from "./notch";
 import {
   type Act,
   actOf,
@@ -96,6 +97,8 @@ export function CellModelFigure(props: {
   readonly points?: number | undefined;
   /** Out of sight: it stands in its act's telling pose and reads no clock. */
   readonly held?: boolean | undefined;
+  /** Cut around a mark that stands over it (`notch.tsx`). */
+  readonly notch?: Notch | undefined;
 }) {
   const { name } = props;
   const points = props.points ?? 2;
@@ -157,14 +160,22 @@ export function CellModelFigure(props: {
             top: -MARGIN.y * points - (drawing.height - VIEW.rows) * cell,
           }}
         >
-          {drawing.inks.map((ink) => (
-            <Path
-              key={`${ink.fill}${ink.opacity}`}
-              d={ink.d}
-              fill={ink.fill}
-              fillOpacity={ink.opacity}
-            />
-          ))}
+          <Notched
+            notch={props.notch}
+            width={drawing.width}
+            height={drawing.height}
+            box={{ x: MARGIN.x * 2, y: MARGIN.y * 2 + drawing.height - VIEW.rows }}
+            unit={cell}
+          >
+            {drawing.inks.map((ink) => (
+              <Path
+                key={`${ink.fill}${ink.opacity}`}
+                d={ink.d}
+                fill={ink.fill}
+                fillOpacity={ink.opacity}
+              />
+            ))}
+          </Notched>
         </Svg>
       )}
     </View>

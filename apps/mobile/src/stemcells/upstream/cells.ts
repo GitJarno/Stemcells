@@ -18,6 +18,7 @@ export { AppText } from "../../components/ui/AppText";
 export { useProject } from "../../state/entities";
 export { SymbolView } from "../../components/ui/AppSymbol";
 export { HeaderItemsWidthContext } from "../../native/header-items-width";
+export { GlassSurface } from "../../components/ui/GlassSurface";
 export { ProviderIcon } from "../../components/ProviderIcon";
 export { PullRequestGlyph } from "../../features/pull-requests/pullRequestGlyphs";
 export { pullRequestStatus } from "../../features/pull-requests/pullRequestStatus";
