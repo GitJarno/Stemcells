@@ -130,7 +130,7 @@ export function PhoneSettings() {
       <SettingsRow
         id="aski-push-key"
         title="Apple push key"
-        description="When a Cell has waited on you two minutes and nobody is at this Mac, your phone hears of it, straight from Apple with your own APNs key (Apple Developer › Keys). Only your phone can read a push."
+        description="When a Cell has waited on you two minutes and nobody is at this Mac, it tells your phone through Apple, with your own APNs key (Apple Developer › Keys). Only your phone can read what a push says."
         status={key === null ? "No key yet." : `Key ${key.keyId}, team ${key.teamId}`}
         control={
           key === null ? (
