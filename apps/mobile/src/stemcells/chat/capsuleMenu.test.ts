@@ -1,0 +1,51 @@
+import { expect, it } from "vite-plus/test";
+
+import { cellMenuActions, type CellMenuState } from "./capsuleMenu";
+
+const awake: CellMenuState = {
+  asleep: null,
+  sleeps: true,
+  snoozable: true,
+  pins: true,
+  pinned: false,
+};
+const presets = [{ id: "1h", label: "In an hour", whenLabel: "15:00" }];
+
+/** Each section's actions by id, a submenu's after a colon. */
+function ids(state: CellMenuState) {
+  return cellMenuActions(state, presets).map((section) =>
+    (section.subactions ?? []).map((action) =>
+      action.subactions === undefined
+        ? action.id
+        : `${action.id}: ${action.subactions.map((sub) => sub.id).join(" ")}`,
+    ),
+  );
+}
+
+it.each([
+  [
+    "an awake Cell sleeps or snoozes, then is renamed or pinned",
+    awake,
+    [
+      ["sleep", "snooze: snooze:1h snooze:custom"],
+      ["rename", "pin"],
+    ],
+  ],
+  ["an asleep Cell only wakes", { ...awake, asleep: "settled" }, [["wake"], ["rename", "pin"]]],
+  ["a snoozed Cell wakes too", { ...awake, asleep: "snoozed" }, [["wake"], ["rename", "pin"]]],
+  [
+    "a pinned Cell unpins",
+    { ...awake, pinned: true },
+    [
+      ["sleep", expect.any(String)],
+      ["rename", "unpin"],
+    ],
+  ],
+  [
+    "a machine that neither sleeps, snoozes nor pins its Cells leaves renaming",
+    { ...awake, sleeps: false, snoozable: false, pins: false },
+    [["rename"]],
+  ],
+] as const)("%s", (_, state, expected) => {
+  expect(ids(state)).toEqual(expected);
+});

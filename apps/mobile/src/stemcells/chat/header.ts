@@ -1,6 +1,11 @@
 import { createContext, useSyncExternalStore } from "react";
 
-import { deriveSharedTopBand, type NativeLayoutMetrics } from "../upstream/reservedRegions";
+import {
+  deriveSharedTopBand,
+  type DeviceType,
+  isDuoDevice,
+  type NativeLayoutMetrics,
+} from "../upstream/reservedRegions";
 
 /**
  * The chat whose header a bar draws, from `ThreadHeader`'s substitute to `AppBar`'s: `titled`
@@ -12,27 +17,65 @@ export const ChatHeaderContext = createContext<{
 } | null>(null);
 
 /**
- * Each chat's column width, handed from its bar, which stands in the column, to its title, which
- * the native bar renders outside it. Kept out of the header's options, so a column resized by the
- * inspector's divider redraws the title alone.
+ * Each chat's title row, handed from its bar, which stands in the column, to its title, which the
+ * native bar renders outside it: the row's width, where in the window the bar's glass after the
+ * title begins, and how tall the bar's glass stands. Kept out of the header's options, so a
+ * column resized by the inspector's divider redraws the title alone.
  */
-const widths = new Map<string, number>();
+export interface ChatRow {
+  readonly width: number;
+  readonly glassStart: number;
+  readonly glass: number;
+}
+
+const rows = new Map<string, ChatRow>();
 const listeners = new Set<() => void>();
 
-export function setColumnWidth(threadId: string, width: number | null): void {
-  if (width === null) widths.delete(threadId);
-  else widths.set(threadId, width);
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+
+export function setChatRow(threadId: string, row: ChatRow | null): void {
+  if (row === null) rows.delete(threadId);
+  else rows.set(threadId, row);
   for (const listener of listeners) listener();
 }
 
-export function useColumnWidth(threadId: string): number | null {
-  return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => void listeners.delete(listener);
-    },
-    () => widths.get(threadId) ?? null,
-  );
+export function useChatRow(threadId: string): ChatRow | null {
+  return useSyncExternalStore(subscribe, () => rows.get(threadId) ?? null);
+}
+
+/**
+ * The bar's glass (measured, iOS 27): a button, square, and the Code menu and the plan ring
+ * sharing one glass. The Duo's stand taller.
+ */
+export function barGlass(device: DeviceType): { readonly button: number; readonly shared: number } {
+  return isDuoDevice(device) ? { button: 48, shared: 106 } : { button: 44, shared: 102 };
+}
+
+/**
+ * Where a chat's bar begins its glass after the title, in the window, as UIKit lays it out
+ * (measured, iOS 27): a margin from the column's edge, 16 on a phone and 10 on an iPad, and
+ * none where the Duo's vertical bar stands beside the column. The bar only counts its buttons
+ * (`HeaderItemsWidthContext`), missing what rides the Duo's rail and what shares a glass.
+ */
+export function glassStart(bar: {
+  readonly metrics: NativeLayoutMetrics;
+  /** The window's width, and an inspector's column beside the chat's. */
+  readonly window: number;
+  readonly inspector: number;
+  readonly device: DeviceType;
+  readonly code: boolean;
+  readonly ring: boolean;
+}): number {
+  const { metrics, device } = bar;
+  const besideBar = metrics.verticalBarEdge === "right";
+  const right = besideBar ? metrics.width : bar.window - bar.inspector;
+  const margin = besideBar ? 0 : device === "pad" ? 10 : isDuoDevice(device) ? 20 : 16;
+  const { button, shared } = barGlass(device);
+  const glass = bar.code && bar.ring ? shared : (bar.code ? button : 0) + (bar.ring ? button : 0);
+  return right - (deriveSharedTopBand(metrics)?.right ?? 0) - margin - glass;
 }
 
 /**

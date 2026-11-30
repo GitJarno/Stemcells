@@ -4,6 +4,7 @@
 // other buttons ride its rail, and the messages scroll under the bar with no band behind it.
 import { useIsFocused } from "@react-navigation/native";
 import { cloneElement, use, useLayoutEffect } from "react";
+import { useWindowDimensions } from "react-native";
 
 import * as Upstream from "../../../components/ui/AppBar";
 import { createNativeHeaderMenu } from "../../../components/ui/nativeHeaderMenu.ios";
@@ -12,11 +13,17 @@ import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
 } from "../../../features/layout/adaptive-workspace-context";
-import { useNativeColumnLayoutMetrics } from "../../../native/native-layout-metrics";
+import { useDeviceType, useNativeColumnLayoutMetrics } from "../../../native/native-layout-metrics";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { CellTitle } from "../../chat/CellTitle";
 import { codeMenu } from "../../chat/code";
-import { ChatHeaderContext, setColumnWidth, titleRowWidth } from "../../chat/header";
+import {
+  barGlass,
+  ChatHeaderContext,
+  glassStart,
+  setChatRow,
+  titleRowWidth,
+} from "../../chat/header";
 import { NO_HEADER_BAND } from "../../edge/headerEdge";
 import { PlanRing } from "../../limits/PlanRing";
 import { useHasLimits } from "../limits";
@@ -47,19 +54,38 @@ function ChatBar(
   },
 ) {
   const { threadId, titled, ...bar } = props;
-  const width = titleRowWidth(useNativeColumnLayoutMetrics());
-  const { layout } = useAdaptiveWorkspaceLayout();
+  const metrics = useNativeColumnLayoutMetrics();
+  const device = useDeviceType();
+  const { width: window } = useWindowDimensions();
+  const { layout, nativeInspectorWidth } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
   const onTop = useIsFocused();
   const hasLimits = useHasLimits();
   // The home stands in the column beside this one, not floating over it, and no page covers it.
   const besideHome = layout.variant === "expanded" && panes.primarySidebarVisible && onTop;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hands the title row's width to the title the native bar renders outside the column.
-  useLayoutEffect(() => {
-    setColumnWidth(threadId, width);
-    return () => setColumnWidth(threadId, null);
-  }, [threadId, width]);
   const code = codeMenu(bar.actions ?? [], bar.menus ?? []);
+  const width = titleRowWidth(metrics);
+  const start =
+    metrics === null
+      ? null
+      : glassStart({
+          metrics,
+          window,
+          inspector:
+            layout.variant === "expanded" && panes.auxiliaryPaneVisible ? nativeInspectorWidth : 0,
+          device,
+          code: code !== null,
+          ring: hasLimits,
+        });
+  const glass = barGlass(device).button;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hands the title row to the title the native bar renders outside the column.
+  useLayoutEffect(() => {
+    setChatRow(
+      threadId,
+      width === null || start === null ? null : { width, glassStart: start, glass },
+    );
+    return () => setChatRow(threadId, null);
+  }, [threadId, width, start, glass]);
   // Over the page on every posture: left to UIKit, a menu rides the Duo's rail.
   const codeButton =
     code === null

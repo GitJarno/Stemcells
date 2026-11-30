@@ -44,6 +44,15 @@ export const ACTIVITY_WORDS = {
 export const SLEEP = "Sleep";
 export const WAKE = "Wake";
 
+/** What a Cell's capsule over its chat offers beside Sleep and Wake (`chat/CellMenu.tsx`). */
+export const CELL_MENU_WORDS = {
+  snooze: "Snooze",
+  custom: "Custom…",
+  rename: "Rename",
+  pin: "Pin",
+  unpin: "Unpin",
+} as const;
+
 export const EMPTY_WORDS = {
   needs: "Nothing needs you.",
   awake: "No Cells awake.",

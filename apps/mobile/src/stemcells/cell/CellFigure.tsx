@@ -12,6 +12,7 @@ import { never, now, onBeat } from "./clock";
 import { useComposed } from "./compose";
 import { drawFrame, type Drawing, drawingOf } from "./figure";
 import { formingAt } from "./forming";
+import { type Notch, Notched } from "./notch";
 import {
   type Activity,
   asksYou,
@@ -133,6 +134,8 @@ export function CellFigure(props: {
   readonly formingFrom?: number | undefined;
   /** When its last turn landed (ms since the epoch): a cheer seen as it happens plays from its first frame. */
   readonly landedAt?: number | undefined;
+  /** Cut around a mark that stands over it (`notch.tsx`). */
+  readonly notch?: Notch | undefined;
 }) {
   const points = props.points ?? 2;
   const { name, mood, activity } = props;
@@ -212,18 +215,26 @@ export function CellFigure(props: {
           viewBox={`0 0 ${drawing.width} ${drawing.height}`}
           style={{ position: "absolute", left: -MARGIN.x * points, top: -MARGIN.y * points }}
         >
-          {typeof shown === "string" ? (
-            <Glyphs glyph={shown} drawing={drawing} />
-          ) : (
-            drawing.inks.map((ink) => (
-              <Ink
-                key={`${ink.fill}${ink.opacity}`}
-                d={ink.d}
-                fill={ink.fill}
-                opacity={ink.opacity}
-              />
-            ))
-          )}
+          <Notched
+            notch={props.notch}
+            width={drawing.width}
+            height={drawing.height}
+            box={{ x: MARGIN.x * 2, y: MARGIN.y * 2 }}
+            unit={cell}
+          >
+            {typeof shown === "string" ? (
+              <Glyphs glyph={shown} drawing={drawing} />
+            ) : (
+              drawing.inks.map((ink) => (
+                <Ink
+                  key={`${ink.fill}${ink.opacity}`}
+                  d={ink.d}
+                  fill={ink.fill}
+                  opacity={ink.opacity}
+                />
+              ))
+            )}
+          </Notched>
         </Svg>
       )}
     </View>
