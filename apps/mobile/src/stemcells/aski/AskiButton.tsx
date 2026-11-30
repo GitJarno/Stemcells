@@ -1,12 +1,12 @@
 // Aski's button: a tap swaps the chat in front with Aski through it, as down a pipe; held, it
 // offers a fresh Aski, a new Cell, and the next Cell that asks. On the Duo's side rail it stands
-// over the rail's tabs on every screen, never among a header's buttons; over the composer
-// elsewhere. Mounted once (`Stack.tsx`, `stemcells/seams/mobile.md`).
+// over the rail's tabs on every screen; elsewhere in a chat's dock (`dock/askiDock.ts`) or over
+// the home's search field. Mounted once (`Stack.tsx`, `stemcells/seams/mobile.md`).
 
 import * as Haptics from "expo-haptics";
 import * as Linking from "expo-linking";
 import { AppState, Keyboard, Platform, Pressable, useWindowDimensions, View } from "react-native";
-import { Fragment, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
+import { Fragment, use, useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import Animated, { Easing, LinearTransition } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
@@ -22,6 +22,7 @@ import {
 import { placeOf } from "../../../../../stemcells/settings/places.ts";
 import { ASKI_BUTTON } from "../../../../../stemcells/words/aski.ts";
 import { ThreadCell } from "../cell/ThreadCell";
+import { DockItemSize, dockKey, useDockAski, useHasDock } from "../dock/askiDock";
 import { askiStandsIn } from "../home/copies";
 import { usePlansShown } from "../limits/sheet";
 import { useMachinesShown } from "../machines/sheet";
@@ -82,7 +83,8 @@ export function AskiButton(props: { readonly pathname: string; readonly routeNam
   const here = whereOf(props.routeName, props.pathname);
   const metrics = useNativeLayoutMetrics();
   const stands = askiStands(here, metrics, SIZE);
-  const Layer = railHolds(metrics, SIZE) ? Fragment : Above;
+  const railed = railHolds(metrics, SIZE);
+  const Layer = railed ? Fragment : Above;
   const near = useAskiChat(here?.kind === "cell" ? here.environmentId : null);
   const anywhere = useAskiChat(null);
   const aski = near ?? anywhere;
@@ -91,13 +93,13 @@ export function AskiButton(props: { readonly pathname: string; readonly routeNam
   const plansShown = usePlansShown();
   const machinesShown = useMachinesShown();
   const underSheet = plansShown || machinesShown;
-  return (
-    <Layer>
-      {!stands || aski === null || keyboardUp || underSheet ? null : (
-        <Button here={here} aski={aski} />
-      )}
-    </Layer>
-  );
+  const shows = stands && aski !== null && !keyboardUp && !underSheet;
+  // Over a chat, where no rail holds it, it stands in the chat's dock, drawn there.
+  const dockOf = !railed && here?.kind === "cell" ? dockKey(here) : null;
+  const dock = useHasDock(shows ? dockOf : null) ? dockOf : null;
+  const button = shows ? <Button here={here} aski={aski} /> : null;
+  useDockAski(dock === null || button === null ? null : { key: dock, button });
+  return <Layer>{dock === null ? button : null}</Layer>;
 }
 
 function Button(props: {
@@ -269,6 +271,10 @@ function Button(props: {
       openChat({ environmentId: next.environmentId, id: next.id });
   };
 
+  // In a chat's dock it takes the dock's size, its face drawn as at its own and scaled down.
+  const docked = use(DockItemSize);
+  const size = docked?.height ?? SIZE;
+
   return (
     <>
       <Place>
@@ -282,34 +288,40 @@ function Button(props: {
             accessibilityLabel={said}
             accessibilityHint={inAski ? undefined : ASKI_BUTTON.toAskiHint}
             onPress={turn}
-            hitSlop={6}
+            hitSlop={docked?.slop ?? 6}
           >
             <View>
               <GlassSurface
                 className="items-center justify-center rounded-full"
-                style={{ width: SIZE, height: SIZE }}
+                style={{ width: size, height: size }}
               >
                 {/* Copies measure this View: on iOS's glass, GlassSurface's ref is Expo's view, which can't measure. */}
                 <View
                   ref={inAski ? undefined : askiStandsIn}
                   className="items-center justify-center rounded-full"
-                  style={{ width: SIZE, height: SIZE }}
+                  style={{ width: size, height: size }}
                 >
-                  <Animated.View className="absolute items-center justify-center" style={onPipe}>
-                    {face === null ? (
-                      <AskiFigure height={30} ink={ink} ground={ground} />
-                    ) : faceShell !== null ? (
-                      <ThreadCell thread={faceShell} points={2} />
-                    ) : (
-                      <SymbolView name="house" size={20} tintColorClassName="accent-foreground" />
-                    )}
-                  </Animated.View>
+                  <View
+                    className="absolute items-center justify-center"
+                    style={size === SIZE ? undefined : { transform: [{ scale: size / SIZE }] }}
+                  >
+                    <Animated.View className="items-center justify-center" style={onPipe}>
+                      {face === null ? (
+                        <AskiFigure height={30} ink={ink} ground={ground} />
+                      ) : faceShell !== null ? (
+                        <ThreadCell thread={faceShell} points={2} />
+                      ) : (
+                        <SymbolView name="house" size={20} tintColorClassName="accent-foreground" />
+                      )}
+                    </Animated.View>
+                  </View>
                 </View>
               </GlassSurface>
               {dot ? (
                 <View
                   pointerEvents="none"
                   className="absolute right-0.5 top-0.5 size-3 rounded-full border-2 border-screen bg-foreground"
+                  style={size === SIZE ? undefined : { right: 0, top: 0, width: 9, height: 9 }}
                 />
               ) : null}
             </View>
@@ -320,8 +332,12 @@ function Button(props: {
   );
 }
 
-/** Where the button stands (`askiPlace`): over the side rail's tabs where the bars run down the side, else over the composer. */
+/** Where the button stands (`askiPlace`): over the side rail's tabs where the bars run down the side, else over the composer; in a chat's dock, where the dock puts it. */
 function Place(props: { readonly children: React.ReactNode }) {
+  return use(DockItemSize) === null ? <OverWindow>{props.children}</OverWindow> : props.children;
+}
+
+function OverWindow(props: { readonly children: React.ReactNode }) {
   const metrics = useNativeLayoutMetrics();
   const insets = useSafeAreaInsets();
   const window = useWindowDimensions();

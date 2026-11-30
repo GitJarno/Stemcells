@@ -592,6 +592,15 @@ library's dependency (above); the rest are substitutes:
   marker's substitute fades the edge into the ground instead
   (`edge/Scrim.tsx`), and a substitute of `ThreadComposer` fades the feed
   under the composer.
+- **The composer's dock.** A substitute of `floating-working-control`
+  stands what T3 floats centred over the composer (the jump to the end, the
+  device, browser, Subcells and queue pills, the status) in one row at the
+  composer's top right (`dock/Dock.tsx`), measured from upstream's composer
+  (`dock.contract.test.ts`). Aski's button, where no rail holds it, is drawn
+  in that row: the window's layer hands its button to the chat's dock
+  (`dock/askiDock.ts`), so it rides the chat's own keyboard and composer, which
+  a layer over the window can't follow. The Mac's jump to the end docks the
+  same way (`composer/endDock.css`).
 - **Cell words.** A substitute of `Dialog` (iOS; Android's stays T3's) says T3's
   alerts about a thread in Cell words: whole sentences, from a table
   (`cell/words.ts`), so a Cell's title quoted in one is never reworded, and one

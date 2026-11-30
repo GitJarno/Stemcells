@@ -30,6 +30,8 @@ const SUBSTITUTES = {
   "apps/mobile/src/features/browser/ThreadBrowserFloat.tsx": "ThreadBrowserFloat.tsx",
   // A Cell's name heads its chat, and the feed fades under the composer.
   "apps/mobile/src/features/threads/ThreadComposer.tsx": "ThreadComposer.tsx",
+  // What floats over the composer stands in one dock at its top right, with Aski's button.
+  "apps/mobile/src/features/threads/floating-working-control.tsx": "floating-working-control.tsx",
   // A send flies from where its words and pictures stood: probes over the editor, the tray and
   // the closed composer's thumbnails.
   "apps/mobile/src/components/ComposerEditor.tsx": "ComposerEditor.tsx",

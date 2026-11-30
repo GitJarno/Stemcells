@@ -338,6 +338,18 @@ const CASES: Readonly<Record<string, Case>> = {
       "apps/mobile/src/features/home/HomeRouteScreen.tsx": ["./HomeScreen", ["HomeScreen"]],
     },
   },
+  "apps/mobile/src/features/threads/floating-working-control.tsx": {
+    exports: view(
+      "apps/mobile/src/features/threads/floating-working-control.tsx",
+      "floating-working-control.tsx",
+    ),
+    importers: {
+      "apps/mobile/src/features/threads/ThreadDetailScreen.tsx": [
+        "./floating-working-control",
+        ["FLOATING_WORKING_CONTROL_COVERAGE", "FloatingWorkingControl"],
+      ],
+    },
+  },
   "apps/mobile/src/features/browser/browser-preview-button.tsx": {
     exports: view(
       "apps/mobile/src/features/browser/browser-preview-button.tsx",
@@ -899,6 +911,9 @@ describe("the phone's substitutes for upstream modules", () => {
     >();
     expectTypeOf<typeof import("./HomeScreen")>().toEqualTypeOf<
       typeof import("../../../features/home/HomeScreen")
+    >();
+    expectTypeOf<typeof import("./floating-working-control")>().toEqualTypeOf<
+      typeof import("../../../features/threads/floating-working-control")
     >();
     expectTypeOf<typeof import("./browser-preview-button")>().toEqualTypeOf<
       typeof import("../../../features/browser/browser-preview-button")
