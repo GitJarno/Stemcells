@@ -5,6 +5,7 @@ import {
   ChevronsLeftIcon,
   FolderPlusIcon,
   ListIcon,
+  MessageCircleQuestionIcon,
   MoonIcon,
   SearchIcon,
   SettingsIcon,
@@ -74,6 +75,7 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuTrigger,
+  observeResize,
   useSidebar,
 } from "../upstream/ui";
 import {
@@ -89,6 +91,7 @@ import { awakeWithPlanned } from "../../../../../stemcells/aski/planned.ts";
 import { type Arrival, cellsListed, useArrivals, useArrivalsComing } from "./arrivals";
 import { byRecent, type Launchable, rowStateOf, rowStatusOf } from "./awake";
 import { COLUMN_STAGES, useColumnStore, type ColumnStage } from "./column";
+import { stageForm } from "./stageForm";
 import { shows } from "./filter";
 import { Hops } from "./Hops";
 import { standingsOf, type Standings } from "./moves";
@@ -340,7 +343,7 @@ export function Cells() {
             ),
           }}
         />
-        <nav data-cells-stages="" aria-label="Stages">
+        <nav data-cells-stages="" aria-label="Stages" ref={fitStages}>
           <UndoLine />
           {COLUMN_STAGES.map((each) => (
             <StageRow
@@ -514,9 +517,31 @@ function ProjectFilter(props: {
 
 const ALL_PROJECTS = "";
 
+/** Each stage's mark: the person's turn, the day and the night, as the phone's. */
+const STAGE_ICONS = { needs: MessageCircleQuestionIcon, awake: SunIcon, asleep: MoonIcon } as const;
+
 /**
- * A stage's row at the foot: a label and a count, its mark in the stage's colour, as T3 marks a
- * thread's status; the open one is lit. Asleep counts too: how many have landed and been put away.
+ * Sets the stages' form (`stageForm.ts`) on their nav as their rows resize, before they paint. A
+ * word keeps its room in either form, so the rows measure the same both ways.
+ */
+function fitStages(nav: HTMLElement | null) {
+  if (nav === null) return;
+  const labels = [...nav.querySelectorAll("[data-cells-stage-label]")];
+  const words = labels.flatMap((label) => label.firstElementChild ?? []);
+  return observeResize([...labels, ...words], () => {
+    nav.dataset.form = stageForm(
+      labels.map((label) => ({
+        need: label.firstElementChild?.getBoundingClientRect().width ?? 0,
+        room: label.getBoundingClientRect().width,
+      })),
+    );
+  });
+}
+
+/**
+ * A stage's row at the foot: its icon in the stage's colour, as T3 marks a thread's status, its
+ * word and its count; the open one is lit. Asleep counts too: how many have landed and been put
+ * away. Where a word would truncate, the rows read their icons and counts.
  */
 function StageRow(props: {
   stage: ColumnStage;
@@ -527,6 +552,7 @@ function StageRow(props: {
   onOpen: () => void;
 }) {
   const held = props.held ?? 0;
+  const Icon = STAGE_ICONS[props.stage];
   return (
     <button
       type="button"
@@ -536,8 +562,12 @@ function StageRow(props: {
       aria-pressed={props.open}
       onClick={props.onOpen}
     >
-      <span data-cells-stage-mark="" aria-hidden />
-      <span data-cells-stage-label="">{STAGE_WORDS[props.stage]}</span>
+      <span data-cells-stage-mark="" aria-hidden>
+        <Icon />
+      </span>
+      <span data-cells-stage-label="">
+        <span>{STAGE_WORDS[props.stage]}</span>
+      </span>
       {held > 0 ? <span data-cells-stage-held="">{held} holding</span> : null}
       {/* A hop dives in here (Hops.tsx). */}
       <span data-cells-stage-count="">{props.count}</span>

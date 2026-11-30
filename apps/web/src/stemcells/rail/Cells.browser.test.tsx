@@ -555,6 +555,32 @@ describe("the column at another interface size", () => {
   });
 });
 
+describe("the stages in a column too narrow for their words", () => {
+  it("read their icons and counts, keep their names, and take their words back given room", async () => {
+    setup(null);
+    await using screen = await render(<Column />);
+    const nav = screen.getByRole("navigation", { name: "Stages" });
+    const frame = nav.element().closest("[data-stemcells-cells]")!.parentElement!;
+    const asleep = screen.getByRole("button", { name: /^Asleep\s*\d+$/ });
+    await expect.element(nav).toHaveAttribute("data-form", "words");
+
+    frame.style.width = "80px";
+    await expect.element(nav).toHaveAttribute("data-form", "icons");
+    const row = asleep.element();
+    await expect
+      .element(row.querySelector<HTMLElement>("[data-cells-stage-label]")!)
+      .toHaveStyle({ opacity: "0" });
+    await expect.element(row.querySelector<HTMLElement>("[data-cells-stage-count]")!).toBeVisible();
+    await expect
+      .element(row.querySelector<SVGElement>("[data-cells-stage-mark] svg")!)
+      .toBeVisible();
+    await expect.element(asleep).toBeInTheDocument();
+
+    frame.style.width = "288px";
+    await expect.element(nav).toHaveAttribute("data-form", "words");
+  });
+});
+
 describe("swiping the column", () => {
   it("turns its stages in the line's order, either way, and holds at the first", async () => {
     setup(null);

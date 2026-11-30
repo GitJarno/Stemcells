@@ -122,7 +122,7 @@ describe("the rail's undo toast", () => {
   it("shows while the rail does, or the column is hidden, off Settings and Usage, as upstream's ⌘Z claim does", () => {
     expect(railSource).toContain("useRailUndoNotice(open && lit === null);");
     expect(cellsSource).toContain("useRailUndoNotice(!open && lit === null);");
-    expect(cellsSource).toMatch(/<nav data-cells-stages="" aria-label="Stages">\s*<UndoLine \/>/);
+    expect(cellsSource).toMatch(/<nav data-cells-stages=""[^>]*>\s*<UndoLine \/>/);
     for (const path of [
       "/",
       "/env/thread",

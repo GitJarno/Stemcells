@@ -622,20 +622,34 @@
   box-shadow: inset 0 0 0 2px var(--sc-accent-ink);
   outline: none;
 }
-/* Each stage's mark, in its colour as T3 marks a thread's status. */
+/* Each stage's icon, in its colour as T3 marks a thread's status. */
 [data-cells-stage-mark] {
   display: grid;
   flex-shrink: 0;
   place-items: center;
-  inline-size: 0.75rem;
-  block-size: 0.75rem;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
 }
-span[data-cells-stage-mark]::before {
-  content: "";
-  inline-size: 0.5rem;
-  block-size: 0.5rem;
-  border-radius: 50%;
-  background: currentColor;
+[data-cells-stage-mark] > svg {
+  inline-size: 100%;
+  block-size: 100%;
+}
+/* The word takes the row's room, and its inner span its own width: the two
+   the stages' form compares (`stageForm.ts`). */
+[data-cells-stage-label] {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: start;
+}
+[data-cells-stage-label] > span {
+  display: inline-block;
+}
+/* Where a word would truncate, every row reads its icon and count; the word
+   keeps its room and still names its row. */
+[data-cells-stages][data-form="icons"] [data-cells-stage-label] {
+  opacity: 0;
 }
 [data-cells-stage="needs"] [data-cells-stage-mark] {
   color: var(--sc-input);

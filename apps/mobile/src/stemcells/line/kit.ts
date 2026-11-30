@@ -41,6 +41,7 @@ export {
   type Launchable,
   type RowStatus,
 } from "../../../../web/src/stemcells/rail/awake.ts";
+export { stageForm } from "../../../../web/src/stemcells/rail/stageForm.ts";
 export {
   type Bezier,
   enteredRows,

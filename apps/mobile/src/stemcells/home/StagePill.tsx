@@ -99,6 +99,7 @@ export function StagePill(props: { readonly top: number }) {
   const options = home.options.map(({ id, label, count }) => ({
     value: id,
     label: count > 0 ? `${label} ${count}` : label,
+    count,
     accessibilityLabel: `${label}, ${count}`,
   }));
   return (
