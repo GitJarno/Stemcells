@@ -4,7 +4,7 @@
 // its icon and count instead, as the Mac's do (`stageForm`).
 
 import { type ComponentProps, useState } from "react";
-import { I18nManager, Pressable, View } from "react-native";
+import { I18nManager, Pressable, useWindowDimensions, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useDerivedValue,
@@ -48,6 +48,8 @@ export function StageGlass<Stage extends string>(props: {
   readonly onSelect: (stage: Stage) => void;
 }) {
   const [width, setWidth] = useState(0);
+  // The icon grows with the system's text size, as its count does.
+  const icon = Math.round(ICON * useWindowDimensions().fontScale);
   // Each stage's words as drawn at their widest, chosen: what the form compares with its room.
   const [needs, setNeeds] = useState<ReadonlyArray<number>>([]);
   const still = useReducedMotion();
@@ -121,7 +123,7 @@ export function StageGlass<Stage extends string>(props: {
               style={{ paddingHorizontal: PAD }}
             >
               {form === "icons" && symbol !== undefined ? (
-                <SymbolView name={symbol.name} size={ICON} tintColorClassName={symbol.tint} />
+                <SymbolView name={symbol.name} size={icon} tintColorClassName={symbol.tint} />
               ) : null}
               <AppText textRole="footnote" numberOfLines={1} className={ink}>
                 {form === "icons" ? option.count : option.label}
