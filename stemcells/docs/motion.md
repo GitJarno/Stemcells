@@ -102,22 +102,29 @@ The chat is where these meet, on both surfaces.
     a substitute turns that off for every chat
     (`upstream/substitutes/legendapp-list-keyboard.tsx`).
   - The Mac: the timeline has always laid out from its top.
-- The send flies (`motion/sendFlight.ts`). What the person typed and attached
-  leaves from the composer, wherever it stands (with the keyboard going, the
-  composer carries it down first), and flies to where the message lands: up
-  on Move's curve, across eased in and out, so the words rise, then lean into
-  place. The typed words give way to the message's own and its bubble fills
-  in on the way; each picture flies from its tile in the tray to its tile in
-  the message, a beat apart. A ghost flies in window space and the message
-  shows where it lands, on Change, so the landing holds while the feed
-  scrolls. A send that makes no message here (queued, refused) lets its ghost
-  go where it stands, on Leave; under Reduce Motion the message enters.
+- The send flies (`motion/sendFlight.ts`). What the person typed stands
+  where it was typed from the tap, so the field never blinks, while the
+  keyboard takes the composer down. Once the message is placed, it leaves:
+  across on a quick flick, up on a softer spring (both measured from a
+  reference send on a phone), so the words lean toward their side, then rise
+  into place. The typed words give way to the message's own and its bubble
+  fills in round them on the way, never growing; each picture flies from its
+  tile in the tray to its tile in the message, a beat apart. The ghosts ride
+  their landing: when the feed moves on its own (following its end, a row
+  placed again), they move with it and fly only their own way. The message
+  shows under them once they land, on Change, then they go. A send that makes
+  no message here (queued, refused) lets its ghost go where it stands, on
+  Leave; under Reduce Motion the message enters.
   - The Mac: the composer's send hands over (`send/flight.ts`); the ghost
     is a copy of the bubble, so it lands looking exactly as the message.
   - The phone: probes over upstream's editor and tray give the start, the
     message's own words and pictures give the landing, and the feed hands
     the person's message to `Stemcells.sent` (`upstream/seams/ThreadFeed.ts`),
-    which hides it and starts the ghosts' clock (`send/`).
+    whose entrance keeps it hidden until its ghosts land (`send/`). On Fabric
+    a row measures where JS last committed its list's scroll, frames behind
+    while the keyboard scrolls the feed, so the ghosts read the scroll from
+    the list's own events (`send/feedScroll.ts`), and slide through a jump on
+    UIKit's curve for the scroll it animates.
 - Each reply enters as it arrives: the phone's feed hands its entrances to
   `Stemcells.entering`, which returns the enter.
 - Rows that stream in under the message add below it; nothing above them

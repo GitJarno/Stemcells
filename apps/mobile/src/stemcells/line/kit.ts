@@ -73,8 +73,10 @@ export {
 } from "../../../../web/src/stemcells/motion/sky.ts";
 export {
   type Box as FlightBox,
+  type Flight,
   flightAt,
-  flightLength,
+  flightFor,
+  flightRiding,
   pictureDelay,
   SEND_FLIGHT,
   wayBetween,

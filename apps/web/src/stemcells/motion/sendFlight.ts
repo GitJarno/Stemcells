@@ -1,11 +1,8 @@
 /**
- * The send (`stemcells/docs/motion.md`, The send): what the person typed and attached flies from
- * the composer to where its message lands, the bubble forming round the words on the way, and the
- * message itself shows once its ghost is there. Plain numbers and worklets, so the phone flies the
- * same flight on its UI thread (`line/kit.ts`).
+ * The send (`stemcells/docs/motion.md`, The send): across is a flick, up a critically damped
+ * spring, on one clock, both measured from a reference send at 60 fps. Plain numbers and
+ * worklets, so the phone flies the same flight on its UI thread (`line/kit.ts`).
  */
-
-import { type Bezier, LIST_MOTION } from "./listMotion.ts";
 
 export interface Box {
   readonly x: number;
@@ -14,39 +11,56 @@ export interface Box {
   readonly height: number;
 }
 
+/** A stretch of the flight, in ms of a flight of the reference way. */
 export type Share = readonly [number, number];
 
 export const SEND_FLIGHT = {
-  /** A short lift takes Move's length; a long way takes longer, never past `most` (ms). */
-  least: LIST_MOTION.move.duration,
-  most: 520,
-  /** The way (px) a flight goes in Move's length, and the ms each further px adds. */
-  short: 120,
-  perPx: 0.25,
-  /** How long a cleared composer's ghost waits for its message before it leaves where it stands. */
+  /** Time constants (ms): across falls off exponentially, up is a critically damped spring. */
+  across: 40,
+  up: 52,
+  /** The way (px) those constants are for. A longer way stretches them by (way / this) ^ stretch. */
+  way: 280,
+  stretch: 0.35,
+  stretchBounds: [0.8, 1.5] as Share,
+  /** Up is within a thousandth of its way after this many of its time constants: the landing. */
+  settle: 9.2,
+  /** How long a ghost waits in the composer for its message before it leaves where it stands. */
   wait: 900,
   /** How long a send may take to clear the composer (pictures uploading) before it is let go. */
   longest: 8000,
   /** Pictures leave the tray in its order, this far apart (ms); the first `staggered` only. */
   stagger: 24,
   staggered: 6,
-  /** Shares of the flight: the typed words give way to the message's, and the bubble fills in. */
-  words: [0.1, 0.6] as Share,
-  fill: [0.15, 0.65] as Share,
-  /** The composer's placeholder comes back once the words are this far, off the field. */
-  placeholder: 0.3,
-  /** The landing: the ghost gives way to the message in place, on Change (`--sc-motion-flick`). */
+  /** The bubble fills in from once the words are nearly across; it never grows, only fills. */
+  fill: [90, 360] as Share,
+  /** Typed words that look unlike the message's give way to them here. */
+  words: [40, 240] as Share,
+  /** The composer's placeholder comes back once the words are off the field. */
+  placeholder: [100, 220] as Share,
+  /** The landing: the message shows under its ghost, then the ghost goes, on Change. */
   cross: 120,
-  /** Up on Move's ease out; across eased in and out, so the words rise, then lean into place. */
-  rise: LIST_MOTION.move.easing,
-  lean: [0.42, 0, 0.58, 1] as Bezier,
 } as const;
 
-/** The flight's length (ms) for a way of `distance` px. */
-export function flightLength(distance: number): number {
+/** The flight for a way of `distance` px: its time constants and its length (ms). */
+export interface Flight {
+  readonly scale: number;
+  readonly across: number;
+  readonly up: number;
+  readonly length: number;
+}
+
+export function flightFor(distance: number): Flight {
   "worklet";
-  const longer = Math.max(0, distance - SEND_FLIGHT.short) * SEND_FLIGHT.perPx;
-  return Math.round(Math.min(SEND_FLIGHT.most, SEND_FLIGHT.least + longer));
+  const [least, most] = SEND_FLIGHT.stretchBounds;
+  const ratio = Math.max(1, distance) / SEND_FLIGHT.way;
+  const scale = Math.min(most, Math.max(least, ratio ** SEND_FLIGHT.stretch));
+  const up = SEND_FLIGHT.up * scale;
+  return {
+    scale,
+    across: SEND_FLIGHT.across * scale,
+    up,
+    length: Math.round(SEND_FLIGHT.settle * up),
+  };
 }
 
 /** How far apart two boxes' top-left corners are (px). */
@@ -61,41 +75,43 @@ export function pictureDelay(index: number): number {
   return Math.min(index, SEND_FLIGHT.staggered - 1) * SEND_FLIGHT.stagger;
 }
 
-/** How far through `share` the time `t` is, 0 to 1. */
-export function within(t: number, share: Share): number {
+/** How far through `share` a flight `ms` in is, 0 to 1. */
+export function within(ms: number, share: Share, flight: Flight): number {
   "worklet";
+  const t = ms / flight.scale;
   return Math.min(1, Math.max(0, (t - share[0]) / (share[1] - share[0])));
 }
 
-/** A `cubic-bezier` easing at `t`, both 0 to 1. */
-function eased(curve: Bezier, t: number): number {
+/** Where a ghost going from `from` to `to` stands `ms` into its flight. */
+export function flightAt(from: Box, to: Box, ms: number, flight: Flight): Box {
   "worklet";
-  if (t <= 0) return 0;
-  if (t >= 1) return 1;
-  const [x1, y1, x2, y2] = curve;
-  const at = (s: number, a: number, b: number) => {
-    const r = 1 - s;
-    return 3 * r * r * s * a + 3 * r * s * s * b + s * s * s;
-  };
-  let low = 0;
-  let high = 1;
-  for (let i = 0; i < 24; i++) {
-    const mid = (low + high) / 2;
-    if (at(mid, x1, x2) < t) low = mid;
-    else high = mid;
-  }
-  return at((low + high) / 2, y1, y2);
-}
-
-/** Where a ghost going from `from` to `to` stands at `t`, 0 to 1 of its flight. */
-export function flightAt(from: Box, to: Box, t: number): Box {
-  "worklet";
-  const up = eased(SEND_FLIGHT.rise, t);
-  const across = eased(SEND_FLIGHT.lean, t);
+  const done = ms >= flight.length;
+  const t = Math.max(0, ms);
+  const across = done ? 1 : 1 - Math.exp(-t / flight.across);
+  const u = t / flight.up;
+  const up = done ? 1 : 1 - (1 + u) * Math.exp(-u);
   return {
     x: from.x + (to.x - from.x) * across,
     y: from.y + (to.y - from.y) * up,
     width: from.width + (to.width - from.width) * up,
     height: from.height + (to.height - from.height) * up,
+  };
+}
+
+/**
+ * Where a ghost stands `ms` in when its target moves on its own (a feed following its end as the
+ * keyboard goes, a reply growing above a queued message): it rides the target, carried as far as
+ * the target has moved since takeoff (`then`), and flies the rest of the way on the flight's
+ * curves. So the words never chase a target up and then down.
+ */
+export function flightRiding(from: Box, then: Box, now: Box, ms: number, flight: Flight): Box {
+  "worklet";
+  const flown = flightAt(from, then, ms, flight);
+  const shaped = flightAt(from, now, ms, flight);
+  return {
+    x: flown.x + now.x - then.x,
+    y: flown.y + now.y - then.y,
+    width: shaped.width,
+    height: shaped.height,
   };
 }

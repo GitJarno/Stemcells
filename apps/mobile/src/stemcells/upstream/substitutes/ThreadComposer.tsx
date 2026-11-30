@@ -55,15 +55,16 @@ export const ThreadComposer: typeof Upstream.ThreadComposer = (props) => {
   const reduced = useReducedMotion();
   const type = useComposerTextRole();
   const fontFamily = useAppearancePreferences().fontFamilies.regular;
-  const fly = () => {
+  const draftKey = props.draftKey ?? `${props.environmentId}:${thread.id}`;
+  const fly = () =>
     // A new chat's send is the pond's and the fire's (`ascii/`), not a flight.
-    if (reduced || props.isDraft) return;
-    launchFromComposer({
-      threadKey: `${props.environmentId}:${thread.id}`,
-      draftKey: props.draftKey ?? `${props.environmentId}:${thread.id}`,
-      look: { fontSize: type.fontSize, lineHeight: type.lineHeight, fontFamily },
-    });
-  };
+    reduced || props.isDraft
+      ? null
+      : launchFromComposer({
+          threadKey: `${props.environmentId}:${thread.id}`,
+          draftKey,
+          look: { fontSize: type.fontSize, lineHeight: type.lineHeight, fontFamily },
+        });
   const sendMessage: typeof props.onSendMessage = !plans
     ? props.onSendMessage
     : async (followUp, stillSendable) => {
@@ -91,9 +92,18 @@ export const ThreadComposer: typeof Upstream.ThreadComposer = (props) => {
         if (sent !== null) clearDictated(door.key);
         return sent;
       };
-  const onSendMessage: typeof props.onSendMessage = (followUp, stillSendable) => {
-    fly();
-    return sendMessage(followUp, stillSendable);
+  const onSendMessage: typeof props.onSendMessage = async (followUp, stillSendable) => {
+    const launched = fly();
+    // The ghost stands on the words before the send clears them (a frame or so).
+    await launched?.ready;
+    try {
+      const sent = await sendMessage(followUp, stillSendable);
+      if (sent === null) launched?.cancel();
+      return sent;
+    } catch (error) {
+      launched?.cancel();
+      throw error;
+    }
   };
   const onChangeDraftMessage: typeof props.onChangeDraftMessage = !plans
     ? props.onChangeDraftMessage

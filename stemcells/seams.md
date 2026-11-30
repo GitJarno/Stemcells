@@ -693,8 +693,10 @@ library's dependency (above); the rest are substitutes:
   (`legendapp-list-keyboard.tsx`): it sits under the header until it fills
   the screen, then follows its end. Upstream anchors only a first message
   sent from the open screen, until the screen closes, so a short chat opened
-  again, or begun elsewhere, sat above the composer. `ThreadFeed.tsx` is at
-  its budget, so it's no line there.
+  again, or begun elsewhere, sat above the composer. The same substitute
+  hands the feed's scroll view in by its chat (`dataKey`), for the send's
+  ghosts to read where the feed is drawn (`send/feedScrollRef.ts`).
+  `ThreadFeed.tsx` is at its budget, so it's no line there.
 - **Add to Chat.** A substitute of `ComposerAttachmentButton` has T3's
   plus button open our card (`attach/AttachCard.tsx`): the phone's newest
   photos, the camera first, picks numbered in the order tapped. Add N stages the

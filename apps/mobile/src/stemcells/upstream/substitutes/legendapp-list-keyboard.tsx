@@ -1,11 +1,16 @@
-// Replaces `@legendapp/list/keyboard` for upstream's importers (`substitutes.cjs`): a chat starts
-// at its top. Upstream holds a short chat at its end, above the composer, unless its first message
-// was sent from the open screen; a short chat opened again sat at the bottom. Once it fills the
-// screen it follows its end as before (`stemcells/docs/motion.md`).
+// Replaces `@legendapp/list/keyboard` (`substitutes.cjs`): a chat starts at its top and follows
+// its end once it fills the screen (`stemcells/docs/motion.md`), and the feed's scroll view is
+// handed in by its chat for the send's ghosts (`send/feedScrollRef.ts`).
 import { KeyboardAwareLegendList as PackageList } from "@legendapp/list/keyboard";
+
+import { feedScrollRef } from "../../send/feedScrollRef";
 
 export * from "@legendapp/list/keyboard";
 
 export const KeyboardAwareLegendList: typeof PackageList = (props) => (
-  <PackageList {...props} alignItemsAtEnd={false} />
+  <PackageList
+    {...props}
+    alignItemsAtEnd={false}
+    refScrollView={feedScrollRef(props.dataKey, props.refScrollView)}
+  />
 );

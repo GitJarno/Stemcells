@@ -1,13 +1,13 @@
-// The send's ghosts over a chat (`motion/sendFlight.ts`): once the new message takes the launch,
-// the typed words rise from the composer and give way to the message's own, the bubble fills in
-// round them, and each picture flies from its tile in the tray to its tile in the message. Where
-// they land is measured every frame, so a scrolling feed carries the landing with it.
+// The send's ghosts over a chat (`motion/sendFlight.ts`): the typed words stand at the tap while
+// the keyboard takes the field down, then lean and rise into the new message as its bubble fills;
+// each picture flies from its tile. Landings are measured every frame and ridden as the feed moves.
 import { Image } from "expo-image";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   measure,
   runOnJS,
+  runOnUI,
   type SharedValue,
   useAnimatedRef,
   useAnimatedStyle,
@@ -18,16 +18,19 @@ import { useResolveClassNames } from "uniwind";
 
 import {
   type FlightBox,
-  flightAt,
+  flightFor,
+  flightRiding,
   LIST_MOTION,
   pictureDelay,
   SEND_FLIGHT,
+  wayBetween,
   within,
 } from "../line/kit";
 import { useComposerDraft } from "../upstream/sendFlight";
-import { endLaunch, type Launch, launchNow, subscribeLaunch } from "./launch";
-import { editorProbe, hideField } from "./probes";
-import { FLIGHT_CLOCK, FLIGHT_FROM, useTargets } from "./targets";
+import { feedLag, type FeedScroll, useFeedScroll } from "./feedScroll";
+import { endLaunch, holdLayer, type Launch, launchesNow, stood, subscribeLaunch } from "./launch";
+import { hideField } from "./probes";
+import { type Clock, FLIGHT_CLOCK, FLIGHT_FROM, forgetTargets, useTargets } from "./targets";
 
 /** The bubble's room round its words, and its corners (`ThreadFeed.tsx`'s user bubble). */
 const PAD = { x: 14, y: 10 };
@@ -46,16 +49,67 @@ interface Frame {
   readonly origin: { readonly x: number; readonly y: number };
 }
 
-export function SendFlightLayer(props: { readonly threadKey: string }) {
-  const launch = useSyncExternalStore(subscribeLaunch, launchNow);
-  if (launch === null || launch.threadKey !== props.threadKey) return null;
-  return <Flight key={launch.id} launch={launch} />;
-}
-
 const NOWHERE = { x: 0, y: 0, width: 0, height: 0 };
 
-function Flight(props: { readonly launch: Launch }) {
-  const { launch } = props;
+function boxOf(measured: { pageX: number; pageY: number; width: number; height: number } | null) {
+  "worklet";
+  return measured === null || measured.width === 0
+    ? null
+    : { x: measured.pageX, y: measured.pageY, width: measured.width, height: measured.height };
+}
+
+function without<T>(record: Readonly<Record<string, T>>, key: string): Record<string, T> {
+  "worklet";
+  const kept: Record<string, T> = {};
+  for (const name of Object.keys(record)) if (name !== key) kept[name] = record[name]!;
+  return kept;
+}
+
+/** How long the ghosts wait in the air for where their message lands before they give up (ms). */
+const TAKEOFF_WAIT = 300;
+
+/**
+ * How UIKit draws a scroll it was told to animate: the place jumps at once, the screen gets there
+ * over this long (ms), easing out on a quarter sine (measured). A row moving further than `JUMP`
+ * in a frame is taken for one; a finger's scroll moves less.
+ */
+const SLIDE = 250;
+const JUMP = 24;
+
+/** How far the screen still has to slide (px) to catch up with a jump `slide` made. */
+function behind(slide: { x: number; y: number; at: number }, now: number) {
+  "worklet";
+  const through = (now - slide.at) / SLIDE;
+  if (through >= 1) return { x: 0, y: 0 };
+  const left = 1 - Math.sin((Math.max(0, through) * Math.PI) / 2);
+  return { x: slide.x * left, y: slide.y * left };
+}
+
+function amend(key: string, change: Partial<Clock>) {
+  "worklet";
+  const was = FLIGHT_CLOCK.value[key];
+  if (was !== undefined)
+    FLIGHT_CLOCK.value = { ...FLIGHT_CLOCK.value, [key]: { ...was, ...change } };
+}
+
+export function SendFlightLayer(props: { readonly threadKey: string }) {
+  const launches = useSyncExternalStore(subscribeLaunch, launchesNow);
+  const feed = useFeedScroll(props.threadKey);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tells the composer this chat draws sends' ghosts while it is on screen.
+  useEffect(() => holdLayer(props.threadKey), [props.threadKey]);
+  return (
+    <>
+      {launches
+        .filter((made) => made.threadKey === props.threadKey)
+        .map((made) => (
+          <Flight key={made.id} launch={made} feed={feed} />
+        ))}
+    </>
+  );
+}
+
+function Flight(props: { readonly launch: Launch; readonly feed: FeedScroll }) {
+  const { launch, feed } = props;
   const root = useAnimatedRef<View>();
   const targets = useTargets(launch.id);
   const fillColor = useResolveClassNames("bg-user-bubble").backgroundColor;
@@ -72,128 +126,220 @@ function Flight(props: { readonly launch: Launch }) {
     pictures: launch.pictures.map(() => NOWHERE),
     origin: { x: 0, y: 0 },
   });
-  // The composer clears a moment after Send: from then the ghosts stand in for what it held.
+  // The composer clears a moment after Send; a send no message takes leaves where it stands.
   const draft = useComposerDraft(launch.draftKey);
   const cleared = draft.text.trim() === "" && draft.attachments.length === 0;
-  const clearedAt = useSharedValue(0);
-  const id = launch.id;
+  const { draftKey, id } = launch;
+  const key = String(id);
   const words = targets.words;
   const tiles = targets.pictures;
-  const editor = editorProbe(launch.draftKey);
-  const { draftKey } = launch;
-  const hide = (hidden: boolean) => hideField(draftKey, hidden);
+  const sentLine = targets.look?.lineHeight ?? launch.look?.lineHeight ?? 0;
+  const oneLine = !launch.text.includes("\n");
+  const born = useSharedValue(0);
+  const standing = useSharedValue(false);
+  const clearedAt = useSharedValue(0);
+  const awaited = useSharedValue(0);
+  const lastWords = useSharedValue<FlightBox | null>(null);
+  const lastPictures = useSharedValue<ReadonlyArray<FlightBox | null>>([]);
+  const lastPlace = useSharedValue<FlightBox | null>(null);
+  const slide = useSharedValue({ x: 0, y: 0, at: 0 });
+  const fieldBack = useSharedValue(false);
+  const finished = useSharedValue(false);
+  const showField = () => hideField(draftKey, id, false);
+  const onStood = () => stood(id);
   const done = () => {
-    hideField(draftKey, false);
+    hideField(draftKey, id, false);
     endLaunch(id);
+    forgetTargets(id);
+    runOnUI(() => {
+      "worklet";
+      FLIGHT_FROM.value = without(FLIGHT_FROM.value, key);
+      FLIGHT_CLOCK.value = without(FLIGHT_CLOCK.value, key);
+    })();
   };
-  const fieldHidden = useSharedValue(false);
+
+  // A flight outlives its view being drawn again (its clock is global); a chat left mid-flight
+  // gives its field back, and the flight ends when the chat shows again.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Gives the composer's field back when this view goes.
+  useEffect(() => () => hideField(draftKey, id, false), [draftKey, id]);
 
   useFrameCallback((info) => {
     "worklet";
+    if (finished.value) return;
     const here = measure(root);
-    const left = FLIGHT_FROM.value;
-    if (here === null || left.id !== id) return;
+    const left = FLIGHT_FROM.value[key];
+    if (here === null || left === undefined) return;
+    const now = info.timestamp;
+    if (born.value === 0) born.value = now;
     const origin = { x: here.pageX, y: here.pageY };
-    // The words and the tray leave from the field wherever it stands now: with the keyboard
-    // going, the composer carries them down before they rise. Its foot is what the keyboard
-    // moves; its top also falls as a long draft clears.
-    const field = editor === null ? null : measure(editor);
-    const dx = field === null || left.field === null ? 0 : field.pageX - left.field.x;
-    const dy =
-      field === null || left.field === null
-        ? 0
-        : field.pageY + field.height - (left.field.y + left.field.height);
-    const carried = (box: FlightBox) => ({ ...box, x: box.x + dx, y: box.y + dy });
-    const from = left.words === null ? null : carried(left.words);
-    const starts = left.pictures.map(carried);
-    const clock = FLIGHT_CLOCK.value;
-    if (clock.id !== id) {
-      if (!cleared) {
-        if (info.timeSinceFirstFrame > SEND_FLIGHT.longest) runOnJS(done)();
-        return;
-      }
-      if (clearedAt.value === 0) clearedAt.value = info.timestamp;
-      if (from !== null && !fieldHidden.value) {
-        fieldHidden.value = true;
-        runOnJS(hide)(true);
-      }
-      const waited = info.timestamp - clearedAt.value;
-      // No message took this send in time: it went to a queue, or nowhere here.
-      const shown =
-        waited <= SEND_FLIGHT.wait
-          ? 1
-          : Math.max(0, 1 - (waited - SEND_FLIGHT.wait) / LIST_MOTION.leave.duration);
+    const stand = (shown: number) => {
       frame.value = {
         ...frame.value,
         shown,
-        typed: from ?? NOWHERE,
+        typed: left.words ?? NOWHERE,
         typedShown: 1,
-        pictures: starts,
+        pictures: left.pictures,
         origin,
       };
-      if (shown === 0) runOnJS(done)();
+      if (shown === 0) {
+        finished.value = true;
+        runOnJS(done)();
+      }
+    };
+    let clock = FLIGHT_CLOCK.value[key];
+    if (clock === undefined) {
+      // Standing on the typed words, which the field hides only once this frame is drawn.
+      if (!standing.value) {
+        standing.value = true;
+        runOnJS(onStood)();
+      }
+      let shown = 1;
+      if (cleared) {
+        if (clearedAt.value === 0) clearedAt.value = now;
+        const waited = now - clearedAt.value - SEND_FLIGHT.wait;
+        // No message took this send in time: it went to a queue, or nowhere here.
+        if (waited > 0 && !fieldBack.value) {
+          fieldBack.value = true;
+          runOnJS(showField)();
+        }
+        shown = Math.max(0, 1 - Math.max(0, waited) / LIST_MOTION.leave.duration);
+      } else if (now - born.value > SEND_FLIGHT.longest) {
+        shown = 0;
+      }
+      stand(shown);
       return;
     }
-    let begun = clock.start;
-    if (begun === 0) {
-      begun = info.timestamp;
-      FLIGHT_CLOCK.value = { ...clock, start: begun };
-    }
-    const elapsed = info.timestamp - begun;
-    const t = Math.min(1, elapsed / clock.length);
-    if (fieldHidden.value && t >= SEND_FLIGHT.placeholder) {
-      fieldHidden.value = false;
-      runOnJS(hide)(false);
-    } else if (!fieldHidden.value && t < SEND_FLIGHT.placeholder && from !== null && cleared) {
-      fieldHidden.value = true;
-      runOnJS(hide)(true);
-    }
-    const measured = words === null ? null : measure(words);
-    // Words that found no view of ours land on the row's right, where a bubble stands.
-    const to: FlightBox =
-      measured !== null
-        ? { x: measured.pageX, y: measured.pageY, width: measured.width, height: measured.height }
-        : from === null
-          ? clock.row
-          : {
-              x: clock.row.x + clock.row.width - from.width - PAD.x,
-              y: clock.row.y + PAD.y,
-              width: from.width,
-              height: from.height,
-            };
-    const typed = from === null ? NOWHERE : flightAt(from, { ...to, width: from.width }, t);
-    const sent =
-      from === null ? NOWHERE : flightAt({ ...from, width: to.width, height: to.height }, to, t);
-    const pictures = starts.map((start, index) => {
+
+    // A target that can't be measured for a frame keeps its last place, so nothing snaps. Where
+    // the feed is drawn, not where its rows last measured, while the keyboard scrolls it.
+    const drawn = feedLag(feed);
+    const inFeed = (box: FlightBox | null) =>
+      box === null ? null : { ...box, x: box.x + drawn.x, y: box.y + drawn.y };
+    let landing = words === null ? null : inFeed(boxOf(measure(words)));
+    if (landing === null) landing = lastWords.value;
+    else lastWords.value = landing;
+    const seen = lastPictures.value;
+    const places = left.pictures.map((_, index) => {
       const tile = tiles[index];
-      const landing = tile === undefined ? null : measure(tile);
-      if (landing === null) return start;
-      const own = Math.min(1, Math.max(0, (elapsed - pictureDelay(index)) / clock.length));
-      return flightAt(
-        start,
-        { x: landing.pageX, y: landing.pageY, width: landing.width, height: landing.height },
-        own,
-      );
+      return (tile === undefined ? null : inFeed(boxOf(measure(tile)))) ?? seen[index] ?? null;
     });
-    const shown =
-      elapsed <= clock.hold ? 1 : Math.max(0, 1 - (elapsed - clock.hold) / SEND_FLIGHT.cross);
+    lastPictures.value = places;
+    const place = left.words === null ? (places[0] ?? null) : landing;
+
+    if (clock.flight === null) {
+      // The message's row is drawn a frame or two before the list places it: the ghosts wait in
+      // the air for where its words land, and give up if that never comes.
+      if (awaited.value === 0) awaited.value = now;
+      if (place === null || clock.landedAt !== 0) {
+        const late = now - awaited.value - TAKEOFF_WAIT;
+        if (late > 0 && clock.landedAt === 0) {
+          amend(key, { landedAt: now });
+          if (!fieldBack.value) {
+            fieldBack.value = true;
+            runOnJS(showField)();
+          }
+        }
+        stand(late > 0 ? Math.max(0, 1 - late / LIST_MOTION.leave.duration) : 1);
+        return;
+      }
+      const start = left.words ?? left.pictures[0] ?? place;
+      clock = {
+        ...clock,
+        flight: flightFor(wayBetween(start, place)),
+        start: now,
+        wordsThen: landing,
+        picturesThen: places,
+      };
+      amend(key, clock);
+    }
+    const flight = clock.flight;
+    if (flight === null || place === null) return;
+    const ms = now - clock.start;
+    const hold = flight.length + pictureDelay(Math.max(0, left.pictures.length - 1));
+    if (!fieldBack.value && ms >= SEND_FLIGHT.placeholder[0] * flight.scale) {
+      fieldBack.value = true;
+      runOnJS(showField)();
+    }
+
+    // The feed scrolls itself on (to its end, once the keyboard has gone): its rows' places jump
+    // there at once while the screen slides there, so the ghosts slide with the screen.
+    const was = lastPlace.value;
+    lastPlace.value = place;
+    if (was !== null) {
+      const dx = place.x - was.x;
+      const dy = place.y - was.y;
+      if (Math.abs(dx) > JUMP || Math.abs(dy) > JUMP) {
+        const still = behind(slide.value, now);
+        slide.value = { x: still.x + dx, y: still.y + dy, at: now };
+      }
+    }
+    const lag = behind(slide.value, now);
+    const shift = (box: FlightBox) => ({ ...box, x: box.x - lag.x, y: box.y - lag.y });
+
+    const from = left.words;
+    const to = landing === null ? null : shift(landing);
+    const then = clock.wordsThen ?? to;
+    const typed =
+      from === null || to === null || then === null
+        ? NOWHERE
+        : flightRiding(
+            from,
+            { ...then, width: from.width },
+            { ...to, width: from.width },
+            ms,
+            flight,
+          );
+    const sent =
+      from === null || to === null || then === null
+        ? NOWHERE
+        : flightRiding({ ...from, width: to.width, height: to.height }, then, to, ms, flight);
+    const handed = within(ms, SEND_FLIGHT.words, flight);
+    // On one line both ways the message's words come in over the typed ones, which go once
+    // covered; words that wrap differently cross over.
+    const covered = oneLine && to !== null && to.height <= sentLine * 1.5;
+    const filled = within(ms, SEND_FLIGHT.fill, flight);
+    const firsts = clock.picturesThen;
+    const shifted = places.map((at) => (at === null ? null : shift(at)));
+    const starts = shifted.map((at, index) => firsts[index] ?? at);
+    const pictures = left.pictures.map((start, index) => {
+      const at = shifted[index] ?? null;
+      const first = starts[index] ?? null;
+      return at === null || first === null
+        ? start
+        : flightRiding(start, first, at, ms - pictureDelay(index), flight);
+    });
+    if (starts.some((first, index) => first !== (firsts[index] ?? null))) {
+      amend(key, { picturesThen: starts });
+    }
+
+    // The ghosts land once their flight is over and the screen has stopped sliding under them:
+    // the message shows under them on Change, then they go.
+    let landedAt = clock.landedAt;
+    if (landedAt === 0 && ms >= hold && lag.x === 0 && lag.y === 0) {
+      landedAt = now;
+      amend(key, { landedAt });
+    }
+    const gone = landedAt === 0 ? 0 : now - landedAt - SEND_FLIGHT.cross;
     frame.value = {
-      shown,
+      shown: gone <= 0 ? 1 : Math.max(0, 1 - gone / SEND_FLIGHT.cross),
       typed,
-      typedShown: 1 - within(t, SEND_FLIGHT.words),
+      typedShown: covered ? (handed < 1 ? 1 : 0) : 1 - handed,
       sent,
-      sentShown: within(t, SEND_FLIGHT.words),
+      sentShown: handed,
       fill: {
         x: sent.x - PAD.x,
         y: sent.y - PAD.y,
         width: sent.width + 2 * PAD.x,
         height: sent.height + 2 * PAD.y,
       },
-      fillShown: within(t, SEND_FLIGHT.fill),
+      fillShown: from === null ? 0 : 1 - (1 - filled) * (1 - filled),
       pictures,
       origin,
     };
-    if (elapsed > clock.hold + SEND_FLIGHT.cross) runOnJS(done)();
+    if (gone > SEND_FLIGHT.cross) {
+      finished.value = true;
+      runOnJS(done)();
+    }
   });
 
   const layer = useAnimatedStyle(() => ({ opacity: frame.value.shown }));
