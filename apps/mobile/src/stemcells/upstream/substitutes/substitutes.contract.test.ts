@@ -753,8 +753,15 @@ const PACKAGE_CASES: Readonly<
   "@legendapp/list/keyboard": {
     importer: "apps/mobile/src/features/threads/ThreadFeed.tsx",
     calls: [],
-    // The chat's feed is this list, asked to hold a short chat at its end.
-    says: ["<KeyboardAwareLegendList", "alignItemsAtEnd\n", "maintainScrollAtEnd={"],
+    // The chat's feed is this list, asked to hold a short chat at its end, keyed by its chat as
+    // the send's ghosts key it (`send/feedScroll.ts`).
+    says: [
+      "<KeyboardAwareLegendList",
+      "alignItemsAtEnd\n",
+      "maintainScrollAtEnd={",
+      "dataKey={feedThreadKey}",
+      "const feedThreadKey = scopedThreadKey(props.environmentId, props.threadId);",
+    ],
   },
 };
 const packages: Readonly<Record<string, string>> = PACKAGES;
@@ -1060,6 +1067,25 @@ describe("the phone's substitutes for upstream modules", () => {
       renderItem: () => null,
     });
     expect(list?.props).toMatchObject({ alignItemsAtEnd: false, data: [] });
+  });
+
+  it("the feed hands its scroll view on to upstream's own ref, the same ref every render", async () => {
+    const { KeyboardAwareLegendList } = await import("./legendapp-list-keyboard");
+    const own = vi.fn();
+    const props = {
+      dataKey: "env-1:thread-1",
+      refScrollView: own,
+      data: [],
+      renderItem: () => null,
+    };
+    const refOf = () =>
+      (KeyboardAwareLegendList(props) as { props: { refScrollView: (node: unknown) => void } })
+        .props.refScrollView;
+    const ref = refOf();
+    expect(refOf()).toBe(ref);
+    const scrollView = { getInnerViewRef: () => null };
+    ref(scrollView);
+    expect(own).toHaveBeenCalledWith(scrollView);
   });
 
   it("Copy Cell copies the Cell's name and its own link, never one through T3's hosted app", () => {

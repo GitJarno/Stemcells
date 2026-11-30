@@ -3,23 +3,29 @@
 import { measure, runOnUI } from "react-native-reanimated";
 
 import { getComposerDraftSnapshot } from "../upstream/sendFlight";
-import { launch, type TypedLook } from "./launch";
-import { editorProbe, trayProbe } from "./probes";
+import { shownWords } from "../upstream/sentWords";
+import { endLaunch, hasLayer, launch, type TypedLook, untilStood } from "./launch";
+import { editorProbe, hideField, trayProbe } from "./probes";
 import { FLIGHT_FROM } from "./targets";
 
-/** Where the editor draws its first line inside its frame, and the strip its first tile. */
-const EDITOR_INSET = { x: 0, y: 8 };
-const TRAY_INSET = { x: 14, y: 8 };
-/** The strip's gap between tiles (`gap-2.5`). */
-const TRAY_GAP = 10;
+/** How long the send waits for its ghost to stand on the words before it goes without one (ms). */
+const STAND = 120;
+
+/** A launched send: settle `ready` before sending, and `cancel` if the send doesn't go. */
+export interface Launched {
+  readonly ready: Promise<void>;
+  readonly cancel: () => void;
+}
 
 export function launchFromComposer(input: {
   readonly threadKey: string;
   readonly draftKey: string;
   readonly look: TypedLook;
-}): void {
+}): Launched | null {
+  if (!hasLayer(input.threadKey)) return null;
   const draft = getComposerDraftSnapshot(input.draftKey);
-  const text = draft.text.trim();
+  // A picture in the draft's words is one of its pictures: it flies as one.
+  const text = shownWords(draft.text);
   const pictures = draft.attachments.flatMap((attachment) =>
     attachment.type === "image"
       ? [
@@ -33,7 +39,7 @@ export function launchFromComposer(input: {
         ]
       : [],
   );
-  if (text === "" && pictures.length === 0) return;
+  if (text === "" && pictures.length === 0) return null;
   const { id } = launch({
     threadKey: input.threadKey,
     draftKey: input.draftKey,
@@ -41,42 +47,59 @@ export function launchFromComposer(input: {
     look: text === "" ? null : input.look,
     pictures,
   });
-  const editor = editorProbe(input.draftKey);
-  const typed = text !== "";
-  const tray = pictures.length === 0 ? null : trayProbe(pictures[0]!.key);
-  const strip = tray?.ref ?? null;
-  const size = tray?.size ?? 0;
-  const places = pictures.map((picture) => Math.max(0, tray?.ids.indexOf(picture.key) ?? 0));
+  const editor = text === "" ? null : editorProbe(input.draftKey);
+  const words = editor?.ref ?? null;
+  const inset = editor?.inset ?? 0;
+  const centered = editor?.centered ?? false;
+  const tiles = pictures.map((picture) => {
+    const tray = trayProbe(picture.key);
+    return tray === null
+      ? null
+      : {
+          ref: tray.ref,
+          x: tray.inset.x + tray.ids.indexOf(picture.key) * (tray.size + tray.gap),
+          y: tray.inset.y,
+          size: tray.size,
+        };
+  });
   const line = input.look.lineHeight;
   const from = FLIGHT_FROM;
+  const key = String(id);
   runOnUI(() => {
     "worklet";
-    const words = editor === null ? null : measure(editor);
-    const tiles = strip === null ? null : measure(strip);
+    const field = words === null ? null : measure(words);
+    const shown = tiles.map((tile) => {
+      const row = tile === null ? null : measure(tile.ref);
+      return tile === null || row === null
+        ? null
+        : { x: row.pageX + tile.x, y: row.pageY + tile.y, width: tile.size, height: tile.size };
+    });
     from.value = {
-      id,
-      field:
-        words === null
-          ? null
-          : { x: words.pageX, y: words.pageY, width: words.width, height: words.height },
-      words:
-        words === null || !typed
-          ? null
-          : {
-              x: words.pageX + EDITOR_INSET.x,
-              y: words.pageY + EDITOR_INSET.y,
-              width: words.width - 2 * EDITOR_INSET.x,
-              height: line,
-            },
-      pictures:
-        tiles === null
-          ? []
-          : places.map((at) => ({
-              x: tiles.pageX + TRAY_INSET.x + at * (size + TRAY_GAP),
-              y: tiles.pageY + TRAY_INSET.y,
-              width: size,
-              height: size,
-            })),
+      ...from.value,
+      [key]: {
+        words:
+          field === null
+            ? null
+            : {
+                x: field.pageX,
+                y: field.pageY + (centered ? (field.height - line) / 2 : inset),
+                width: field.width,
+                height: line,
+              },
+        // Each picture leaves from its tile, or none leaves: the ghosts keep the message's order.
+        pictures: shown.every((box) => box !== null) ? shown : [],
+      },
     };
   })();
+  const cancel = () => {
+    hideField(input.draftKey, id, false);
+    endLaunch(id);
+  };
+  // The field hides only once the ghost stands on it, and before the send clears it: no frame
+  // shows the words gone, or the placeholder under them.
+  const ready = untilStood(id, STAND).then((stood) => {
+    if (stood) hideField(input.draftKey, id, true);
+    else cancel();
+  });
+  return { ready, cancel };
 }

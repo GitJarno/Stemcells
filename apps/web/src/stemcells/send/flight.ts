@@ -1,14 +1,15 @@
 /**
  * The send's flight on the Mac (`motion/sendFlight.ts`): ghosts of the typed words and the tray's
- * pictures, in a layer over the window, fly to the new message, reading where its bubble and
- * pictures stand every frame while the timeline scrolls to the turn. The message shows as they
- * land. A send that makes no message in the timeline (queued, refused) lets its ghosts go.
+ * pictures fly over the window to the new message, reading where it stands every frame while the
+ * timeline scrolls. It shows under them as they land, then they go; a send that makes no message
+ * here (queued, refused) lets them go where they stand.
  */
 
 import {
   type Box,
+  type Flight,
   flightAt,
-  flightLength,
+  flightFor,
   pictureDelay,
   SEND_FLIGHT,
   wayBetween,
@@ -33,6 +34,16 @@ interface Picture {
   readonly radius: string;
 }
 
+/** How words look, and how they wrap: the ghost wraps as the editor did. */
+interface Look {
+  readonly font: string;
+  readonly letterSpacing: string;
+  readonly color: string;
+  readonly whiteSpace: string;
+  readonly overflowWrap: string;
+  readonly wordBreak: string;
+}
+
 interface Launch {
   readonly form: HTMLElement;
   readonly column: HTMLElement;
@@ -41,14 +52,40 @@ interface Launch {
   readonly field: HTMLElement;
   readonly text: string;
   /** The typed words' box and look, or null for a send of pictures alone. */
-  readonly words: { readonly box: Box; readonly look: Partial<CSSStyleDeclaration> } | null;
+  readonly words: { readonly box: Box; readonly look: Look } | null;
   readonly pictures: ReadonlyArray<Picture>;
   readonly before: ReadonlySet<string>;
 }
 
+/** Rows a flight has taken, so a second send close behind flies to its own message. */
+const taken = new WeakSet<HTMLElement>();
+/** The flight whose words last left each field: only it hides and shows that field. */
+const fieldHolder = new WeakMap<HTMLElement, Layer>();
+
 const boxOf = (element: Element): Box => {
   const rect = element.getBoundingClientRect();
   return { x: rect.left, y: rect.top, width: rect.width, height: rect.height };
+};
+
+/** Where `element` stands, or `last` for a frame it has no box (re-rendered, not yet loaded). */
+const boxOr = (element: Element | null | undefined, last: Box | null): Box | null => {
+  if (!element?.isConnected) return last;
+  const box = boxOf(element);
+  return box.width === 0 || box.height === 0 ? last : box;
+};
+
+const easedOut = (p: number) => 1 - (1 - p) ** 2;
+
+const lookOf = (element: Element): Look => {
+  const style = getComputedStyle(element);
+  return {
+    font: style.font,
+    letterSpacing: style.letterSpacing,
+    color: style.color,
+    whiteSpace: style.whiteSpace,
+    overflowWrap: style.overflowWrap,
+    wordBreak: style.wordBreak,
+  };
 };
 
 const userRows = (column: HTMLElement) =>
@@ -78,13 +115,14 @@ function launchFrom(origin: EventTarget | null | undefined): Launch | null {
       radius: getComputedStyle(img).borderRadius,
     }));
   if (text === "" && pictures.length === 0) return null;
+  const line = editor.querySelector("p") ?? editor;
   return {
     form,
     column,
     editor,
     field: fieldOf(editor),
     text,
-    words: text === "" ? null : wordsOf(editor),
+    words: text === "" ? null : { box: boxOf(line), look: lookOf(line) },
     pictures,
     before: new Set(userRows(column).map((row) => row.dataset.messageId ?? "")),
   };
@@ -99,14 +137,59 @@ function fieldOf(editor: HTMLElement): HTMLElement {
   return editor;
 }
 
-/** The typed words' first line and look, so the ghost lies exactly on them and wraps as they did. */
-function wordsOf(editor: HTMLElement) {
-  const line = editor.querySelector("p") ?? editor;
-  const look = getComputedStyle(line);
-  return {
-    box: boxOf(line),
-    look: { font: look.font, letterSpacing: look.letterSpacing, color: look.color },
-  };
+/** Each line of words in `element`: where it starts and how wide it is, from its corner. */
+function linesOf(element: HTMLElement): ReadonlyArray<{ x: number; y: number; width: number }> {
+  const origin = element.getBoundingClientRect();
+  const lines: Array<{ x: number; y: number; right: number }> = [];
+  const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) {
+      if (rect.width === 0) continue;
+      const x = rect.left - origin.left;
+      const y = rect.top - origin.top;
+      const line = lines.find((other) => Math.abs(other.y - y) < rect.height / 2);
+      if (line) {
+        line.x = Math.min(line.x, x);
+        line.right = Math.max(line.right, x + rect.width);
+      } else lines.push({ x, y, right: x + rect.width });
+    }
+  }
+  return lines.map((line) => ({ x: line.x, y: line.y, width: line.right - line.x }));
+}
+
+/**
+ * Whether the typed words, put at the message body's corner, lie on its words: the same look,
+ * wrapped into the same lines. Then they fly as they are, with nothing to give way to.
+ */
+function wordsMatch(ghost: HTMLElement, look: Look, body: HTMLElement | null): boolean {
+  const text = body?.querySelector("p") ?? body;
+  if (!body || !text) return false;
+  const theirs = lookOf(text);
+  if (
+    theirs.font !== look.font ||
+    theirs.letterSpacing !== look.letterSpacing ||
+    theirs.color !== look.color
+  ) {
+    return false;
+  }
+  const ours = linesOf(ghost);
+  const landed = linesOf(body);
+  // A hanging space at a wrap may count in one width and not the other.
+  const space = Number.parseFloat(getComputedStyle(text).fontSize) / 2;
+  return (
+    ours.length === landed.length &&
+    ours.every((line, index) => {
+      const other = landed[index];
+      return (
+        other !== undefined &&
+        Math.abs(line.x - other.x) < 1 &&
+        Math.abs(line.y - other.y) < 1 &&
+        Math.abs(line.width - other.width) < space
+      );
+    })
+  );
 }
 
 /** Waits for the composer to clear and the message to show, then flies; lets go otherwise. */
@@ -121,7 +204,9 @@ function watch(launch: Launch): void {
     clearTimeout(late);
   };
   const newRow = () =>
-    userRows(launch.column).find((row) => !launch.before.has(row.dataset.messageId ?? ""));
+    userRows(launch.column).find(
+      (row) => !launch.before.has(row.dataset.messageId ?? "") && !taken.has(row),
+    );
   const look = () => {
     if (done) return;
     const row = newRow();
@@ -139,6 +224,7 @@ function watch(launch: Launch): void {
       }, SEND_FLIGHT.wait);
     }
     if (row && layer) {
+      taken.add(row);
       finish();
       layer.fly(row);
     }
@@ -158,10 +244,12 @@ class Layer {
   readonly #words: HTMLElement | null;
   readonly #pictures: ReadonlyArray<HTMLImageElement>;
   readonly #launch: Launch;
+  #ending = false;
 
   constructor(launch: Launch) {
     this.#launch = launch;
     const root = this.#root;
+    const pane = boxOf(launch.column);
     root.setAttribute("aria-hidden", "true");
     root.inert = true;
     Object.assign(root.style, {
@@ -170,12 +258,18 @@ class Layer {
       pointerEvents: "none",
       zIndex: "60",
       contain: "strict",
+      // Typed words wider than the bubble stay in their own chat, not over the one beside it.
+      clipPath: `xywh(${pane.x}px ${pane.y}px ${pane.width}px ${pane.height}px)`,
     });
+    // The words over the pictures, which may cross them on the way.
+    this.#pictures = launch.pictures.map((picture) => this.#pictureGhost(picture));
     this.#words = launch.words === null ? null : this.#wordsGhost(launch.words);
     // The ghost stands in for the typed words, which may still show for a frame, and the
     // placeholder waits under it until the words have risen off.
-    if (launch.words) launch.field.style.opacity = "0";
-    this.#pictures = launch.pictures.map((picture) => this.#pictureGhost(picture));
+    if (launch.words) {
+      fieldHolder.set(launch.field, this);
+      launch.field.style.opacity = "0";
+    }
     document.body.append(root);
   }
 
@@ -195,8 +289,6 @@ class Layer {
       left: "0",
       top: "0",
       width: `${words.box.width}px`,
-      whiteSpace: "pre-wrap",
-      overflowWrap: "anywhere",
     });
     this.#place(ghost, words.box, false);
     this.#root.append(ghost);
@@ -219,79 +311,123 @@ class Layer {
     return ghost;
   }
 
+  /** Shows the field at `opacity`, or as upstream draws it at null, while this flight holds it. */
+  #showField(opacity: number | null): void {
+    const field = this.#launch.field;
+    if (fieldHolder.get(field) !== this) return;
+    if (opacity !== null) {
+      field.style.opacity = `${opacity}`;
+      return;
+    }
+    fieldHolder.delete(field);
+    field.style.opacity = "";
+  }
+
   /** Flies to `row`'s bubble and pictures, wherever they stand each frame, and shows the row. */
   fly(row: HTMLElement): void {
     const launch = this.#launch;
     const bubble = row.querySelector<HTMLElement>(FLIGHT_HOOKS.bubble);
-    const body = row.querySelector<HTMLElement>(FLIGHT_HOOKS.body);
-    const landings = () => [...row.querySelectorAll<HTMLImageElement>(FLIGHT_HOOKS.picture)];
     row.style.opacity = "0";
     const look = bubble && launch.words ? this.#bubbleGhost(bubble) : null;
     const viewport = boxOf(launch.column);
     const placed = performance.now();
-    let begun: number | null = null;
-    let length: number = SEND_FLIGHT.least;
-    let fromBubble: Box | null = null;
+    let begun: {
+      readonly at: number;
+      readonly flight: Flight;
+      readonly fromBubble: Box;
+      readonly matched: boolean;
+    } | null = null;
+    let rose: number | null = null;
+    let at: Box | null = null;
+    let body: Box | null = null;
+    const landings: Array<Box | null> = launch.pictures.map(() => null);
     const step = (now: number) => {
+      if (!this.#root.isConnected) return;
       if (!row.isConnected) {
-        row.style.opacity = "";
         this.leave();
         return;
       }
-      const at = bubble ? boxOf(bubble) : boxOf(row);
-      const words = body ? boxOf(body) : at;
+      at = boxOr(row.querySelector(FLIGHT_HOOKS.bubble) ?? row, at);
+      body = boxOr(row.querySelector(FLIGHT_HOOKS.body), body);
+      const words = body ?? at;
       if (begun === null) {
         // The timeline places a new row a layout later: hold at the composer until it is in view.
-        const inView = at.y + at.height > viewport.y && at.y < viewport.y + viewport.height;
-        if (!inView) {
+        const inView =
+          at !== null && at.y + at.height > viewport.y && at.y < viewport.y + viewport.height;
+        if (!inView || words === null || at === null) {
           if (now - placed > SEND_FLIGHT.wait) {
             row.style.opacity = "";
             this.leave();
           } else requestAnimationFrame(step);
           return;
         }
-        begun = now;
         const from = launch.words?.box ?? launch.pictures[0]?.box ?? at;
-        length = flightLength(wayBetween(from, words));
-        fromBubble = launch.words
-          ? {
-              x: launch.words.box.x - (words.x - at.x),
-              y: launch.words.box.y - (words.y - at.y),
-              width: at.width,
-              height: at.height,
-            }
-          : at;
+        begun = {
+          at: now,
+          flight: flightFor(wayBetween(from, words)),
+          fromBubble: launch.words
+            ? {
+                x: launch.words.box.x - (words.x - at.x),
+                y: launch.words.box.y - (words.y - at.y),
+                width: at.width,
+                height: at.height,
+              }
+            : at,
+          matched:
+            this.#words !== null &&
+            launch.words !== null &&
+            wordsMatch(
+              this.#words,
+              launch.words.look,
+              row.querySelector<HTMLElement>(FLIGHT_HOOKS.body),
+            ),
+        };
+        if (begun.matched) look?.hideWords();
       }
-      const elapsed = now - begun;
-      if (launch.field.style.opacity === "0" && elapsed >= length * SEND_FLIGHT.placeholder) {
-        launch.field.style.opacity = "";
-        launch.field.animate({ opacity: [0, 1] }, timed("fade"));
+      if (at === null || words === null) {
+        this.leave();
+        return;
       }
-      const t = Math.min(1, elapsed / length);
+      const { flight, fromBubble, matched } = begun;
+      const elapsed = now - begun.at;
+      // A message the timeline has yet to scroll up out from behind the composer: no ghost sinks
+      // below where it left on the way to it.
+      const sunk = launch.words ? Math.max(0, words.y - launch.words.box.y) : 0;
+      // The placeholder's clock starts once the words can rise, so it never shows under them.
+      if (sunk === 0) rose ??= now;
+      this.#showField(rose === null ? 0 : within(now - rose, SEND_FLIGHT.placeholder, flight));
       if (this.#words && launch.words) {
-        const box = flightAt(launch.words.box, { ...words, width: launch.words.box.width }, t);
-        this.#place(this.#words, box, false);
-        this.#words.style.opacity = `${1 - within(t, SEND_FLIGHT.words)}`;
+        const to = { ...words, y: words.y - sunk };
+        this.#place(this.#words, flightAt(launch.words.box, to, elapsed, flight), false);
+        if (!matched) {
+          this.#words.style.opacity = `${1 - within(elapsed, SEND_FLIGHT.words, flight)}`;
+        }
       }
-      if (look && fromBubble) {
-        const box = flightAt(fromBubble, at, t);
+      if (look) {
+        const box = flightAt(fromBubble, { ...at, y: at.y - sunk }, elapsed, flight);
+        const filled = easedOut(within(elapsed, SEND_FLIGHT.fill, flight));
         this.#place(look.fill, box, true);
         this.#place(look.clone, box, true);
-        look.fill.style.opacity = `${within(t, SEND_FLIGHT.fill)}`;
-        look.clone.style.opacity = `${within(t, SEND_FLIGHT.words)}`;
+        look.fill.style.opacity = `${filled}`;
+        // Matched, the clone carries only the bubble's other content, which fills in with it.
+        look.clone.style.opacity = `${matched ? filled : within(elapsed, SEND_FLIGHT.words, flight)}`;
       }
-      const targets = landings();
-      let flying = t < 1;
+      const targets = row.querySelectorAll<HTMLImageElement>(FLIGHT_HOOKS.picture);
       this.#pictures.forEach((ghost, index) => {
-        const target = targets[Math.min(index, targets.length - 1)];
-        const own = Math.min(1, Math.max(0, (elapsed - pictureDelay(index)) / length));
-        if (own < 1) flying = true;
+        landings[index] = boxOr(
+          targets[Math.min(index, targets.length - 1)],
+          landings[index] ?? null,
+        );
         const from = launch.pictures[index]?.box;
-        if (!target || !from) return;
-        this.#place(ghost, flightAt(from, boxOf(target), own), true);
+        const to = landings[index];
+        if (!from || !to) return;
+        const risen = { ...to, y: Math.min(to.y, from.y) };
+        this.#place(ghost, flightAt(from, risen, elapsed - pictureDelay(index), flight), true);
       });
-      if (flying) requestAnimationFrame(step);
-      else this.#land(row);
+      const last = pictureDelay(Math.max(0, this.#pictures.length - 1));
+      if (!this.#ending && elapsed >= flight.length + last) this.#land(row);
+      // Landed, the ghosts still follow the message until they have gone.
+      requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
   }
@@ -326,30 +462,45 @@ class Layer {
       font: style.font,
       color: style.color,
     });
-    this.#root.append(fill, clone);
-    return { fill, clone };
+    // Under the words ghost, which stays on top as the bubble fills in round it.
+    this.#root.prepend(fill, clone);
+    const hideWords = () => {
+      clone
+        .querySelector<HTMLElement>(FLIGHT_HOOKS.body)
+        ?.style.setProperty("visibility", "hidden");
+    };
+    return { fill, clone, hideWords };
   }
 
-  /** The message shows where the ghosts stand, on Change, and they go. */
+  /** The message shows under its ghosts, on Change, and then they go, on Change. */
   #land(row: HTMLElement): void {
-    this.#launch.field.style.opacity = "";
-    const cross = timed("flick");
+    this.#ending = true;
+    const cross = { duration: SEND_FLIGHT.cross, easing: timed("flick").easing };
     row.style.opacity = "";
-    row.animate({ opacity: [0, 1] }, cross);
-    const out = this.#root.animate({ opacity: [1, 0] }, { ...cross, fill: "forwards" });
-    void out.finished.then(
-      () => this.#root.remove(),
-      () => this.#root.remove(),
-    );
+    const gone = () => {
+      this.#showField(null);
+      this.#root.remove();
+    };
+    const out = () =>
+      this.#root.animate({ opacity: [1, 0] }, { ...cross, fill: "forwards" }).finished;
+    void row
+      .animate({ opacity: [0, 1] }, cross)
+      .finished.then(out, out)
+      .then(gone, gone);
   }
 
   /** No message to fly to: the ghosts fade where they stand, on Leave. */
   leave(): void {
-    this.#launch.field.style.opacity = "";
+    if (this.#ending) return;
+    this.#ending = true;
+    const field = this.#launch.field;
+    if (fieldHolder.get(field) === this) {
+      const shown = Number(field.style.opacity || 1);
+      this.#showField(null);
+      if (shown < 1) field.animate({ opacity: [shown, 1] }, timed("fade"));
+    }
+    const gone = () => this.#root.remove();
     const out = this.#root.animate({ opacity: [1, 0] }, { ...timed("leave"), fill: "forwards" });
-    void out.finished.then(
-      () => this.#root.remove(),
-      () => this.#root.remove(),
-    );
+    void out.finished.then(gone, gone);
   }
 }

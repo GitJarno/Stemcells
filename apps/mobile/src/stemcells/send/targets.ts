@@ -1,12 +1,13 @@
-// Where the flying message's words and pictures stand, for its ghosts to land on: our own views
+// Where each flying message's words and pictures stand, for its ghosts to land on: our own views
 // inside the message (`upstream/substitutes/SelectableMarkdownText.tsx`, `chat/MessageImages.tsx`)
 // hand their refs in as they mount, and the flight measures them every frame.
 import { useState, useSyncExternalStore } from "react";
 import type { View } from "react-native";
 import { type AnimatedRef, makeMutable } from "react-native-reanimated";
 
-import type { FlightBox } from "../line/kit";
-import { flyingLaunch } from "./launch";
+import type { Flight, FlightBox } from "../line/kit";
+import { shownWords } from "../upstream/sentWords";
+import { flyingLaunches } from "./launch";
 
 export interface SentLook {
   readonly fontSize: number;
@@ -21,55 +22,44 @@ export interface Targets {
   readonly pictures: ReadonlyArray<AnimatedRef<View>>;
 }
 
-/** The flight's clock: the message's entrance starts it, so its showing and the ghosts agree. */
+/**
+ * A flight's clock, made by the message's entrance and kept by its ghosts: global, so a flight
+ * outlives its views being drawn again, and the message shows when the ghosts land.
+ */
 export interface Clock {
-  readonly id: number;
-  /** The frame time the ghosts took off, 0 until the first frame after the entrance. */
+  /** Set as the ghosts take off, once where they land is measured. */
+  readonly flight: Flight | null;
+  /** The frame time the ghosts took off, 0 until then. */
   readonly start: number;
-  readonly length: number;
-  /** When the message shows: the last picture's landing. */
-  readonly hold: number;
-  /** The message's row where it was placed, for words that find no view of ours to land on. */
-  readonly row: FlightBox;
+  /** Where the words and each picture's landing first stood: the ghosts ride them from there. */
+  readonly wordsThen: FlightBox | null;
+  readonly picturesThen: ReadonlyArray<FlightBox | null>;
+  /** The frame time the ghosts landed and the message began to show under them, 0 until then. */
+  readonly landedAt: number;
 }
 
-/** Where the send left from, measured on the UI thread as Send was pressed (`capture.ts`). */
+/** Where a send left from, measured on the UI thread as Send was pressed (`capture.ts`). */
 export interface FlightFrom {
-  readonly id: number;
-  /** The editor's frame: the composer carries the words and the tray with it as the keyboard goes. */
-  readonly field: FlightBox | null;
   readonly words: FlightBox | null;
   readonly pictures: ReadonlyArray<FlightBox>;
 }
 
-export const FLIGHT_FROM = makeMutable<FlightFrom>({
-  id: 0,
-  field: null,
-  words: null,
-  pictures: [],
-});
-
-export const FLIGHT_CLOCK = makeMutable<Clock>({
-  id: 0,
-  start: 0,
-  length: 0,
-  hold: 0,
-  row: { x: 0, y: 0, width: 0, height: 0 },
-});
+/** Each launch's start and clock, by its id. */
+export const FLIGHT_FROM = makeMutable<Readonly<Record<string, FlightFrom>>>({});
+export const FLIGHT_CLOCK = makeMutable<Readonly<Record<string, Clock>>>({});
 
 const EMPTY: Targets = { words: null, look: null, pictures: [] };
-let id = 0;
-let targets: Targets = EMPTY;
+const targets = new Map<number, Targets>();
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
 
 function handIn(launchId: number, change: (was: Targets) => Targets): void {
-  if (id !== launchId) {
-    id = launchId;
-    targets = EMPTY;
-  }
-  targets = change(targets);
+  targets.set(launchId, change(targets.get(launchId) ?? EMPTY));
   changed();
+}
+
+export function forgetTargets(launchId: number): void {
+  if (targets.delete(launchId)) changed();
 }
 
 /** The targets the launch `launchId` has so far. */
@@ -79,27 +69,26 @@ export function useTargets(launchId: number): Targets {
       listeners.add(listener);
       return () => listeners.delete(listener);
     },
-    () => (id === launchId ? targets : EMPTY),
+    () => targets.get(launchId) ?? EMPTY,
   );
 }
 
-/** In a message's words: the flying launch's id when these are its words, decided once. */
+/** In a message's words: the flying launch these are the words of, decided once. */
 export function useFlyingWords(text: string): number | null {
   const [launchId] = useState(() => {
-    const flying = flyingLaunch();
-    return flying !== null && flying.text === text.trim() ? flying.id : null;
+    const words = shownWords(text);
+    return words === "" ? null : (flyingLaunches().find((made) => made.text === words)?.id ?? null);
   });
   return launchId;
 }
 
-/** In a message's pictures: the flying launch's id when these are its pictures, decided once. */
+/** In a message's pictures: the flying launch these are the pictures of, decided once. */
 export function useFlyingPictures(keys: ReadonlyArray<string>): number | null {
-  const [launchId] = useState(() => {
-    const flying = flyingLaunch();
-    return flying !== null && flying.pictures.some((picture) => keys.includes(picture.key))
-      ? flying.id
-      : null;
-  });
+  const [launchId] = useState(
+    () =>
+      flyingLaunches().find((made) => made.pictures.some((picture) => keys.includes(picture.key)))
+        ?.id ?? null,
+  );
   return launchId;
 }
 

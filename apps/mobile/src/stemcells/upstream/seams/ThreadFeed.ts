@@ -2,6 +2,7 @@
 // first line (`stemcells/seams.md`, One import per hot file).
 import { entering as systemEntering } from "../../home/listMotion";
 import { sentEntering } from "../../send/entering";
+import type { SentMessage } from "../../send/launch";
 
 export { MailFold } from "../../chat/MailFold";
 export { MessageImages } from "../../chat/MessageImages";
@@ -12,5 +13,5 @@ export { withAskAtEnd } from "../../line/ChatAsk";
 export const entering = (_upstream: unknown) => systemEntering();
 
 /** The person's new message: flown from the composer when this phone sent it, else an enter. */
-export const sent = (messageId: string, _upstream: unknown) =>
-  sentEntering(messageId) ?? systemEntering();
+export const sent = (message: SentMessage, _upstream: unknown) =>
+  sentEntering(message) ?? systemEntering();

@@ -9,7 +9,11 @@ import { useEditorProbe, useFieldHidden } from "../../send/probes";
 export * from "../../../components/ComposerEditor";
 
 export function ComposerEditor(props: Parameters<typeof Upstream.ComposerEditor>[0]) {
-  const probe = useEditorProbe(props.draftKey ?? undefined);
+  const probe = useEditorProbe(
+    props.draftKey ?? undefined,
+    props.contentInsetVertical ?? 0,
+    props.singleLineCentered ?? false,
+  );
   const hidden = useFieldHidden(props.draftKey ?? undefined);
   return (
     <>
