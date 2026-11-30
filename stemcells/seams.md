@@ -74,8 +74,9 @@ Where upstream's tests automock the module (`vi.mock` with no factory, or
   own files or ours: T3's photo picking takes the photos picked on Add to
   Chat as its picker's (`expo-image-picker`), T3's crash reporter
   records and sends nothing (`expo-observe`), and a reply's closed `chart`
-  fence draws as its chart where the markdown view draws a code block
-  (`react-native-enriched-markdown`, whose `renderers.code` ours wraps).
+  fence draws as its chart where the markdown view draws a code block, its
+  pictures in a still frame (`react-native-enriched-markdown`, whose
+  `renderers.code` and `renderers.image` ours wrap).
   The contract test proves upstream still imports the package and calls
   what we replace.
 - **Not the server.** It runs from source in dev, with no bundler to

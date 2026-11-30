@@ -17,6 +17,7 @@ import { useAssetUrlRefresh, useAssetUrlState } from "../../assets/assetUrls";
 import type { MessageResolver } from "../../i18n/messages";
 import { cn } from "../../lib/utils";
 import { useRightPanelStore } from "../../rightPanelStore";
+import { StillImage, useStillBox } from "../../stemcells/media/StillImage";
 import { MediaActions, type MediaActionSource } from "../media/MediaActions";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
 import type { ExpandedImagePreview } from "./ExpandedImagePreview";
@@ -205,6 +206,7 @@ export function ChatMarkdownImage(props: {
 }) {
   const gt = useGT();
   const m = useMessages();
+  const stillBox = useStillBox(props.standalone);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const src = props.src ?? loadedSrc;
@@ -232,6 +234,7 @@ export function ChatMarkdownImage(props: {
     },
   });
 
+  if (stillBox !== null) return <StillImage {...props} box={stillBox} />;
   if (settled) {
     return (
       <MediaActions source={props.actionsSource}>

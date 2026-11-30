@@ -747,8 +747,14 @@ const PACKAGE_CASES: Readonly<
     importer: "apps/mobile/src/native/EnrichedMarkdownText.tsx",
     calls: [],
     // A reply's markdown goes through the view we wrap, with its own code renderer for ours
-    // to fall back on, and a block says whether its fence has closed.
-    says: ["<EnrichedMarkdownText", "renderers={renderers}", "block.isComplete"],
+    // to fall back on, a block says whether its fence has closed, and its pictures come through
+    // the image renderer, which ours frames.
+    says: [
+      "<EnrichedMarkdownText",
+      "renderers={renderers}",
+      "block.isComplete",
+      "image: renderImage",
+    ],
   },
   "@legendapp/list/keyboard": {
     importer: "apps/mobile/src/features/threads/ThreadFeed.tsx",

@@ -82,7 +82,8 @@ export const SUBSTITUTES: Readonly<Record<string, string>> = {
   // Messages between Cells: another Cell's message is a card, not the
   // person's bubble, and a past collision notice a notice.
   "apps/web/src/components/chat/TimelineUserMessageRow.tsx": "TimelineUserMessageRow.tsx",
-  // A turn the full disk stopped says so, with Free space, not "Provider error".
+  // A turn the full disk stopped says so, with Free space, not "Provider error". A tool's
+  // pictures are tiles from their first frame.
   "apps/web/src/components/chat/TimelineWorkEntryRow.tsx": "TimelineWorkEntryRow.tsx",
   // A Cell stopped by a usage limit: Continue on its banner, and the row
   // "Continued after …" where it carried on (the timeline's logic above).
@@ -124,7 +125,7 @@ export const SUBSTITUTES: Readonly<Record<string, string>> = {
   "apps/web/src/components/ThreadNotificationCoordinator.tsx": "ThreadNotificationCoordinator.tsx",
   // A thread chip opens its chat in a new pane beside the one it is in.
   "apps/web/src/components/ThreadContextChip.tsx": "ThreadContextChip.tsx",
-  // A setting Aski links in a reply draws as its live switch.
+  // A setting Aski links in a reply draws as its live switch; its pictures keep one frame.
   "apps/web/src/components/ChatMarkdown.tsx": "ChatMarkdown.tsx",
   // A reply's closed `chart` and `setting` fences draw as a chart and a card.
   "apps/web/src/components/chat/MarkdownCodeBlock.tsx": "MarkdownCodeBlock.tsx",

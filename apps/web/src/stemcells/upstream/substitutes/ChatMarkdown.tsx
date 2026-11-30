@@ -1,8 +1,8 @@
 /**
  * Replaces `components/ChatMarkdown.tsx` (`plugin.ts`): a reply draws Aski's setting links as
  * switches, places in Settings as links, other Cells as tokens, closed `chart` and `setting`
- * fences as a chart and a card, and a settled reply's close-out as a card. A view drawing its
- * own context links keeps its words.
+ * fences as a chart and a card, a settled reply's close-out as a card, and its pictures in one
+ * still frame (`media/StillImage.tsx`). A view drawing its own context links keeps its words.
  */
 import { type ComponentProps, memo, type ReactNode, use } from "react";
 
@@ -15,6 +15,7 @@ import { CellToken } from "../../peers/CellToken";
 import { CELL_LINK_KIND, linkCellNames } from "../../peers/mentions";
 import { closedFences, FencesInView } from "../../fences/closedFences";
 import { PLACE_LINK_KIND, PlaceLink, placeHref } from "../../settings/PlaceLink";
+import { StillBoxScope } from "../../media/StillImage";
 import { useNamedCells } from "../cellNames";
 
 export * from "../../../components/ChatMarkdown";
@@ -85,6 +86,14 @@ function FactLink(props: { chat: Props["threadRef"]; text: string; href: string 
 }
 
 function ChatMarkdown(props: Props) {
+  return (
+    <StillBoxScope value="frame">
+      <Reply {...props} />
+    </StillBoxScope>
+  );
+}
+
+function Reply(props: Props) {
   const reply = use(ReplyInView);
   const closeOut =
     props.inline === true || props.renderContextReference !== undefined
