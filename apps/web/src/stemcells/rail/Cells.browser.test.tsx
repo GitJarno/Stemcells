@@ -548,10 +548,10 @@ describe("the column at another interface size", () => {
       row: stage.getBoundingClientRect().height,
       words: Number.parseFloat(getComputedStyle(stage).fontSize),
     });
-    expect(measure()).toEqual({ plate: 32, inset: 8, corner: 12, row: 30, words: 14 });
+    expect(measure()).toEqual({ plate: 32, inset: 8, corner: 12, row: 32, words: 15 });
 
     using _size = interfaceSize(20);
-    expect(measure()).toEqual({ plate: 40, inset: 10, corner: 15, row: 37.5, words: 17.5 });
+    expect(measure()).toEqual({ plate: 40, inset: 10, corner: 15, row: 40, words: 18.75 });
   });
 });
 
