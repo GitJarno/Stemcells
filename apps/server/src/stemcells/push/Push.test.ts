@@ -367,7 +367,7 @@ it.effect("a phone on Apple's other service is found there, and stays there", ()
   }).pipe(Effect.scoped),
 );
 
-it.effect("a phone's key is kept as it asks again, and Settings says which phones are sealed", () =>
+it.effect("a phone's key is kept until Remove, and Settings says which phones are sealed", () =>
   Effect.gen(function* () {
     const w = yield* world();
     yield* w.register("aa11");
@@ -378,8 +378,14 @@ it.effect("a phone's key is kept as it asks again, and Settings says which phone
     assert.strictEqual((yield* Queue.take(w.saved))[0]?.sealKey, "BKey");
     assert.strictEqual((yield* w.push.status).devices[0]?.sealed, true);
 
-    // Asking again with the same key keeps the record as it is.
+    // Asking again with the same key, or with none this time, keeps the record as it is.
     yield* w.push.register({ ...phone("aa11"), sealKey: "BKey" });
+    yield* w.push.register(phone("aa11"));
     assert.strictEqual(yield* Queue.size(w.saved), 0);
+    assert.strictEqual((yield* w.push.status).devices[0]?.sealed, true);
+
+    // Removed, the phone and its key are forgotten.
+    yield* w.push.unregister("aa11");
+    assert.deepStrictEqual(yield* Queue.take(w.saved), []);
   }).pipe(Effect.scoped),
 );

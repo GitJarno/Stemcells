@@ -2,7 +2,8 @@ import UserNotifications
 
 /// Opens a sealed push before iOS shows it (`PushSeal.swift`). Apple carries only a cover line
 /// for the push's kind; this puts the Cell's words, its group and the link a tap opens back in.
-/// A push it can't open shows its cover, never an empty alert.
+/// A push it can't open (before the first unlock after a restart, say) shows its cover, never an
+/// empty alert, and a tap on it opens the app rather than the Cell, whose ids are sealed too.
 final class NotificationService: UNNotificationServiceExtension {
   private var deliver: ((UNNotificationContent) -> Void)?
   private var cover: UNNotificationContent?

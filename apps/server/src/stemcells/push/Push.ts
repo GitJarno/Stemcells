@@ -321,16 +321,24 @@ export const make = Effect.fn("Push.make")(function* (
       const known = devices.find((each) => each.token === device.token);
       // A phone asks again each time it opens; a token keeps the service Apple took it on.
       const environment = known?.environment ?? device.environment;
+      // A key stays until another replaces it: an ask that came without one (the Keychain
+      // refused on that launch) leaves the phone sealed, and only Remove forgets it.
+      const sealKey = device.sealKey ?? known?.sealKey;
       if (
         known?.topic === device.topic &&
         known.label === device.label &&
-        known.sealKey === device.sealKey
+        known.sealKey === sealKey
       ) {
         return;
       }
       devices = [
         ...devices.filter((each) => each.token !== device.token),
-        { ...device, environment, addedAt: known?.addedAt ?? now },
+        {
+          ...device,
+          environment,
+          addedAt: known?.addedAt ?? now,
+          ...(sealKey === undefined ? {} : { sealKey }),
+        },
       ].slice(-DEVICES_MAX);
       yield* source.saveDevices(devices);
     }),
