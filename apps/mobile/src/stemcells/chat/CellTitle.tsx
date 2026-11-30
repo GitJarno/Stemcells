@@ -168,7 +168,7 @@ function Title(props: {
       </View>
       {about === null ? null : (
         <AppText
-          className="text-xs text-foreground-muted"
+          className="text-xs text-foreground"
           style={{ lineHeight: ABOUT_LINE }}
           allowFontScaling={false}
           numberOfLines={1}
