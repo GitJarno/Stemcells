@@ -60,6 +60,7 @@ import {
   answeredSince,
   askStage,
   backTo,
+  facesOf,
   isAski,
   rememberBack,
   sawAski,
@@ -99,7 +100,11 @@ const shown = new Set<string>();
  */
 const Above = Platform.OS === "ios" ? FullWindowOverlay : Fragment;
 
-export function AskiButton(props: { readonly pathname: string; readonly routeName?: string }) {
+export function AskiButton(props: {
+  readonly pathname: string;
+  readonly routeName?: string;
+  readonly routeKey?: string;
+}) {
   const here = whereOf(props.routeName, props.pathname);
   const near = useAskiChat(here?.kind === "cell" ? here.environmentId : null);
   const anywhere = useAskiChat(null);
@@ -112,13 +117,18 @@ export function AskiButton(props: { readonly pathname: string; readonly routeNam
   return (
     <Above>
       {here === null || aski === null || keyboardUp || underSheet ? null : (
-        <Button here={here} aski={aski} />
+        <Button here={here} front={props.routeKey} aski={aski} />
       )}
     </Above>
   );
 }
 
-function Button(props: { readonly here: Where; readonly aski: EnvironmentThreadShell }) {
+function Button(props: {
+  readonly here: Where;
+  /** The workspace's route in front, which `here` is read from. */
+  readonly front: string | undefined;
+  readonly aski: EnvironmentThreadShell;
+}) {
   const { here } = props;
   const aski = { environmentId: props.aski.environmentId, threadId: props.aski.id };
   const inAski = isAski(here, aski);
@@ -159,10 +169,9 @@ function Button(props: { readonly here: Where; readonly aski: EnvironmentThreadS
   }, [inAski]);
 
   const backShell = shellOf(back);
-  // What stands in the button: Aski (null), or what a tap in Aski's chat goes back to. In a turn
-  // it goes into the pipe as what it was at the tap, and comes out as what it is by then.
   const playing = useTurn();
-  const face = playing?.phase === "dive" ? playing.face : inAski ? (back ?? HOME) : null;
+  const faces = facesOf(inAski, back, playing?.phase === "dive" ? playing : null);
+  const face = faces.figure;
   const faceShell = shellOf(face);
   const onPipe = usePipeStyle(
     playing === null ? "still" : playing.phase === "dive" ? "leaving" : "arriving",
@@ -288,7 +297,7 @@ function Button(props: { readonly here: Where; readonly aski: EnvironmentThreadS
   // On a side rail the button is one of the rail's own (`railItem.ts`): said here, drawn there.
   const metrics = useNativeLayoutMetrics();
   const railed = Platform.OS === "ios" && railHolds(metrics, SIZE);
-  const railCell = railed && face?.kind === "cell" ? face : null;
+  const railCell = railed && faces.rail?.kind === "cell" ? faces.rail : null;
   const stills = useCellStills(
     railCell?.environmentId ?? "",
     railCell === null ? NO_CELLS : new Set([railCell.threadId]),
@@ -296,9 +305,9 @@ function Button(props: { readonly here: Where; readonly aski: EnvironmentThreadS
   const still = railCell === null ? undefined : stills.get(railCell.threadId);
   const railFace: RailAski["face"] | null = !railed
     ? null
-    : face === null
+    : faces.rail === null
       ? { image: askiFace(dot, PixelRatio.get()), tinted: true }
-      : face.kind === "home"
+      : faces.rail.kind === "home"
         ? { symbol: "house" }
         : { symbol: "arrow.uturn.backward" };
   const cellImage = still === undefined ? null : cellFace(still, PixelRatio.get());
@@ -315,8 +324,8 @@ function Button(props: { readonly here: Where; readonly aski: EnvironmentThreadS
   useEffect(() => {
     acts.current = { turn, act };
   });
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- says the button to the header that draws it among UIKit's bar buttons, outside React's tree here
-  useEffect(() => {
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- says the button to the header that draws it among UIKit's bar buttons, outside React's tree here, before the frame paints
+  useLayoutEffect(() => {
     if (told === null) return;
     tellRail({
       ...(JSON.parse(told) as Pick<RailAski, "label" | "face" | "actions">),
@@ -325,8 +334,8 @@ function Button(props: { readonly here: Where; readonly aski: EnvironmentThreadS
     });
   }, [told]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- takes the button off the rail's header as it leaves the rail or the screen
-  useEffect(() => (railed ? () => tellRail(null) : undefined), [railed]);
-  const leftOut = useLeftOut(railed);
+  useLayoutEffect(() => (railed ? () => tellRail(null) : undefined), [railed]);
+  const leftOut = useLeftOut(railed, props.front);
   if (railed && !leftOut) return null;
 
   return (
@@ -380,24 +389,25 @@ function Button(props: { readonly here: Where; readonly aski: EnvironmentThreadS
   );
 }
 
-const HOME: Where = { kind: "home" };
-
 /**
- * Whether no header holds the rail's button: a screen with no New Cell (another tab's list). It
- * waits a moment first, since a header takes the button a commit or two after it is said.
+ * Whether no header on the screen in front holds the rail's button: a screen with no New Cell
+ * (Aski's chat, another tab's list). It waits a moment each time it is left out, in case a header
+ * mounted later takes it; once a header holds it, it is held from that render.
  */
-function useLeftOut(railed: boolean): boolean {
-  const { hosts, turn } = useRailHosts();
+function useLeftOut(railed: boolean, front: string | undefined): boolean {
+  const hosts = useRailHosts(front);
   const unheld = railed && hosts === 0;
-  // The turn of the hosts' count the wait ran out in: a later turn waits again.
+  // Each time no header holds it is a new turn of the wait.
+  const [turn, setTurn] = useState({ unheld, count: 0 });
+  if (turn.unheld !== unheld) setTurn({ unheld, count: turn.count + 1 });
   const [waited, setWaited] = useState(-1);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a timer: the button stands over the tabs only once no header has taken it for a moment
   useEffect(() => {
     if (!unheld) return;
-    const timer = setTimeout(() => setWaited(turn), LEFT_OUT_AFTER);
+    const timer = setTimeout(() => setWaited(turn.count), LEFT_OUT_AFTER);
     return () => clearTimeout(timer);
-  }, [unheld, turn]);
-  return unheld && waited === turn;
+  }, [unheld, turn.count]);
+  return unheld && waited === turn.count;
 }
 
 /** Where the button stands: in the side rail over its tabs (under the trophy, on Usage) where the bars run down the side, else over the composer. */

@@ -2,14 +2,25 @@
 // it here, and T3's header reads it as it builds its trailing items
 // (`native/V5StackHeader.ios.tsx`, `stemcells/seams/mobile.md`).
 
-import { NavigationContext } from "@react-navigation/native";
-import { use, useEffect, useSyncExternalStore } from "react";
+import { createContext, use, useLayoutEffect, useSyncExternalStore } from "react";
 
 import { type HeaderItem, type RailAski, railItemOf, underNewCell } from "./railItem";
 
 const listeners = new Set<() => void>();
 let told: RailAski | null = null;
-let held = { hosts: 0, turn: 0 };
+/** The headers holding Aski's button, each by its screen's route (null: a header of no screen). */
+let holders: ReadonlyArray<{ readonly route: string | null }> = [];
+
+/**
+ * The route of the screen a header is on (null: a header of no screen). The app hands it in as it
+ * starts (`pages.tsx`), so this store, which T3's header imports, pulls in no navigator.
+ */
+const NoScreen = createContext<string | null>(null);
+let useRoute: () => string | null = () => use(NoScreen);
+
+export function railRouteFrom(hook: () => string | null) {
+  useRoute = hook;
+}
 
 function changed() {
   for (const listener of listeners) listener();
@@ -20,61 +31,42 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** Aski's button says what it is while it belongs on the rail; null takes it off, and the next time on is a new turn. */
+/** Aski's button says what it is while it belongs on the rail; null takes it off. */
 export function tellRail(aski: RailAski | null) {
   told = aski;
-  if (aski === null) held = { hosts: held.hosts, turn: held.turn + 1 };
   changed();
 }
 
 /**
- * How many headers hold Aski's button among their items (none, and it stands over the tabs), and
- * which turn of that count this is.
+ * How many headers on the screen in front hold Aski's button (none, and it stands over the tabs).
+ * `front` is the workspace's route in front, which the button reads where it is from: a header
+ * under that screen still holds its items, out of sight, and a header of no screen always counts.
  */
-export function useRailHosts(): { readonly hosts: number; readonly turn: number } {
-  return useSyncExternalStore(subscribe, () => held);
+export function useRailHosts(front: string | undefined): number {
+  const all = useSyncExternalStore(subscribe, () => holders);
+  return all.filter((holder) => holder.route === null || holder.route === front).length;
 }
 
-function hold(by: number) {
-  held = { hosts: held.hosts + by, turn: held.turn + 1 };
+function hold(route: string | null) {
+  const holder = { route };
+  holders = [...holders, holder];
   changed();
-}
-
-const NEVER = () => () => {};
-
-/** Whether this header's screen has navigation's focus; a header of no screen (an empty column's) always. */
-function useInFront(): boolean {
-  const navigation = use(NavigationContext);
-  return useSyncExternalStore(
-    navigation === undefined
-      ? NEVER
-      : (listener) => {
-          const focus = navigation.addListener("focus", listener);
-          const blur = navigation.addListener("blur", listener);
-          return () => {
-            focus();
-            blur();
-          };
-        },
-    () => navigation?.isFocused() ?? true,
-  );
+  return () => {
+    holders = holders.filter((each) => each !== holder);
+    changed();
+  };
 }
 
 /**
  * T3's header hands its trailing items here as it builds them: on the rail, Aski's button goes in
- * under New Cell, and the header counts as holding it while its screen is in front (the list
- * under a chat keeps its New Cell, out of sight).
+ * under New Cell, and the header holds it for its screen's route.
  */
 export function useAskiOnRail(trailing: HeaderItem[]): void {
   const aski = useSyncExternalStore(subscribe, () => told);
-  const inFront = useInFront();
+  const route = useRoute();
   const items = aski === null ? null : underNewCell(trailing, railItemOf(aski));
-  const holds = items !== null && inFront;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells Aski's button, drawn in a layer over the window, that a header holds it, so it doesn't also stand over the tabs
-  useEffect(() => {
-    if (!holds) return;
-    hold(1);
-    return () => hold(-1);
-  }, [holds]);
+  const holds = items !== null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells Aski's button, drawn in a layer over the window, that this header holds it, before the frame paints both
+  useLayoutEffect(() => (holds ? hold(route) : undefined), [holds, route]);
   if (items !== null) trailing.splice(0, trailing.length, ...items);
 }
