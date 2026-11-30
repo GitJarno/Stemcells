@@ -1,7 +1,7 @@
-// Replaces the `react-native-enriched-markdown` package for upstream's importers
-// (`substitutes.cjs`): a closed fence that reads draws as its view: `chart` (`chart/ChartBlock.tsx`),
-// `setting` (`settings/SettingBlock.tsx`), `plan` (`aski/plan/PlanFence.tsx`). Any other block,
-// and a fence that doesn't read, is asked of upstream's own renderer, so it draws as before.
+// Replaces `react-native-enriched-markdown` for upstream's importers (`substitutes.cjs`): a closed
+// fence that reads draws as its view: `chart` (`chart/ChartBlock.tsx`), `setting`, `plan`; any
+// other block is asked of upstream's own renderer, so it draws as before. Its pictures keep a
+// reply's still frame (`chat/StillImage.tsx`).
 import { useMemo } from "react";
 import {
   EnrichedMarkdownText as PackageMarkdownText,
@@ -13,6 +13,7 @@ import { PLAN_FENCE, planIdOfFence } from "../../../../../../stemcells/orchestra
 import { readSettingFence } from "../../../../../../stemcells/settings/fence.ts";
 import { PlanFence } from "../../aski/plan/PlanFence";
 import { ChartBlock, type ChartInk } from "../../chart/ChartBlock";
+import { inReplyFrame } from "../../chat/StillImage";
 import { SettingBlock } from "../../settings/SettingBlock";
 
 export * from "react-native-enriched-markdown";
@@ -52,7 +53,12 @@ export const EnrichedMarkdownText: typeof PackageMarkdownText = (props) => {
       return setting === null ? upstreamCode?.(block) : <SettingBlock lines={setting} ink={ink} />;
     };
   }, [upstreamCode, color, strongColor, muted, rule, fontFamily, strongFamily, fontSize]);
-  const renderers = useMemo(() => ({ ...given, code }), [given, code]);
+  const upstreamImage = given?.image;
+  const image = useMemo(
+    () => (upstreamImage === undefined ? undefined : inReplyFrame(upstreamImage)),
+    [upstreamImage],
+  );
+  const renderers = useMemo(() => ({ ...given, code, image }), [given, code, image]);
   // A view with no renderers (upstream's own math block) stays as the package draws it.
   return given === undefined ? (
     <PackageMarkdownText {...props} />

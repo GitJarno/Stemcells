@@ -3,14 +3,12 @@ import type { AssetResource, EnvironmentId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Schema from "effect/Schema";
 import { AsyncResult, Atom } from "effect/reactivity";
-import { Image } from "expo-image";
-import { T, useGT } from "gt-react-native";
+import { useGT } from "gt-react-native";
 import { createContext, useContext, useId, useState } from "react";
 import { fetch } from "expo/fetch";
 import { parse, SvgAst, type JsxAST } from "react-native-svg";
-import { Pressable, StyleSheet, View, type ViewStyle } from "react-native";
+import { Pressable, View } from "react-native";
 
-import { AppActivityIndicator } from "../../components/ui/AppActivityIndicator";
 import { useFilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import { AppText as Text } from "../../components/ui/AppText";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal";
@@ -23,12 +21,8 @@ import { WorkspaceMutationIdContext } from "./workspaceMutationIdContext";
 import { ZoomableImagePressable } from "./ZoomableImagePressable";
 import { assetImageCacheKey } from "../../lib/assetImageSource";
 import { filePreviewSourceIdentifier } from "../../lib/filePreviewGallery";
-import {
-  MARKDOWN_IMAGE_MAX_WIDTH,
-  type MarkdownImageDisplaySize,
-  resolveMarkdownImageDisplaySize,
-  resolveSvgImageSize,
-} from "./markdownImageSize";
+import { StillImage, useStillBox } from "../../stemcells/chat/StillImage";
+import { resolveSvgImageSize } from "./markdownImageSize";
 
 /** Use known feed width immediately; later image measurement would move already-positioned rows. */
 export const MarkdownImageAvailableWidthContext = createContext(0);
@@ -107,46 +101,23 @@ export function ThreadMarkdownImageView(props: {
   const localSourceIdentifier = useId();
   const sourceIdentifier = props.sourceIdentifier ?? localSourceIdentifier;
   const mediaActions = useMediaActions(props.actionsSource);
-  const contextWidth = useContext(MarkdownImageAvailableWidthContext);
-  const [measuredWidth, setMeasuredWidth] = useState(0);
-  const availableWidth =
-    measuredWidth > 0 && contextWidth > 0
-      ? Math.min(contextWidth, measuredWidth)
-      : contextWidth || measuredWidth;
+  const box = useStillBox();
   const svg = useAtomValue(
     props.format === "svg" && props.uri !== null ? svgDocumentAtom(props.uri) : noSvgDocumentAtom,
   );
   const svgDocument = AsyncResult.isSuccess(svg) ? svg.value : null;
-  // Keyed by source so a new source drops the previous image's decoded dimensions.
-  const [decoded, setDecoded] = useState<{ sourceKey: string; size: ImageSize } | null>(null);
-  const decodedSize =
-    svgDocument?.size ?? (decoded?.sourceKey === props.sourceKey ? decoded.size : null);
   // A failure belongs to one URI; any URI change, including through null, retries.
   const [failure, setFailure] = useState({ uri: props.uri, failed: false });
   if (failure.uri !== props.uri) setFailure({ uri: props.uri, failed: false });
 
-  const sourceSize = decodedSize ?? props.knownSize ?? null;
-  const displaySize: MarkdownImageDisplaySize | null =
-    sourceSize === null || availableWidth <= 0
-      ? null
-      : resolveMarkdownImageDisplaySize({
-          sourceWidth: sourceSize.width,
-          sourceHeight: sourceSize.height,
-          availableWidth,
-        });
   const failed =
     props.unavailable ||
     (props.uri !== null && failure.uri === props.uri && failure.failed) ||
     AsyncResult.isFailure(svg);
-  const placeholderWidth: ViewStyle["width"] =
-    availableWidth > 0 ? Math.min(availableWidth, MARKDOWN_IMAGE_MAX_WIDTH) : "100%";
-  const frameStyle: ViewStyle = displaySize ?? { width: placeholderWidth, aspectRatio: 16 / 9 };
+  const frameStyle = box.frame;
 
   return (
-    <View
-      onLayout={(event) => setMeasuredWidth(event.nativeEvent.layout.width)}
-      style={{ alignSelf: "stretch", gap: 6 }}
-    >
+    <View style={{ alignSelf: "stretch", gap: 6 }}>
       {props.uri === null || failed ? (
         <MediaActionsMenu media={mediaActions}>
           <Pressable
@@ -164,9 +135,7 @@ export function ThreadMarkdownImageView(props: {
                   ? gt("Image unavailable. {detail}", { detail: props.unavailableDetail })
                   : gt("Image unavailable")}
               </Text>
-            ) : (
-              <AppActivityIndicator />
-            )}
+            ) : null}
           </Pressable>
         </MediaActionsMenu>
       ) : (
@@ -196,19 +165,10 @@ export function ThreadMarkdownImageView(props: {
               {props.format === "svg" ? (
                 <ThreadMarkdownSvg ast={svgDocument?.ast ?? null} />
               ) : (
-                <ThreadMarkdownImageRequest
+                <StillImage
                   uri={props.uri}
                   cacheKey={props.cacheKey}
-                  onLoad={(size) =>
-                    // Only the first decode counts: later loads report the bitmap
-                    // downsampled for the current frame (969 vs 970 wide), so keeping
-                    // them resizes the frame, which reloads the image, and so on.
-                    setDecoded((current) =>
-                      current?.sourceKey === props.sourceKey
-                        ? current
-                        : { sourceKey: props.sourceKey, size },
-                    )
-                  }
+                  fit={box.fit}
                   onError={() => setFailure({ uri: props.uri, failed: true })}
                 />
               )}
@@ -220,50 +180,8 @@ export function ThreadMarkdownImageView(props: {
   );
 }
 
-function ThreadMarkdownImageRequest(props: {
-  readonly uri: string;
-  readonly cacheKey: string | undefined;
-  readonly onLoad: (sourceSize: ImageSize) => void;
-  readonly onError: () => void;
-}) {
-  const [loaded, setLoaded] = useState(false);
-
-  return (
-    <>
-      <Image
-        source={{ uri: props.uri, cacheKey: props.cacheKey }}
-        contentFit="contain"
-        cachePolicy="memory-disk"
-        accessible={false}
-        onLoad={(event) => {
-          setLoaded(true);
-          props.onLoad(event.source);
-        }}
-        onError={props.onError}
-        style={{ width: "100%", height: "100%", opacity: loaded ? 1 : 0 }}
-      />
-      {loaded ? null : <ThreadMarkdownImageLoading />}
-    </>
-  );
-}
-
-function ThreadMarkdownImageLoading() {
-  return (
-    <View
-      pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}
-    >
-      <Text className="text-xs text-foreground-muted">
-        <T>Loading image…</T>
-      </Text>
-    </View>
-  );
-}
-
 function ThreadMarkdownSvg(props: { readonly ast: JsxAST | null }) {
-  return props.ast === null ? (
-    <ThreadMarkdownImageLoading />
-  ) : (
+  return props.ast === null ? null : (
     <SvgAst ast={props.ast} override={{ width: "100%", height: "100%", accessible: false }} />
   );
 }

@@ -103,7 +103,8 @@ const PACKAGES = {
   "expo-image-picker": "expo-image-picker.ts",
   // T3's crash reporter records nothing, and sends nothing.
   "expo-observe": "expo-observe.ts",
-  // A reply's `chart` fence draws as its chart, where the package draws a code block.
+  // A reply's `chart` fence draws as its chart, where the package draws a code block, and its
+  // pictures keep one frame from their first frame.
   "react-native-enriched-markdown": "react-native-enriched-markdown.tsx",
   // A chat starts at its top, and follows its end once it fills the screen.
   "@legendapp/list/keyboard": "legendapp-list-keyboard.tsx",
