@@ -641,6 +641,7 @@
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
+  text-align: start;
 }
 [data-cells-stage-label] > span {
   display: inline-block;
