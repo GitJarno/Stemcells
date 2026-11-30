@@ -1,8 +1,9 @@
 // The stages on the iPhone Duo's one-bar foot (`footSearch.ts`): a glass capsule as tall as the
 // search's button beside it, so the two read as one bar. Elsewhere the stages keep T3's own
-// control (`StagePill.tsx`).
+// control (`StagePill.tsx`). Where a word would truncate in the narrow column, every stage reads
+// its icon and count instead, as the Mac's do (`stageForm`).
 
-import { useState } from "react";
+import { type ComponentProps, useState } from "react";
 import { I18nManager, Pressable, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -11,27 +12,50 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
-import { AppText } from "../upstream/cells";
+import { AppText, SymbolView } from "../upstream/cells";
 import { GlassSurface } from "../upstream/footSearch";
+import { stageForm } from "../line/kit";
+import { STATUS_SYMBOL } from "../line/StatusSymbol";
 import { SEARCH_BUTTON } from "./footSearch";
 
 /** Between the glass's edge and the chosen stage's capsule. */
 const INSET = 4;
+/** Between a segment's edge and its words. */
+const PAD = 8;
+const ICON = 14;
+
+type StageSymbol = {
+  readonly name: ComponentProps<typeof SymbolView>["name"];
+  readonly tint: string;
+};
+
+/** The person's turn, the day and the night: Input's mark is its rows' own. */
+const STAGE_SYMBOLS: Readonly<Partial<Record<string, StageSymbol>>> = {
+  needs: { name: STATUS_SYMBOL.input.name, tint: "accent-stage-input" },
+  awake: { name: "sun.max", tint: "accent-stage-working" },
+  asleep: { name: "moon", tint: "accent-foreground-muted" },
+};
 
 export function StageGlass<Stage extends string>(props: {
   readonly options: ReadonlyArray<{
     readonly value: Stage;
+    /** Its word, with its count once it has one. */
     readonly label: string;
+    readonly count: number;
     readonly accessibilityLabel: string;
   }>;
   readonly selected: Stage;
   readonly onSelect: (stage: Stage) => void;
 }) {
   const [width, setWidth] = useState(0);
+  // Each stage's words as drawn at their widest, chosen: what the form compares with its room.
+  const [needs, setNeeds] = useState<ReadonlyArray<number>>([]);
   const still = useReducedMotion();
   const at = props.options.findIndex((option) => option.value === props.selected);
   const segment =
     props.options.length === 0 ? 0 : Math.max(0, width - 2 * INSET) / props.options.length;
+  const form =
+    width > 0 ? stageForm(needs.map((need) => ({ need, room: segment - 2 * PAD }))) : "words";
   const direction = I18nManager.isRTL ? -1 : 1;
   // The index glides, not the offset, so a resize moves the capsule without sliding it.
   const place = useDerivedValue(() => withTiming(at, { duration: still ? 0 : 160 }));
@@ -46,6 +70,33 @@ export function StageGlass<Stage extends string>(props: {
         style={{ padding: INSET }}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
       >
+        {/* Unseen, beside a row, so each measures its words whole however narrow the bar. */}
+        <View
+          pointerEvents="none"
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          style={{ position: "absolute", flexDirection: "row", opacity: 0 }}
+        >
+          {props.options.map((option, index) => (
+            <AppText
+              key={option.value}
+              textRole="footnote"
+              numberOfLines={1}
+              className="font-t3-bold"
+              onLayout={(event) => {
+                const need = event.nativeEvent.layout.width;
+                setNeeds((was) => {
+                  if (was[index] === need) return was;
+                  const next = [...was];
+                  next[index] = need;
+                  return next;
+                });
+              }}
+            >
+              {option.label}
+            </AppText>
+          ))}
+        </View>
         {at >= 0 && width > 0 ? (
           <Animated.View
             pointerEvents="none"
@@ -55,6 +106,10 @@ export function StageGlass<Stage extends string>(props: {
         ) : null}
         {props.options.map((option) => {
           const selected = option.value === props.selected;
+          const symbol = STAGE_SYMBOLS[option.value];
+          const ink = selected
+            ? "shrink font-t3-bold text-foreground"
+            : "shrink font-t3-medium text-foreground-muted";
           return (
             <Pressable
               key={option.value}
@@ -62,16 +117,14 @@ export function StageGlass<Stage extends string>(props: {
               accessibilityLabel={option.accessibilityLabel}
               accessibilityState={{ selected }}
               onPress={() => props.onSelect(option.value)}
-              className="flex-1 items-center justify-center rounded-full px-2 active:opacity-70"
+              className="flex-1 flex-row items-center justify-center gap-1 rounded-full active:opacity-70"
+              style={{ paddingHorizontal: PAD }}
             >
-              <AppText
-                textRole="footnote"
-                numberOfLines={1}
-                className={
-                  selected ? "font-t3-bold text-foreground" : "font-t3-medium text-foreground-muted"
-                }
-              >
-                {option.label}
+              {form === "icons" && symbol !== undefined ? (
+                <SymbolView name={symbol.name} size={ICON} tintColorClassName={symbol.tint} />
+              ) : null}
+              <AppText textRole="footnote" numberOfLines={1} className={ink}>
+                {form === "icons" ? option.count : option.label}
               </AppText>
             </Pressable>
           );

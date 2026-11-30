@@ -72,6 +72,10 @@ the keyboard with it. The pill leaves while a search is typed, when the list
 is the search's: hits from every stage, Awake before Asleep, ending on a row
 that hands the words to Aski.
 
+- **The counts** always show. Where a stage's word would truncate, every
+  stage reads its icon and count instead: a question bubble, a sun and a
+  moon, Asleep's 0 too. One rule, by measured width, on the Mac's column
+  and the Duo's bar alike (`rail/stageForm.ts`); the word still names it.
 - **The night** behind the header says Asleep: the moon at its real phase,
   the stars, and now and then a shooting star. Input and Awake have none. It
   falls and lifts as the stage turns, quickly and from wherever it stands.

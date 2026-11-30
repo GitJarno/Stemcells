@@ -53,9 +53,9 @@ export function look(page) {
     ];
     const column = first("[data-stemcells-cells][data-stemcells-proxy]");
     const stageRow = (stage) => column.querySelector(`button[data-cells-stage="${stage}"]`);
-    const dotOf = (row) => {
-      const mark = getComputedStyle(row.querySelector("[data-cells-stage-mark]"), "::before");
-      return { colour: hex(mark.backgroundColor), size: mark.width, radius: mark.borderRadius };
+    const markOf = (row) => {
+      const mark = getComputedStyle(row.querySelector("[data-cells-stage-mark]"));
+      return { colour: hex(mark.color), size: mark.width };
     };
     const pane = first("[data-stemcells-pane]");
     const says = (words) =>
@@ -81,7 +81,7 @@ export function look(page) {
     ]) {
       const row = stageRow(stage);
       stages[word] = {
-        dot: dotOf(row),
+        mark: markOf(row),
         open: row.getAttribute("data-open"),
         row: pick(row, ...text, "background-color", "border-radius", "padding"),
         count: pick(
