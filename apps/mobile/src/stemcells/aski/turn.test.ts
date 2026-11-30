@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { answeredSince, turnFrom, whereOf } from "./turn";
+import { answeredSince, facesOf, turnFrom, whereOf } from "./turn";
 
 const aski = { environmentId: "mac", threadId: "aski" };
 const cell = { kind: "cell", environmentId: "mac", threadId: "bison" } as const;
@@ -11,6 +11,14 @@ describe("Aski's button turns the chat in front", () => {
     expect(whereOf("Thread", "/threads/mac/bison")).toEqual(cell);
     expect(whereOf("Thread", "/threads/mac/bison?draft=1")).toEqual(cell);
     expect(whereOf("SettingsAppearance", "/settings/appearance")).toBeNull();
+  });
+
+  it("puts what stands in front on the rail, while the figure dives as it was at the tap", () => {
+    const home = { kind: "home" } as const;
+    // Aski's chat back to the home: the figure dives as the house; the rail's button has no pipe.
+    expect(facesOf(false, null, { face: home })).toEqual({ figure: home, rail: null });
+    expect(facesOf(true, null, null)).toEqual({ figure: home, rail: home });
+    expect(facesOf(true, cell, null)).toEqual({ figure: cell, rail: cell });
   });
 
   it("from a Cell to Aski, and back to that Cell", () => {
