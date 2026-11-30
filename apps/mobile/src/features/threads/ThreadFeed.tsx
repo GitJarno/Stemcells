@@ -2398,7 +2398,7 @@ function renderFeedEntry(
         <Animated.View
           // A prompt sits close to its own response; the answer's margin separates turns.
           className={cn("items-end", props.userMessageGrouping.groupedWithNext ? "mb-1" : "mb-2")}
-          {...(enterAnimated ? { entering: Stemcells.entering(FadeInDown.duration(220)) } : {})}
+          {...(enterAnimated ? { entering: Stemcells.sent(message.id, FadeInDown) } : {})}
         >
           {presentation.attribution === "t3code" ? (
             <Text className="mb-1 pr-1 font-t3-medium text-2xs text-foreground-muted opacity-60">

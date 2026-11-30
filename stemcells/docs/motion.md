@@ -102,9 +102,24 @@ The chat is where these meet, on both surfaces.
     a substitute turns that off for every chat
     (`upstream/substitutes/legendapp-list-keyboard.tsx`).
   - The Mac: the timeline has always laid out from its top.
-- The sent message enters, and so does each reply as it arrives: the feed
-  hands its entrances to `Stemcells.entering` (`upstream/seams/ThreadFeed.ts`),
-  which returns the enter.
+- The send flies (`motion/sendFlight.ts`). What the person typed and attached
+  leaves from the composer, wherever it stands (with the keyboard going, the
+  composer carries it down first), and flies to where the message lands: up
+  on Move's curve, across eased in and out, so the words rise, then lean into
+  place. The typed words give way to the message's own and its bubble fills
+  in on the way; each picture flies from its tile in the tray to its tile in
+  the message, a beat apart. A ghost flies in window space and the message
+  shows where it lands, on Change, so the landing holds while the feed
+  scrolls. A send that makes no message here (queued, refused) lets its ghost
+  go where it stands, on Leave; under Reduce Motion the message enters.
+  - The Mac: the composer's send hands over (`send/flight.ts`); the ghost
+    is a copy of the bubble, so it lands looking exactly as the message.
+  - The phone: probes over upstream's editor and tray give the start, the
+    message's own words and pictures give the landing, and the feed hands
+    the person's message to `Stemcells.sent` (`upstream/seams/ThreadFeed.ts`),
+    which hides it and starts the ghosts' clock (`send/`).
+- Each reply enters as it arrives: the phone's feed hands its entrances to
+  `Stemcells.entering`, which returns the enter.
 - Rows that stream in under the message add below it; nothing above them
   should move.
 - An ask at the chat's end enters and leaves on the same primitives

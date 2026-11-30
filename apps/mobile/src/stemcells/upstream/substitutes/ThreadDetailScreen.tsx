@@ -17,6 +17,7 @@ import { useClosesOnReturn } from "../../chat/useClosesOnReturn";
 import { keepWarm, type WarmChat } from "../../chat/warm";
 import { AskChatContext } from "../../line/ChatAsk";
 import { useRecallFeed } from "../../recall/recall";
+import { SendFlightLayer } from "../../send/SendFlightLayer";
 
 export * from "../../../features/threads/ThreadDetailScreen";
 
@@ -74,6 +75,7 @@ export function ThreadDetailScreen(props: ThreadDetailScreenProps) {
             pointerEvents={chat.key === key ? "auto" : "none"}
           >
             <Chat {...chat.props} />
+            <SendFlightLayer threadKey={chat.key} />
           </View>
         </Activity>
       ))}

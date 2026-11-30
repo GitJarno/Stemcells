@@ -3,8 +3,9 @@
 // its own file until the server's copy has loaded, so a send never stacks, blanks or spins them.
 
 import { Image } from "expo-image";
-import { useEffect, useId, useRef } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { Pressable, useWindowDimensions, View } from "react-native";
+import { useAnimatedRef } from "react-native-reanimated";
 import { useResolveClassNames } from "uniwind";
 
 import { Shelf } from "../edge/Shelf";
@@ -24,6 +25,7 @@ import {
   useFilePreviewGallery,
   useRefreshAssetUrl,
 } from "../upstream/messageImages";
+import { handInPicture, useFlyingPictures } from "../send/targets";
 import { rememberSentImages, type SentImage, sentImages } from "./sentImages";
 
 const TILE = "h-24 w-24 rounded-[14px] bg-user-bubble-foreground/15";
@@ -37,6 +39,7 @@ export function MessageImages(props: {
   const { environmentId } = props;
   const reach = useWindowDimensions().width;
   const images = sentImages(environmentId, props.attachments, props.pending ?? []);
+  const flying = useFlyingPictures((props.pending ?? []).map((attachment) => attachment.id));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Keep each uploaded picture's own file in the session's store, where its sent message finds it.
   useEffect(() => rememberSentImages(environmentId, images), [environmentId, images]);
   if (images.length === 0) return null;
@@ -46,16 +49,42 @@ export function MessageImages(props: {
   // Reaching a window's width past the bubble's column, the row is cut by the feed's own edges.
   return (
     <Shelf reach={reach} gap={8} end>
-      {images.map((image) => (
-        <SentImageTile
-          key={image.key}
-          environmentId={environmentId}
-          image={image}
-          label={labelOf(image)}
-          onPressPreview={props.onPressPreview}
-        />
-      ))}
+      {images.map((image, index) => {
+        const tile = (
+          <SentImageTile
+            key={image.key}
+            environmentId={environmentId}
+            image={image}
+            label={labelOf(image)}
+            onPressPreview={props.onPressPreview}
+          />
+        );
+        return flying === null ? (
+          tile
+        ) : (
+          <FlyingTile key={image.key} launchId={flying} index={index}>
+            {tile}
+          </FlyingTile>
+        );
+      })}
     </Shelf>
+  );
+}
+
+/** A picture a send is flying to: its ghost from the tray lands here (`send/targets.ts`). */
+function FlyingTile(props: {
+  readonly launchId: number;
+  readonly index: number;
+  readonly children: ReactNode;
+}) {
+  const ref = useAnimatedRef<View>();
+  const { launchId, index } = props;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hands where this picture stands to the send's flight as it mounts.
+  useLayoutEffect(() => handInPicture(launchId, index, ref), [launchId, index, ref]);
+  return (
+    <View ref={ref} collapsable={false}>
+      {props.children}
+    </View>
   );
 }
 
