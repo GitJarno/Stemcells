@@ -246,14 +246,6 @@ function MediaVideoPlayerContent(props: MediaVideoPlayerProps) {
                 <SymbolView name="play" size={28} tintColor="#ffffff" type="monochrome" />
               </View>
             )}
-            {props.uri !== null && !props.unavailable ? (
-              <AppText
-                className="absolute right-2 bottom-2 max-w-[75%] rounded bg-black/60 px-2 py-1 text-right text-xs text-white"
-                numberOfLines={1}
-              >
-                {props.name}
-              </AppText>
-            ) : null}
           </Pressable>
         </MediaActionsMenu>
       )}
