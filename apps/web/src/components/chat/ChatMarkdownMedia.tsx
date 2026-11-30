@@ -144,7 +144,7 @@ function ChatMarkdownMediaUnavailableLabel(props: {
   return (
     <span data-thread-find-ignore className="inline-flex items-center gap-1.5">
       <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
-      {[label, props.alt, props.detail].filter(Boolean).join(" · ")}
+      {[label, props.detail].filter(Boolean).join(" · ")}
     </span>
   );
 }

@@ -216,11 +216,6 @@ export function ThreadMarkdownImageView(props: {
           </MediaActionsMenu>
         </PresentationSource>
       )}
-      {props.alt ? (
-        <Text selectable className="text-xs text-foreground-muted">
-          {props.alt}
-        </Text>
-      ) : null}
     </View>
   );
 }
