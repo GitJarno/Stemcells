@@ -52,37 +52,48 @@ const folded: NativeLayoutMetrics = {
   hasHinge: true,
   verticalBarEdge: "right",
 };
-const bar = { inspector: 0, code: true, ring: true } as const;
+const bar = { code: true, ring: true } as const;
+const phone = { x: 0, width: 402 };
 
 it.each([
   [
     "an iPhone's Code menu and ring",
-    { ...bar, metrics: iPhone, window: 402, device: "phone" },
+    { ...bar, metrics: iPhone, screen: phone, device: "phone" },
     284,
   ],
   [
     "an iPhone's Code menu alone",
-    { ...bar, ring: false, metrics: iPhone, window: 402, device: "phone" },
+    { ...bar, ring: false, metrics: iPhone, screen: phone, device: "phone" },
     342,
   ],
   [
     "the folded Duo's, against its vertical bar",
-    { ...bar, metrics: folded, window: 466, device: "duo-folded" },
+    { ...bar, metrics: folded, screen: { x: 0, width: 382 }, device: "duo-folded" },
     276,
   ],
   [
     "the folded Duo's Code menu alone",
-    { ...bar, ring: false, metrics: folded, window: 466, device: "duo-folded" },
+    { ...bar, ring: false, metrics: folded, screen: { x: 0, width: 382 }, device: "duo-folded" },
     334,
   ],
   [
-    "an iPad's, beside an inspector",
-    { ...bar, ring: false, inspector: 300, metrics: iPhone, window: 756, device: "pad" },
-    402,
+    "the open Duo's, beside the home, against its vertical bar",
+    {
+      ...bar,
+      metrics: { ...folded, width: 600, horizontalSizeClass: "regular" },
+      screen: { x: 320, width: 600 },
+      device: "duo-unfolded",
+    },
+    814,
+  ],
+  [
+    "an iPad's, beside the home",
+    { ...bar, ring: false, metrics: iPhone, screen: { x: 281, width: 475 }, device: "pad" },
+    702,
   ],
   [
     "the unfolded Duo's, beside its status block",
-    { ...bar, metrics: unfolded, window: 669, device: "duo-unfolded" },
+    { ...bar, metrics: unfolded, screen: { x: 0, width: 669 }, device: "duo-unfolded" },
     409,
   ],
 ] as const)("starts the bar's glass after the title at %s", (_, posture, expected) => {

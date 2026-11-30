@@ -3,8 +3,8 @@
 // files and terminal are one Code menu before the plan ring, both over the page where the Duo's
 // other buttons ride its rail, and the messages scroll under the bar with no band behind it.
 import { useIsFocused } from "@react-navigation/native";
-import { cloneElement, use, useLayoutEffect } from "react";
-import { useWindowDimensions } from "react-native";
+import { cloneElement, use, useLayoutEffect, useRef, useState } from "react";
+import { View, type ViewInstance } from "react-native";
 
 import * as Upstream from "../../../components/ui/AppBar";
 import { createNativeHeaderMenu } from "../../../components/ui/nativeHeaderMenu.ios";
@@ -24,6 +24,7 @@ import {
   setChatRow,
   titleRowWidth,
 } from "../../chat/header";
+import { measureSettled, type Placed } from "../../chat/settled";
 import { NO_HEADER_BAND } from "../../edge/headerEdge";
 import { PlanRing } from "../../limits/PlanRing";
 import { useHasLimits } from "../limits";
@@ -56,8 +57,7 @@ function ChatBar(
   const { threadId, titled, ...bar } = props;
   const metrics = useNativeColumnLayoutMetrics();
   const device = useDeviceType();
-  const { width: window } = useWindowDimensions();
-  const { layout, nativeInspectorWidth } = useAdaptiveWorkspaceLayout();
+  const { layout } = useAdaptiveWorkspaceLayout();
   const { panes } = useWorkspacePaneState();
   const onTop = useIsFocused();
   const hasLimits = useHasLimits();
@@ -65,18 +65,16 @@ function ChatBar(
   const besideHome = layout.variant === "expanded" && panes.primarySidebarVisible && onTop;
   const code = codeMenu(bar.actions ?? [], bar.menus ?? []);
   const width = titleRowWidth(metrics);
+  // The chat's screen in the window: undefined until measured, null if it never settled.
+  const [screen, setScreen] = useState<Placed | null | undefined>(undefined);
+  const probe = useRef<ViewInstance>(null);
+  const measuring = useRef<() => void>(undefined);
   const start =
-    metrics === null
-      ? null
-      : glassStart({
-          metrics,
-          window,
-          inspector:
-            layout.variant === "expanded" && panes.auxiliaryPaneVisible ? nativeInspectorWidth : 0,
-          device,
-          code: code !== null,
-          ring: hasLimits,
-        });
+    screen === undefined
+      ? undefined
+      : screen === null || metrics === null
+        ? null
+        : glassStart({ metrics, screen, device, code: code !== null, ring: hasLimits });
   const glass = barGlass(device).button;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hands the title row to the title the native bar renders outside the column.
   useLayoutEffect(() => {
@@ -99,6 +97,20 @@ function ChatBar(
   const ours = [codeButton, ring].filter((each) => each !== null);
   return (
     <>
+      {/* The bar renders in the chat's screen, under its native bar: this measures where it stands. */}
+      <View
+        ref={probe}
+        pointerEvents="none"
+        style={{ position: "absolute", left: 0, right: 0, top: 0, height: 0 }}
+        onLayout={() => {
+          measuring.current?.();
+          measuring.current = measureSettled(
+            () => probe.current,
+            setScreen,
+            (at) => at.width > 0,
+          );
+        }}
+      />
       <Upstream.AppBar
         {...bar}
         subtitle={titled ? null : bar.subtitle}
