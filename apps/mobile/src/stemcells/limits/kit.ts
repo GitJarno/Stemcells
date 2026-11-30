@@ -7,12 +7,10 @@ export {
   boardOrder,
   modelBindingOf,
   notchAt,
-  PACE_LEGEND,
   paceMark,
   type PlanReading,
   type PlanRow,
   type PlanTone,
-  planMeta,
   readPlans,
   ringFigure,
   ringPlan,
@@ -20,7 +18,11 @@ export {
   windowWhen,
   type WindowReading,
 } from "../../../../web/src/stemcells/limits/plans.ts";
-export { type NewCells, newCellsOn } from "../../../../web/src/stemcells/limits/newCells.ts";
+export {
+  type NewCells,
+  newCellsOn,
+  saidNewCells,
+} from "../../../../web/src/stemcells/limits/newCells.ts";
 export {
   RENEWALS_GAP_MS,
   type RenewalsAnswer,

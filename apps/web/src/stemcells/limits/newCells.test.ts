@@ -8,7 +8,7 @@ import {
   ProviderInstanceId,
   signedOutOf,
 } from "../upstream/limitAccounts";
-import { newCellsOn } from "./newCells";
+import { type NewCells, newCellsOn, saidNewCells } from "./newCells";
 
 const NOW = Date.parse("2026-10-24T12:00:00Z");
 
@@ -100,5 +100,21 @@ describe("where new Cells start", () => {
     expect(signedOutOf(read(null).shown).map((account) => account.instanceId)).toEqual([
       "claudeAgent_3",
     ]);
+  });
+});
+
+describe("where new Cells start, said on the card", () => {
+  const here: NewCells = { kind: "here" };
+  const use: NewCells = {
+    kind: "use",
+    environmentId: "e1",
+    selection: { instanceId: ProviderInstanceId.make("home"), model: "m" } as ModelSelection,
+  };
+
+  it("says nothing on the only plan they could start on, and says it once another offers", () => {
+    expect(saidNewCells(() => here, ["work"])("work")).toEqual({ kind: "none" });
+    const on = saidNewCells((plan: string) => (plan === "work" ? here : use), ["work", "home"]);
+    expect(on("work")).toEqual(here);
+    expect(on("home")).toEqual(use);
   });
 });

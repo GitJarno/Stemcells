@@ -5,8 +5,6 @@
 
 export const MACHINES = "Machines";
 export const ALL_MACHINES = "All machines";
-/** Under the phone's list, where a tick narrows the home. */
-export const MACHINES_NARROW = "Tap a machine to see only its Cells.";
 export const FREE_UP_SPACE = "Free up space";
 export const PHONES = "Phones";
 
@@ -25,10 +23,10 @@ export const machinesPicked = (names: ReadonlyArray<string>): string =>
 export const DRIVE_LOW = "A drive is running low";
 export const MACHINES_HINT = "Shows every machine, its battery and its drives";
 
-/** A chat's ring opens on the Cell before the plans. */
-export const THIS_CELL = "This Cell";
+/** A chat's ring opens on the Cell's context before the plans. */
 export const CONTEXT = "Context";
 export const contextFull = (percent: number): string => `${percent}% full`;
+/** Read aloud only: the bar says how full. */
 export const CONTEXT_TIDIES = "Tidies itself when full";
 
 /** The foot of the Mac's list: the way to every drive's own page. */

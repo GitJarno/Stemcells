@@ -1,10 +1,10 @@
-// The Machines list, in a sheet the capsule's face opens (`sheet.ts`), as the plans' is
+// The Machines list, in the card sheet the capsule's face opens (`sheet.ts`), as the plans' is
 // (`limits/PlanSheet.tsx`): each machine's name, its charge in words and its drives with what is
 // left; "Free up space" where its own disk runs low. With two machines or more, a tick narrows
 // the home to a machine (`home/picks.ts`).
 
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 
 import { diskBytes } from "../../../../../stemcells/words/disk.ts";
 import {
@@ -13,7 +13,6 @@ import {
   FREE_UP_SPACE,
   MACHINE_DISK,
   MACHINES,
-  MACHINES_NARROW,
 } from "../../../../../stemcells/words/machines.ts";
 import { batteryFaceLook } from "../battery/face";
 import { leadBattery, type MachineBattery } from "../battery/marks";
@@ -26,6 +25,7 @@ import { inEffect, toggled } from "../home/picks";
 import { useMinute } from "../home/state";
 import { setPicks, usePicks } from "../home/usePicks";
 import { useAppearancePreferences } from "../upstream/battery";
+import { Sheet } from "../upstream/cardSheet";
 import {
   AppText,
   Button,
@@ -245,9 +245,11 @@ function MachinesList() {
       machines: id === null ? [] : toggled(inEffect(current.machines, ids), id, ids),
     }));
   return (
-    <ScrollView contentContainerClassName="items-center px-5 pt-7 pb-12">
-      <View className="w-full gap-6" style={{ maxWidth: MOST_WIDE }}>
-        <AppText className="px-1 text-2xl font-t3-bold text-foreground">{MACHINES}</AppText>
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerClassName="items-center px-5 pt-3 pb-12"
+    >
+      <View className="w-full" style={{ maxWidth: MOST_WIDE }}>
         <View className="gap-2.5">
           {narrows ? (
             <Pressable
@@ -274,31 +276,19 @@ function MachinesList() {
               />
             );
           })}
-          {narrows ? (
-            <AppText className="px-1 text-xs text-foreground-muted">{MACHINES_NARROW}</AppText>
-          ) : null}
         </View>
       </View>
     </ScrollView>
   );
 }
 
-/**
- * Every machine, in a sheet the capsule's face opens: iOS's page sheet, which a swipe down
- * closes; Android's full-screen modal, which Back closes.
- */
+/** Every machine, in the card sheet the capsule's face opens (`upstream/cardSheet.ts`). */
 export function MachinesSheet() {
   const shown = useMachinesShown();
+  if (!shown) return null;
   return (
-    <Modal
-      visible={shown}
-      presentationStyle="pageSheet"
-      animationType="slide"
-      onRequestClose={hideMachines}
-    >
-      <View className="flex-1 bg-sheet-solid">
-        <MachinesList />
-      </View>
-    </Modal>
+    <Sheet title={MACHINES} onClose={hideMachines}>
+      <MachinesList />
+    </Sheet>
   );
 }

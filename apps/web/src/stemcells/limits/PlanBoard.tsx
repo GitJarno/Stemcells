@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 import type { ModelSelection, SignedOutAccount } from "../upstream/limitAccounts";
-import type { NewCells } from "./newCells";
+import { type NewCells, saidNewCells } from "./newCells";
 
 import { path, SIZE } from "../cell/look";
 import { brandTokenOf } from "../tokens/providers";
@@ -9,7 +9,6 @@ import {
   bindingOf,
   boardOrder,
   notchAt,
-  PACE_LEGEND,
   paceMark,
   type PlanReading,
   type PlanRow,
@@ -80,12 +79,12 @@ function Row(props: { driver: string; row: PlanRow; clocks: Clocks; size: BoardS
 }
 
 /**
- * A plan's Cell in its provider's colour, its name, and beside it, muted, its tier when that
+ * A plan's Cell in its provider's colour, its name, and on the page, muted, its tier when that
  * isn't the name and when it renews.
  */
-function Name(props: { plan: PlanReading }) {
+function Name(props: { plan: PlanReading; size: BoardSize }) {
   const { plan } = props;
-  const meta = planMeta(plan);
+  const meta = props.size === "page" ? planMeta(plan) : null;
   return (
     <header data-stemcells-plans-name="" data-named={plan.named ? "true" : "false"}>
       <svg
@@ -109,9 +108,9 @@ export interface NewCellsOf {
 }
 
 /**
- * What else stands on a plan: the Cells on it now, whether new Cells start on it, and on the card
- * the resets it can spend; then, where new Cells start on another account of its provider, the
- * way to start them here.
+ * What else stands on a plan: the Cells on it now, whether new Cells start on it where another
+ * plan could take them (`saidNewCells`), and on the card the resets it can spend; then, where new
+ * Cells start on another account of its provider, the way to start them here.
  */
 function Aside(props: { plan: PlanReading; size: BoardSize; newCells?: NewCellsOf | undefined }) {
   const { plan } = props;
@@ -194,7 +193,7 @@ export function PlanBoard(props: {
     <div data-stemcells-plans="" data-size={props.size}>
       {boardOrder(props.plans, props.ring).map((plan) => (
         <section key={plan.account.key} data-stemcells-plans-plan="">
-          <Name plan={plan} />
+          <Name plan={plan} size={props.size} />
           <Rows plan={plan} clocks={props.clocks} size={props.size} />
           <Aside plan={plan} size={props.size} newCells={props.newCells} />
           {props.renderUnder?.(plan) ?? null}
@@ -232,7 +231,7 @@ function Current(props: { plan: PlanReading; clocks: Clocks }) {
         <b>{figure === null ? "–" : plan.tone === "out" ? figure : `${figure}%`}</b>
       </span>
       <div>
-        <Name plan={plan} />
+        <Name plan={plan} size="card" />
         {standing === null ? null : (
           <p data-stemcells-plans-standing="" data-tone={standing.tone}>
             <span>{standing.lead}</span>
@@ -263,28 +262,23 @@ export function PlanCard(props: {
 }) {
   const { plans, ring, clocks } = props;
   const rest = boardOrder(plans, ring).slice(1);
+  const newCells = props.newCells && {
+    ...props.newCells,
+    on: saidNewCells(props.newCells.on, plans),
+  };
   return (
     <div data-stemcells-plans-card="">
       {props.above}
       <h3>Limits</h3>
-      <p data-stemcells-plans-legend="">
-        <u aria-hidden /> {PACE_LEGEND}
-      </p>
       <section data-stemcells-plans-plan="" data-current="">
         <Current plan={ring} clocks={clocks} />
         <Rows plan={ring} clocks={clocks} size="card" />
-        <Aside plan={ring} size="card" newCells={props.newCells} />
+        <Aside plan={ring} size="card" newCells={newCells} />
       </section>
       {rest.length > 0 ? (
         <>
-          <h4>{rest.length === 1 ? "Your other plan" : "Your other plans"}</h4>
-          <PlanBoard
-            plans={rest}
-            ring={null}
-            clocks={clocks}
-            size="card"
-            newCells={props.newCells}
-          />
+          <h4>{rest.length === 1 ? "Other plan" : "Other plans"}</h4>
+          <PlanBoard plans={rest} ring={null} clocks={clocks} size="card" newCells={newCells} />
         </>
       ) : null}
       <SignedOut
@@ -296,9 +290,6 @@ export function PlanCard(props: {
       <button type="button" data-stemcells-plans-usage="" onClick={props.onUsage}>
         Usage
       </button>
-      {plans.length > 1 && plans.some((plan) => !plan.named) ? (
-        <p data-stemcells-plans-hint="">Name your plans in Settings › Providers.</p>
-      ) : null}
     </div>
   );
 }

@@ -112,12 +112,6 @@
   background: var(--sc-faint);
 }
 
-[data-stemcells-plans-hint] {
-  margin: 0 2px;
-  font-size: 11.5px;
-  color: var(--sc-dim);
-}
-
 [data-stemcells-plans] {
   display: flex;
   flex-direction: column;
@@ -225,8 +219,7 @@
   border-radius: 3px;
 }
 /* Where an even pace would have the bar by now. */
-[data-stemcells-plans-bar] > u,
-[data-stemcells-plans-legend] > u {
+[data-stemcells-plans-bar] > u {
   position: absolute;
   inset-block: -3px;
   width: 2px;
@@ -234,21 +227,6 @@
   border-radius: 1px;
   background: var(--foreground);
   opacity: 0.75;
-}
-[data-stemcells-plans-legend] {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: -4px 0 12px;
-  font-size: 11.5px;
-  color: var(--sc-dim);
-}
-[data-stemcells-plans-legend] > u {
-  position: relative;
-  inset-block: auto;
-  flex: none;
-  height: 11px;
-  margin-left: 2px;
 }
 /* The ring's notch: an even pace, round the dial. */
 [data-stemcells-pace-notch] {
