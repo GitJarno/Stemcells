@@ -71,6 +71,15 @@ export {
   starGroups,
 } from "../../../../web/src/stemcells/motion/sky.ts";
 export {
+  type Box as FlightBox,
+  flightAt,
+  flightLength,
+  pictureDelay,
+  SEND_FLIGHT,
+  wayBetween,
+  within,
+} from "../../../../web/src/stemcells/motion/sendFlight.ts";
+export {
   EMPTY_WORDS,
   STAGE_WORDS,
   STATUS_WORDS,

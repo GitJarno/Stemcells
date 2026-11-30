@@ -30,6 +30,9 @@ const SUBSTITUTES = {
   "apps/mobile/src/features/browser/ThreadBrowserFloat.tsx": "ThreadBrowserFloat.tsx",
   // A Cell's name heads its chat, and the feed fades under the composer.
   "apps/mobile/src/features/threads/ThreadComposer.tsx": "ThreadComposer.tsx",
+  // A send flies from where its words and pictures stood: probes over the editor and the tray.
+  "apps/mobile/src/components/ComposerEditor.tsx": "ComposerEditor.tsx",
+  "apps/mobile/src/components/ComposerAttachmentStrip.tsx": "ComposerAttachmentStrip.tsx",
   // The feed keeps its end as the ask a Cell's chat ends on comes into its footer.
   "apps/mobile/src/features/threads/threadFeedEndFollow.ts": "threadFeedEndFollow.ts",
   "apps/mobile/src/features/threads/ThreadHeader.tsx": "ThreadHeader.tsx",

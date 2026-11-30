@@ -1,7 +1,8 @@
 // Replaces `features/threads/ThreadComposer.tsx` (`substitutes.cjs`): the feed blurs under the
 // composer (`edge/Veil.ios.tsx`), which wears the Flying light, reads Aski's instance as the
-// driver's own, answers its chat's ask in words, and in Aski's own chat sends through the
-// compiler with its plan's tray (`aski/plan/`) and the Cell a turn came from (`aski/carried.ts`).
+// driver's own, answers its chat's ask in words, sends through Aski's compiler in its chat
+// (`aski/plan/`, `aski/carried.ts`), and flies a send to its message (`send/`).
+import { useReducedMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useResolveClassNames } from "uniwind";
 
@@ -17,9 +18,11 @@ import { useIsAskiChat } from "../../aski/useAskiChat";
 import { useRailBleed } from "../../edge/useRailBleed";
 import { Veil } from "../../edge/Veil";
 import { ComposerFlight } from "../../glow/ComposerLight";
+import { launchFromComposer } from "../../send/capture";
 import { useChatAsk } from "../../line/ChatAsk";
 import { attachCell } from "../askiTurn";
 import { cellSelection } from "../cellInstance";
+import { useAppearancePreferences, useComposerTextRole } from "../sendFlight";
 
 export * from "../../../features/threads/ThreadComposer";
 
@@ -49,7 +52,19 @@ export const ThreadComposer: typeof Upstream.ThreadComposer = (props) => {
     threadId: thread.id,
     draftKey: props.draftKey,
   };
-  const onSendMessage: typeof props.onSendMessage = !plans
+  const reduced = useReducedMotion();
+  const type = useComposerTextRole();
+  const fontFamily = useAppearancePreferences().fontFamilies.regular;
+  const fly = () => {
+    // A new chat's send is the pond's and the fire's (`ascii/`), not a flight.
+    if (reduced || props.isDraft) return;
+    launchFromComposer({
+      threadKey: `${props.environmentId}:${thread.id}`,
+      draftKey: props.draftKey ?? `${props.environmentId}:${thread.id}`,
+      look: { fontSize: type.fontSize, lineHeight: type.lineHeight, fontFamily },
+    });
+  };
+  const sendMessage: typeof props.onSendMessage = !plans
     ? props.onSendMessage
     : async (followUp, stillSendable) => {
         // Read before the chip joins: the compiler reads the person's words alone.
@@ -76,6 +91,10 @@ export const ThreadComposer: typeof Upstream.ThreadComposer = (props) => {
         if (sent !== null) clearDictated(door.key);
         return sent;
       };
+  const onSendMessage: typeof props.onSendMessage = (followUp, stillSendable) => {
+    fly();
+    return sendMessage(followUp, stillSendable);
+  };
   const onChangeDraftMessage: typeof props.onChangeDraftMessage = !plans
     ? props.onChangeDraftMessage
     : (value) => {

@@ -198,6 +198,27 @@ const CASES: Readonly<Record<string, Case>> = {
       ],
     },
   },
+  "apps/mobile/src/components/ComposerEditor.tsx": {
+    exports: view("apps/mobile/src/components/ComposerEditor.tsx", "ComposerEditor.tsx"),
+    importers: {
+      "apps/mobile/src/features/threads/ThreadComposer.tsx": [
+        "../../components/ComposerEditor",
+        ["ComposerEditor"],
+      ],
+    },
+  },
+  "apps/mobile/src/components/ComposerAttachmentStrip.tsx": {
+    exports: view(
+      "apps/mobile/src/components/ComposerAttachmentStrip.tsx",
+      "ComposerAttachmentStrip.tsx",
+    ),
+    importers: {
+      "apps/mobile/src/features/threads/ThreadComposer.tsx": [
+        "../../components/ComposerAttachmentStrip",
+        ["ComposerAttachmentStrip"],
+      ],
+    },
+  },
   "apps/mobile/src/features/threads/ThreadHeader.tsx": {
     exports: view("apps/mobile/src/features/threads/ThreadHeader.tsx", "ThreadHeader.tsx"),
     importers: {
