@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import type { NativeLayoutMetrics } from "../upstream/reservedRegions";
-import { glassStart, titleRowWidth, withoutMaximize } from "./header";
+import { capsuleWidth, glassStart, titleRowWidth, withoutMaximize } from "./header";
 
 // The unfolded Duo in portrait, as upstream's tests have it: the status block holds the top
 // band's right end, and the bar's buttons stand beside it.
@@ -98,4 +98,12 @@ it.each([
   ],
 ] as const)("starts the bar's glass after the title at %s", (_, posture, expected) => {
   expect(glassStart(posture)).toBe(expected);
+});
+
+it.each([
+  ["stops at its widest on a wide screen", 423, 244],
+  ["fills a phone's room", 230, 230],
+  ["stays a round end cap in the narrowest room", 20, 48],
+] as const)("the capsule %s", (_, room, expected) => {
+  expect(capsuleWidth(room, 48)).toBe(expected);
 });

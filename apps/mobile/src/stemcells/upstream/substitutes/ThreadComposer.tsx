@@ -14,6 +14,7 @@ import { PlanTray } from "../../aski/plan/PlanTray";
 import { planDoor } from "../../aski/plan/run";
 import { sendThroughPlan } from "../../aski/plan/send";
 import { useIsAskiChat } from "../../aski/useAskiChat";
+import { useRailBleed } from "../../edge/useRailBleed";
 import { Veil } from "../../edge/Veil";
 import { ComposerFlight } from "../../glow/ComposerLight";
 import { useChatAsk } from "../../line/ChatAsk";
@@ -29,6 +30,7 @@ const FADE = 48;
 
 export const ThreadComposer: typeof Upstream.ThreadComposer = (props) => {
   const insets = useSafeAreaInsets();
+  const sides = useRailBleed();
   const ground = useResolveClassNames("bg-screen").backgroundColor;
   const thread = props.selectedThread;
   const askis = useIsAskiChat(thread.id);
@@ -82,7 +84,14 @@ export const ThreadComposer: typeof Upstream.ThreadComposer = (props) => {
       };
   return (
     <>
-      <Veil edge="bottom" color={ground} fade={FADE} over={OVER} beyond={insets.bottom} />
+      <Veil
+        edge="bottom"
+        color={ground}
+        fade={FADE}
+        over={OVER}
+        beyond={insets.bottom}
+        sides={sides}
+      />
       {plans ? (
         <>
           <DictationMark />

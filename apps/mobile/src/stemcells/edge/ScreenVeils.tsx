@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useResolveClassNames } from "uniwind";
 
 import { useHomeSidebar } from "../upstream/home";
+import { useRailBleed } from "./useRailBleed";
 import { type Resting, restingBar } from "./restingBar";
 import { Veil } from "./Veil";
 
@@ -33,6 +34,7 @@ export function ScreenVeils(props: {
   const insets = useSafeAreaInsets();
   const ground = useResolveClassNames(sidebar ? "bg-drawer" : "bg-screen").backgroundColor;
   const window = useWindowDimensions();
+  const sides = useRailBleed();
   // Cut to the bar at rest, so the native veil rises and returns with the bar (`restingBar.ts`).
   const [held, setHeld] = useState<Resting | null>(null);
   const resting = props.barBottom === undefined ? null : restingBar(held, window, props.barBottom);
@@ -47,9 +49,16 @@ export function ScreenVeils(props: {
         solid={insets.top}
         fade={headerFade}
         followsBar={props.barBottom !== undefined}
+        sides={sides}
       />
       {props.bottom ? (
-        <Veil edge="bottom" color={ground} solid={insets.bottom} fade={TAB_BAR_FADE} />
+        <Veil
+          edge="bottom"
+          color={ground}
+          solid={insets.bottom}
+          fade={TAB_BAR_FADE}
+          sides={sides}
+        />
       ) : null}
     </>
   );
