@@ -1,7 +1,7 @@
 // A chat's header on the phone: one glass capsule beside the bar's buttons, as tall as they are.
-// The Cell stands in its end cap, playing what it does, its project's mark cut into its lower
-// right; its name and what its chat is about beside it, and its row's symbol while it asks.
-// Aski's chat has Aski. A chat sent from here forms here.
+// The Cell stands in its end cap, its project's mark cut into its lower right; its name and what
+// its chat is about beside it. Aski's chat has Aski. Where the row also draws the bar's glass
+// (`BarGlass.tsx`), both slide up out of the way while the person reads back.
 
 import { use, useRef, useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View, type ViewInstance } from "react-native";
@@ -26,9 +26,11 @@ import {
 } from "../cell/kit";
 import { ThreadCell } from "../cell/ThreadCell";
 import { tellDeed } from "../collection/read";
+import { BarGlass } from "./BarGlass";
 import { CellMenu, useAsleep } from "./CellMenu";
 import { measureSettled } from "./settled";
 import { capsuleWidth, type ChatRow, useChatRow } from "./header";
+import { useReadingBack } from "./readingBack";
 import { askiChatStandsIn } from "../home/copies";
 import { CellAskSymbol } from "../line/StatusSymbol";
 import { ProjectMark } from "../project/ProjectMark";
@@ -91,6 +93,8 @@ function badgeOn(boxTop: number, height: number) {
  * where they start.
  */
 const BESIDE_BUTTONS = 152;
+/** How long the row takes to slide away or back, as UIKit's bar does. */
+const SLIDE_MS = 250;
 
 /** Reads its chat itself: the header keeps the element it was handed until the chat changes. */
 export function CellTitle(props: {
@@ -152,6 +156,8 @@ function Title(props: {
     height,
   );
   const shown = left !== undefined && (row === null || start !== undefined);
+  const own = row?.own ?? null;
+  const away = useReadingBack(thread.id) && own !== null;
   // What it draws, its hat to its feet, centred: its box keeps room over its head for the tallest hat.
   const boxTop = (height - CELL.height) / 2 - (drawnTop(look) * POINTS) / 2;
   const badge = badgeOn(boxTop, height);
@@ -196,93 +202,122 @@ function Title(props: {
         );
       }}
     >
-      <View
-        accessibilityRole="header"
-        accessibilityLabel={label}
-        className="flex-row items-center"
-        style={{ width: capsule, height, paddingLeft: GAP, paddingRight: 16 }}
+      <Animated.View
+        pointerEvents={away ? "none" : "box-none"}
+        accessibilityElementsHidden={away}
+        style={{
+          width,
+          height,
+          opacity: away ? 0 : 1,
+          transform: [{ translateY: away ? -(height + 3 * GAP) : 0 }],
+          transitionProperty: ["opacity", "transform"],
+          transitionDuration: reduced ? 0 : SLIDE_MS,
+        }}
       >
-        <GlassSurface
-          chrome="none"
-          tintColor={null}
-          pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { borderRadius: height / 2 }]}
+        <View
+          accessibilityRole="header"
+          accessibilityLabel={label}
+          className="flex-row items-center"
+          style={{ width: capsule, height, paddingLeft: GAP, paddingRight: 16 }}
         >
-          {null}
-        </GlassSurface>
-        {aski ? (
-          <Animated.View style={[{ marginRight: GAP }, onPipe]}>
-            <View ref={props.besideHome ? askiChatStandsIn : undefined}>
-              <AskiFigure height={CELL.height} ink={ink} ground={ground} />
-            </View>
-          </Animated.View>
-        ) : (
-          <Animated.View style={[{ width: CELL.width, height, marginRight: GAP }, onPipe]}>
-            <View style={{ ...CELL, position: "absolute", top: boxTop }}>
-              {/* A tap on the Cell is a poke: it answers in the state it is in (`cell/acting.ts`). */}
-              <Pressable
-                accessible={false}
-                hitSlop={8}
-                onTouchStart={() => {
-                  hand.current = { travel: undefined, soothed: false };
-                }}
-                onTouchMove={(event) => {
-                  // A finger rubbed back and forth over it: a stroke (`cell/stroke.ts`).
-                  if (reduced) return;
-                  const at = clockSeconds();
-                  const { next, stroked } = stroking(
-                    hand.current.travel,
-                    event.nativeEvent.pageX,
-                    at,
-                  );
-                  hand.current.travel = next;
-                  if (!stroked) return;
-                  hand.current.soothed = true;
-                  if (stroke(thread.id, at) !== undefined && saved !== null)
-                    tellDeed(
-                      thread.environmentId,
-                      machineConnectionOf(saved),
-                      "stroked",
-                      thread.id,
+          <GlassSurface
+            chrome="none"
+            tintColor={null}
+            pointerEvents="none"
+            style={[StyleSheet.absoluteFill, { borderRadius: height / 2 }]}
+          >
+            {null}
+          </GlassSurface>
+          {aski ? (
+            <Animated.View style={[{ marginRight: GAP }, onPipe]}>
+              <View ref={props.besideHome ? askiChatStandsIn : undefined}>
+                <AskiFigure height={CELL.height} ink={ink} ground={ground} />
+              </View>
+            </Animated.View>
+          ) : (
+            <Animated.View style={[{ width: CELL.width, height, marginRight: GAP }, onPipe]}>
+              <View style={{ ...CELL, position: "absolute", top: boxTop }}>
+                {/* A tap on the Cell is a poke: it answers in the state it is in (`cell/acting.ts`). */}
+                <Pressable
+                  accessible={false}
+                  hitSlop={8}
+                  onTouchStart={() => {
+                    hand.current = { travel: undefined, soothed: false };
+                  }}
+                  onTouchMove={(event) => {
+                    // A finger rubbed back and forth over it: a stroke (`cell/stroke.ts`).
+                    if (reduced) return;
+                    const at = clockSeconds();
+                    const { next, stroked } = stroking(
+                      hand.current.travel,
+                      event.nativeEvent.pageX,
+                      at,
                     );
-                }}
-                onPress={() => {
-                  if (hand.current.soothed) return;
-                  // Poked until it sees stars is a deed a feat reads, told the first time.
-                  if (poke(thread.id, clockSeconds())?.key === "act/dazed" && saved !== null)
-                    tellDeed(thread.environmentId, machineConnectionOf(saved), "dazed", thread.id);
-                }}
-              >
-                <ThreadCell
-                  thread={thread}
-                  points={POINTS}
-                  plays
-                  stage
-                  away={asleep}
-                  formingFrom={formingFrom(thread.id, thread.createdAt)}
-                  notch={project === null ? undefined : badge.notch}
-                />
-              </Pressable>
-              {project === null ? null : (
-                <View
-                  pointerEvents="none"
-                  style={{ position: "absolute", left: badge.x, top: badge.y }}
+                    hand.current.travel = next;
+                    if (!stroked) return;
+                    hand.current.soothed = true;
+                    if (stroke(thread.id, at) !== undefined && saved !== null)
+                      tellDeed(
+                        thread.environmentId,
+                        machineConnectionOf(saved),
+                        "stroked",
+                        thread.id,
+                      );
+                  }}
+                  onPress={() => {
+                    if (hand.current.soothed) return;
+                    // Poked until it sees stars is a deed a feat reads, told the first time.
+                    if (poke(thread.id, clockSeconds())?.key === "act/dazed" && saved !== null)
+                      tellDeed(
+                        thread.environmentId,
+                        machineConnectionOf(saved),
+                        "dazed",
+                        thread.id,
+                      );
+                  }}
                 >
-                  <ProjectMark project={project} size={BADGE} />
-                </View>
-              )}
-            </View>
-          </Animated.View>
+                  <ThreadCell
+                    thread={thread}
+                    points={POINTS}
+                    plays
+                    stage
+                    away={asleep}
+                    formingFrom={formingFrom(thread.id, thread.createdAt)}
+                    notch={project === null ? undefined : badge.notch}
+                  />
+                </Pressable>
+                {project === null ? null : (
+                  <View
+                    pointerEvents="none"
+                    style={{ position: "absolute", left: badge.x, top: badge.y }}
+                  >
+                    <ProjectMark project={project} size={BADGE} />
+                  </View>
+                )}
+              </View>
+            </Animated.View>
+          )}
+          {aski ? (
+            words
+          ) : (
+            // The rest of the capsule opens what can be done to the Cell (`CellMenu.tsx`).
+            <CellMenu thread={thread} label={label} style={{ flex: 1, minWidth: 0, height }}>
+              {words}
+            </CellMenu>
+          )}
+        </View>
+        {own === null || left == null || start == null ? null : (
+          <View style={{ position: "absolute", left: start - left, top: 0 }}>
+            <BarGlass
+              threadId={thread.id}
+              code={own.code}
+              ring={own.ring}
+              width={own.width}
+              height={height}
+            />
+          </View>
         )}
-        {aski ? (
-          words
-        ) : (
-          // The rest of the capsule opens what can be done to the Cell (`CellMenu.tsx`).
-          <CellMenu thread={thread} label={label} style={{ flex: 1, minWidth: 0, height }}>
-            {words}
-          </CellMenu>
-        )}
-      </View>
+      </Animated.View>
     </View>
   );
 }

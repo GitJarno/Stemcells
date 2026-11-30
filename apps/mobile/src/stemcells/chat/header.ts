@@ -6,6 +6,7 @@ import {
   isDuoDevice,
   type NativeLayoutMetrics,
 } from "../upstream/reservedRegions";
+import type { AppBarMenu } from "../upstream/threads";
 
 /**
  * The chat whose header a bar draws, from `ThreadHeader`'s substitute to `AppBar`'s: `titled`
@@ -30,6 +31,16 @@ export interface ChatRow {
    */
   readonly glassStart: number | null | undefined;
   readonly glass: number;
+  /**
+   * The bar's glass after the title, when the title row draws it (`BarGlass.tsx`): on the open
+   * Duo, where iOS won't slide the bar away as the person reads back (`readingBack.ts`), the Code
+   * menu and the plan ring stand beside the capsule and slide with it. Null where the bar has them.
+   */
+  readonly own: {
+    readonly code: AppBarMenu | null;
+    readonly ring: boolean;
+    readonly width: number;
+  } | null;
 }
 
 const rows = new Map<string, ChatRow>();
@@ -78,9 +89,17 @@ export function glassStart(bar: {
   const { metrics, device, screen } = bar;
   const margin =
     metrics.verticalBarEdge === "right" ? 0 : device === "pad" ? 10 : isDuoDevice(device) ? 20 : 16;
-  const { button, shared } = barGlass(device);
-  const glass = bar.code && bar.ring ? shared : (bar.code ? button : 0) + (bar.ring ? button : 0);
+  const glass = glassWidth(device, bar);
   return screen.x + screen.width - (deriveSharedTopBand(metrics)?.right ?? 0) - margin - glass;
+}
+
+/** The bar's glass after the title: the Code menu and the plan ring share one where both stand. */
+export function glassWidth(
+  device: DeviceType,
+  bar: { readonly code: boolean; readonly ring: boolean },
+): number {
+  const { button, shared } = barGlass(device);
+  return bar.code && bar.ring ? shared : (bar.code ? button : 0) + (bar.ring ? button : 0);
 }
 
 /**
