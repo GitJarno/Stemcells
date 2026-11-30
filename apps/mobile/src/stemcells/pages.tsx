@@ -7,8 +7,7 @@ import { AskiButton } from "./aski/AskiButton";
 import { PLAN_PICK } from "./aski/plan/pick";
 import { PlanPickScreen } from "./aski/plan/PlanPickScreen";
 import { railFocusFrom } from "./aski/rail";
-import { railRouteFrom } from "./aski/railHost";
-import { useScreenFocused, useScreenRoute } from "./aski/railFocus";
+import { useScreenFocused } from "./aski/railFocus";
 import { CollectionScreen } from "./collection/CollectionScreen";
 import { COLLECTION_ICON, RailTrophy } from "./collection/trophy";
 import { DiskScreen } from "./disk/DiskScreen";
@@ -49,7 +48,6 @@ export const stemcellsSettingsScreens = <Options extends object>(
 });
 
 railFocusFrom(useScreenFocused);
-railRouteFrom(useScreenRoute);
 
 type Row = ComponentProps<typeof SettingsRow> & { readonly id: string };
 

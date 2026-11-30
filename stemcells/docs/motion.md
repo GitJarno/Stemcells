@@ -161,6 +161,8 @@ Phone:
 - The stages' switch: `home/StagePages.tsx:25` (200 ms, cubic out).
 - The copy's flight: `home/CopyLayer.tsx:41` (cubic in-out, not `move`).
 - The night: `home/nightfall.ts:6-8,25`.
+- The turn's pipe, in Aski's button and the chat it turns: `aski/pipe.ts`
+  (a 320 ms dive and a 460 ms rise, on curves of its own).
 - The bloom rises in 250 ms where the Mac's glow arrives in 450 ms:
   `motion/listMotion.ts:18` against `--sc-timing-glow-arrive`.
 
