@@ -29,6 +29,7 @@ export const SUBSTITUTES: Readonly<Record<string, string>> = {
   "packages/client-runtime/src/state/threadExecution.ts": "threadExecution.ts",
   "packages/client-runtime/src/state/threads.ts": "threads.ts",
   "packages/client-runtime/src/state/subagentRuntime.ts": "subagentRuntime.ts",
+  // The jump to a chat's end docks at the composer's top right, as the phone's dock.
   "apps/web/src/components/chat/TimelineOverlays.tsx": "TimelineOverlays.tsx",
   // The auto-compact window: the context bar fills toward where it compacts.
   "apps/web/src/components/chat/ThreadDetailsUsage.tsx": "ThreadDetailsUsage.tsx",
