@@ -6,12 +6,14 @@ import { useState } from "react";
 import { type ColorValue, View } from "react-native";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
+import type { Sides } from "./railBleed";
 import { scrimStops } from "./stops";
 
 /**
  * A scrim on `edge`. With `solid`, it is that deep plus `fade`, at the edge. Without, it fills
  * its parent, whole but for `fade` at its far side, and reaches `over` past that side.
- * `beyond` carries it past the edge, for a parent that stops short of the screen's.
+ * `beyond` carries it past the edge, for a parent that stops short of the screen's, and `sides`
+ * past its parent's sides, where the page scrolls on under the Duo's bar (`railBleed.ts`).
  */
 export function Scrim(props: {
   readonly edge: "top" | "bottom";
@@ -20,6 +22,7 @@ export function Scrim(props: {
   readonly solid?: number;
   readonly over?: number;
   readonly beyond?: number;
+  readonly sides?: Sides;
 }) {
   const beyond = props.beyond ?? 0;
   const fixed = props.solid === undefined ? null : beyond + props.solid + props.fade;
@@ -34,8 +37,8 @@ export function Scrim(props: {
       }
       style={{
         position: "absolute",
-        left: 0,
-        right: 0,
+        left: -(props.sides?.left ?? 0),
+        right: -(props.sides?.right ?? 0),
         [props.edge]: -beyond,
         ...(fixed === null ? { [far]: -(props.over ?? 0) } : { height: fixed }),
       }}

@@ -41,8 +41,8 @@ export function Veil(
       pointerEvents="none"
       style={{
         position: "absolute",
-        left: 0,
-        right: 0,
+        left: -(props.sides?.left ?? 0),
+        right: -(props.sides?.right ?? 0),
         [props.edge]: -beyond,
         ...(props.solid === undefined
           ? { [far]: -(props.over ?? 0) }

@@ -28,7 +28,7 @@ import { ThreadCell } from "../cell/ThreadCell";
 import { tellDeed } from "../collection/read";
 import { CellMenu, useAsleep } from "./CellMenu";
 import { measureSettled } from "./settled";
-import { type ChatRow, useChatRow } from "./header";
+import { capsuleWidth, type ChatRow, useChatRow } from "./header";
 import { askiChatStandsIn } from "../home/copies";
 import { CellAskSymbol } from "../line/StatusSymbol";
 import { ProjectMark } from "../project/ProjectMark";
@@ -141,14 +141,15 @@ function Title(props: {
     ? null
     : oneLinerOf(thread.title, project === null ? [name] : [name, project.title]);
   // The capsule never hugs its words: it runs from where the bar stands it to a gap short of the
-  // bar's glass after it, the same in every chat it heads. Until UIKit has placed it, unseen.
+  // bar's glass after it, no wider than its widest, the same in every chat it heads. Until UIKit
+  // has placed it, unseen.
   const [left, setLeft] = useState<number | null | undefined>(undefined);
   const placed = useRef<ViewInstance>(null);
   const measuring = useRef<() => void>(undefined);
   const start = row?.glassStart;
-  const capsule = Math.max(
-    height,
+  const capsule = capsuleWidth(
     left == null || start == null ? width - buttons - 2 * GAP : start - GAP - left,
+    height,
   );
   const shown = left !== undefined && (row === null || start !== undefined);
   // What it draws, its hat to its feet, centred: its box keeps room over its head for the tallest hat.

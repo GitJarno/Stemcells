@@ -84,6 +84,17 @@ export function glassStart(bar: {
 }
 
 /**
+ * The capsule's widest: as wide as it stands on the Duo's front screen beside the plan ring and
+ * the Code menu, so it reads the same on every screen and a wide one leaves the bar room to breathe.
+ */
+export const WIDEST_CAPSULE = 244;
+
+/** A capsule `room` allows, from where UIKit stood the title to a gap short of the bar's glass. */
+export function capsuleWidth(room: number, height: number): number {
+  return Math.max(height, Math.min(WIDEST_CAPSULE, room));
+}
+
+/**
  * The width a chat's title row has in its column: where the bar shares its row with the system's
  * status (the unfolded Duo, `deriveSharedTopBand`), the bar's buttons stand beside the status,
  * so the title ends that much sooner.
