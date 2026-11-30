@@ -41,7 +41,7 @@ const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 const plain = (text: string) =>
   oneLine(
     text
-      .replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, "$1")
+      .replace(/\[([^\]\n]+)\]\((?:<[^>\n]+>|[^)\s]+)\)/g, "$1")
       .replace(/`/g, "")
       .replace(/(?<!\w)[*_]{1,2}(?=\S)|(?<=\S)[*_]{1,2}(?!\w)/g, ""),
   );

@@ -1,8 +1,9 @@
 import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Schema from "effect/Schema";
 import * as Stream from "effect/Stream";
-import { HttpRouter, HttpServerResponse } from "effect/http";
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import * as UpstreamDisk from "../upstream/disk.ts";
 import * as Needs from "./Needs.ts";
@@ -54,6 +55,19 @@ const settlesRoute = Effect.gen(function* () {
   );
 });
 
+// POST `/skip` `{ key }`: the person skipped that ask; it leaves every screen, its Cell as it is.
+const Skip = Schema.Struct({
+  key: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(500)),
+});
+
+const skipRoute = Effect.gen(function* () {
+  const needs = yield* Needs.Needs;
+  const body = yield* HttpServerRequest.schemaBodyJson(Skip).pipe(Effect.option);
+  if (body._tag === "None") return HttpServerResponse.text("Expected { key }.", { status: 400 });
+  yield* needs.skip(body.value.key);
+  return HttpServerResponse.empty({ status: 204 });
+});
+
 export const layer = HttpRouter.use((router) =>
   Effect.gen(function* () {
     const needs = yield* Needs.Needs;
@@ -62,5 +76,11 @@ export const layer = HttpRouter.use((router) =>
     yield* router.add("GET", NEEDS_PATH, serve(listRoute));
     yield* router.add("GET", `${NEEDS_PATH}/stream`, serve(streamRoute));
     yield* router.add("GET", `${NEEDS_PATH}/settles/stream`, serve(settlesRoute));
+    // Skipping needs the access that answers a Cell.
+    yield* router.add(
+      "POST",
+      `${NEEDS_PATH}/skip`,
+      UpstreamDisk.withOperateAccess(skipRoute.pipe(Effect.provideService(Needs.Needs, needs))),
+    );
   }),
 ).pipe(Layer.provide(Needs.layer));

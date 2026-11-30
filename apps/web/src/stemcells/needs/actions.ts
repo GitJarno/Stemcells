@@ -38,9 +38,14 @@ export type ThreadCommand =
   | { readonly type: "snooze"; readonly until: string }
   | { readonly type: "visit"; readonly visitedAt: string }
   /** Done with: the Cell moves to settled, as the sidebar's own Settle does. */
-  | { readonly type: "settle" };
+  | { readonly type: "settle" }
+  /** Off the list on every screen, the Cell left as it is: ours, not upstream's (`needs/http.ts`). */
+  | { readonly type: "skip"; readonly key: string };
 
 const LATER_MS = 60 * 60 * 1000;
+
+/** Where a Skip goes, on the asking Cell's machine. */
+export const SKIP_PATH = "/api/stemcells/needs/skip";
 
 /** What the person gave with the choice: their words, or a question's answers. */
 /** The message that builds a plan: the words upstream's Implement sent until it retired plan mode. */
@@ -115,6 +120,8 @@ export function commandsFor(
       return [];
     case "nothingToDo":
       return [{ type: "settle" }];
+    case "skip":
+      return [{ type: "skip", key: need.key }];
     case "nudge":
       return words === "" ? [] : [{ type: "message", text: words, delivery: "steer" }];
     case "stopAndReply":

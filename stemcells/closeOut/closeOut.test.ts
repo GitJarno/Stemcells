@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { readCloseOut, stopOf, writtenCloseOut } from "./closeOut.ts";
+import { linkNamed, readCloseOut, stopOf, writtenCloseOut } from "./closeOut.ts";
 
 describe("a Cell's close-out", () => {
   it("reads Done as delivered, with its line", () => {
@@ -200,5 +200,34 @@ describe("a close-out where it stands in its reply", () => {
       expect(writtenCloseOut(reply)).toBeNull();
       expect(readCloseOut(reply).closeOut).toBeNull();
     }
+  });
+});
+
+describe("a step that names what its reply showed", () => {
+  it("links the name to it, so the ask opens it in place", () => {
+    const reply = [
+      "Cut 3 is ready to watch.",
+      "",
+      "![Cut 3](</Videos/Our film/cut-3.mp4>)",
+      "",
+      "**Left:**",
+      "- you: watch cut 3. Does the story flow?",
+      "- you: film a steep hill",
+    ].join("\n");
+    const ask = stopOf(reply).ask;
+    expect(ask?.cue === "left" ? ask.steps : null).toEqual([
+      "watch [cut 3](</Videos/Our film/cut-3.mp4>). Does the story flow?",
+      "film a steep hill",
+    ]);
+    // The Cell's own line stays as written.
+    expect(stopOf(reply).line).toBe("watch cut 3. Does the story flow? · film a steep hill");
+  });
+
+  it("keeps a step's own link, and a name inside a longer word", () => {
+    const reply = "[the plan](https://example.com/plan)\n";
+    expect(linkNamed("read [it](https://example.com/x)", reply)).toBe(
+      "read [it](https://example.com/x)",
+    );
+    expect(linkNamed("replan it", reply.replace("the plan", "plan"))).toBe("replan it");
   });
 });

@@ -236,11 +236,43 @@ export function stopOf(reply: string): Stop {
   if (closeOut === null) return { ask: preRead(reply), waits: false, line: null };
   if (closeOut.kind === "left" && (closeOut.owner === "you" || closeOut.owner === null)) {
     const { text, steps, next } = closeOut;
-    return { ask: { cue: "left", text, steps, next }, waits: false, line: text };
+    const linked = (step: string) => linkNamed(step, reply);
+    return {
+      ask: { cue: "left", text: linked(text), steps: steps.map(linked), next },
+      waits: false,
+      line: text,
+    };
   }
   // The Cell says it's done or its own step waits, but a real question in
   // what it wrote still wins: an offer of more work or a "next" doesn't.
   const read = lastParagraph(rest) === "" ? null : preRead(rest);
   if (read?.cue === "question") return { ask: read, waits: false, line: closeOut.text };
   return { ask: null, waits: closeOut.kind === "left", line: closeOut.text };
+}
+
+/** A link or an embed in a reply, `[label](target)` or `![label](target)`, its target as written. */
+const LINKED = /!?\[([^\]\n]+)\]\((<[^>\n]+>|[^\s)]+)\)/g;
+const SPECIAL = /[.*+?^${}()|[\]\\]/g;
+
+/**
+ * A step that names what its reply linked or showed ("watch cut 3", under `![Cut 3](…)`) links
+ * it, so the ask opens it in place. A step with a link of its own keeps its words.
+ */
+export function linkNamed(step: string, reply: string): string {
+  if (step.includes("](")) return step;
+  const named: Array<{ readonly label: string; readonly target: string }> = [];
+  for (const match of reply.matchAll(LINKED)) {
+    const label = match[1]!.trim();
+    if (label.length > 1) named.push({ label, target: match[2]! });
+  }
+  // The longest name first: "cut 3 draft" before "cut 3".
+  named.sort((a, b) => b.label.length - a.label.length);
+  for (const { label, target } of named) {
+    const name = new RegExp(`(?<![\\w])${label.replace(SPECIAL, "\\$&")}(?![\\w])`, "i");
+    const found = name.exec(step);
+    if (found === null) continue;
+    const end = found.index + found[0].length;
+    return `${step.slice(0, found.index)}[${found[0]}](${target})${step.slice(end)}`;
+  }
+  return step;
 }

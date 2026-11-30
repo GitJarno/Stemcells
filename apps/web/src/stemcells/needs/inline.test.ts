@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { linkAddresses, marksUp, spansOf } from "./inline";
+import { linkAddresses, marksUp, plainOf, spansOf } from "./inline";
 
 describe("an ask's words", () => {
   // A flagged ask: the domain to buy, and where to pay for it, should both be links.
@@ -38,6 +38,18 @@ describe("an ask's words", () => {
       { kind: "text", text: "." },
     ]);
     expect(marksUp("quit and reopen the desktop app")).toBe(false);
+  });
+
+  it("reads a link to a file on the Cell's machine as its name, which the web opens", () => {
+    const step = "watch [cut 3](</Videos/Our film/cut-3.mp4>). Does it flow?";
+    expect(spansOf(step)).toEqual([
+      { kind: "text", text: "watch " },
+      { kind: "file", text: "cut 3" },
+      { kind: "text", text: ". Does it flow?" },
+    ]);
+    expect(marksUp(step)).toBe(true);
+    expect(linkAddresses(step)).toBe(step);
+    expect(plainOf(step)).toBe("watch cut 3. Does it flow?");
   });
 
   it("links #123 into the Cell's repository, and nothing else that looks like one", () => {

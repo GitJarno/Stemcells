@@ -2,6 +2,7 @@
  * The words on an asking row's second line: what its Cell asks, in one line. Pure.
  */
 import { cardOf } from "../needs/card";
+import { plainOf } from "../needs/inline";
 import type { Need } from "../needs/wire";
 
 /** A text's first line that says anything, its spaces folded, so it fits one row. */
@@ -18,7 +19,7 @@ const oneLine = (text: string): string =>
 export function askWords(need: Need, now: number): string {
   const prompt = need.kind === "permission" ? (need.request?.prompt ?? null) : null;
   const said = prompt === null ? "" : oneLine(prompt);
-  return said !== "" ? said : oneLine(cardOf(need, now).headline);
+  return said !== "" ? said : oneLine(plainOf(cardOf(need, now).headline));
 }
 
 /** Each asking Cell's oldest ask in words, by the Cell the ask stops (a Subcell's, its parent). */

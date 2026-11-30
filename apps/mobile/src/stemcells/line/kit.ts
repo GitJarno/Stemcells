@@ -28,6 +28,7 @@ export {
 } from "../../../../web/src/stemcells/needs/inline.ts";
 export {
   buildPlanMessage,
+  SKIP_PATH,
   commandsFor,
   type Given,
   type ThreadCommand,

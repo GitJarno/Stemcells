@@ -9,11 +9,13 @@ export type Span =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "code"; readonly text: string }
   | { readonly kind: "strong"; readonly text: string }
-  | { readonly kind: "link"; readonly text: string; readonly url: string };
+  | { readonly kind: "link"; readonly text: string; readonly url: string }
+  /** A file on the Cell's machine: the web opens it in place; the phone shows its name. */
+  | { readonly kind: "file"; readonly text: string };
 
 /** What the words mark up, in the order the tokenizer tries them. */
 const MARKUP =
-  /`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*\n]+)\*\*|(https?:\/\/[^\s<>()[\]`"']+[^\s<>()[\]`"'.,;:!?])/g;
+  /`([^`\n]+)`|\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|\*\*([^*\n]+)\*\*|(https?:\/\/[^\s<>()[\]`"']+[^\s<>()[\]`"'.,;:!?])|\[([^\]\n]+)\]\((?:<\/[^>\n]+>|\/[^\s)]+)\)/g;
 
 /**
  * A bare address: a name, a dot and a top-level domain people type, not a file's extension
@@ -59,12 +61,13 @@ export function spansOf(text: string, repo: string | null = null): ReadonlyArray
   let at = 0;
   for (const match of text.matchAll(MARKUP)) {
     if (match.index > at) spans.push(...plain(text.slice(at, match.index), repo));
-    const [whole, code, label, url, strong, bare] = match;
+    const [whole, code, label, url, strong, bare, file] = match;
     if (code !== undefined) spans.push({ kind: "code", text: code });
     else if (label !== undefined && url !== undefined)
       spans.push({ kind: "link", text: label, url });
     else if (strong !== undefined) spans.push({ kind: "strong", text: strong });
     else if (bare !== undefined) spans.push({ kind: "link", text: bare, url: bare });
+    else if (file !== undefined) spans.push({ kind: "file", text: file });
     else spans.push({ kind: "text", text: whole });
     at = match.index + whole.length;
   }
@@ -103,4 +106,4 @@ export const sentenceCase = (text: string): string =>
 
 /** An ask's words without their markup: a folded ask's one line, and the words a chat draws. */
 export const plainOf = (text: string): string =>
-  text.replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, "$1").replace(/[`*]/g, "");
+  text.replace(/\[([^\]\n]+)\]\((?:<[^>\n]+>|[^)\s]+)\)/g, "$1").replace(/[`*]/g, "");

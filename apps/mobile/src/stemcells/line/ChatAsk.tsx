@@ -134,19 +134,22 @@ function Card(props: CardProps & FailureDisk) {
   const steps = card.steps.slice(0, STEPS);
   return (
     <View className={`${CARD} gap-2 py-3`}>
-      <View className="flex-row items-center gap-1.5">
-        <StatusSymbol status={status} size={13} />
-        <AppText className="flex-1 font-t3-medium text-xs text-foreground-muted">
-          {STATUS_WORDS[status]} · {relativeTime(need.since, now)}
+      <View className="flex-row items-start gap-3">
+        <AppText
+          accessibilityRole="header"
+          className="flex-1 font-t3-bold text-base text-foreground"
+          {...line}
+        >
+          <Words text={card.headline} repo={repo} />
         </AppText>
+        {/* The headline leads; what the ask is and its age stand at the right of its first line. */}
+        <View className="h-6 flex-row items-center gap-1.5">
+          <StatusSymbol status={status} size={13} />
+          <AppText className="font-t3-medium text-xs text-foreground-muted">
+            {STATUS_WORDS[status]} · {relativeTime(need.since, now)}
+          </AppText>
+        </View>
       </View>
-      <AppText
-        accessibilityRole="header"
-        className="font-t3-bold text-base text-foreground"
-        {...line}
-      >
-        <Words text={card.headline} repo={repo} />
-      </AppText>
       {steps.map((step, index) => (
         <AppText key={step} className="text-sm text-foreground-secondary" {...line}>
           {index + 1}. <Words text={step} repo={repo} />
