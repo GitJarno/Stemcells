@@ -32,6 +32,26 @@ const CUES: Readonly<Record<NonNullable<Need["prose"]>["cue"], string>> = {
   left: "Waits on you",
 };
 
+/**
+ * What Apple reads of each kind of push, and what the phone shows when it can't open the
+ * sealed words (`seal.ts`): the kind alone, never a Cell's title or words, nor the Mac's name.
+ */
+export const COVERS = {
+  need: { title: "Stemcells", body: "A Cell needs you." },
+  condition: { title: "Stemcells", body: "Your Cells reached a usage limit." },
+  battery: { title: "Stemcells", body: "Your Mac's battery is running low." },
+  test: {
+    title: "Stemcells",
+    body: "This phone can't open sealed pushes yet. Update Stemcells on it.",
+  },
+} as const;
+
+/** The test push's own words, which only a phone that opened them can show. */
+export const TEST_WORDS = {
+  title: "Stemcells",
+  body: "This phone hears when a Cell needs you, and only it can read what a push says.",
+} as const;
+
 /** A lock screen shows about this much of a push before it cuts it. */
 export const SAID_CAP = 160;
 

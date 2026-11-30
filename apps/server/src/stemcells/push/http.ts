@@ -6,6 +6,7 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import * as UpstreamDisk from "../upstream/disk.ts";
 import { APPLE_ID, readsAsKey } from "./apns.ts";
 import * as Push from "./Push.ts";
+import { readsAsSealKey } from "./seal.ts";
 
 // GET /api/stemcells/push: whether a key is set, the phones, how the last push went; never
 // the key. POST /devices: a phone asks for pushes (DELETE with `{ token }` stops them); a
@@ -22,6 +23,10 @@ const Device = Schema.Struct({
   // A bundle id: what Apple routes the push to, and the key's team must own.
   topic: Schema.String.check(Schema.isPattern(/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/)),
   label: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(80)),
+  // The public key the phone's pushes are sealed to: a P-256 point in base64 (65 bytes).
+  sealKey: Schema.optionalKey(
+    Schema.String.check(Schema.isPattern(/^[A-Za-z0-9+/]{86}[A-Za-z0-9+/=]{2}$/)),
+  ),
 });
 const Forget = Schema.Struct({ token: Token });
 const Key = Schema.Struct({
@@ -43,9 +48,13 @@ const registerRoute = Effect.gen(function* () {
   const push = yield* Push.Push;
   const device = yield* HttpServerRequest.schemaBodyJson(Device).pipe(Effect.option);
   if (device._tag === "None") {
-    return HttpServerResponse.text("Expected { token, environment, topic, label }.", {
+    return HttpServerResponse.text("Expected { token, environment, topic, label, sealKey? }.", {
       status: 400,
     });
+  }
+  const { sealKey } = device.value;
+  if (sealKey !== undefined && !readsAsSealKey(new Uint8Array(Buffer.from(sealKey, "base64")))) {
+    return HttpServerResponse.text("That isn't a phone's push key.", { status: 400 });
   }
   yield* push.register(device.value);
   return HttpServerResponse.empty({ status: 204 });

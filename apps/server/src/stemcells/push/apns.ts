@@ -11,6 +11,8 @@ import * as NodeHttp2 from "node:http2";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 
+import { sealTo } from "./seal.ts";
+
 /** The person's APNs auth key: its Key ID, their Team ID, and the `.p8` file's text. */
 export interface ApnsKey {
   readonly keyId: string;
@@ -58,9 +60,18 @@ export function providerToken(key: ApnsKey, issuedAt: number): string {
   return `${header}.${claims}.${signature.toString("base64url")}`;
 }
 
-export interface Alert {
+/** A push's two lines on a lock screen. */
+export interface Words {
   readonly title: string;
   readonly body: string;
+}
+
+export interface Alert extends Words {
+  /**
+   * What Apple carries in the open: a line for the kind of push, with no word of the Cell's.
+   * The phone shows it when it can't open the sealed words.
+   */
+  readonly cover: Words;
   /** Groups a Cell's pushes on the phone. */
   readonly threadId: string;
   /** What the phone opens on a tap, as upstream's app reads it (`notificationPayload.ts`). */
@@ -80,39 +91,67 @@ export interface Notice {
   readonly badge: number | null;
 }
 
+const Link = Schema.Struct({
+  environmentId: Schema.String,
+  threadId: Schema.String,
+  deepLink: Schema.String,
+});
+const Lines = Schema.Struct({ title: Schema.String, body: Schema.String });
+
 const encodePayload = Schema.encodeSync(
   Schema.fromJsonString(
     Schema.Struct({
       aps: Schema.Struct({
-        alert: Schema.optionalKey(Schema.Struct({ title: Schema.String, body: Schema.String })),
+        alert: Schema.optionalKey(Lines),
         sound: Schema.optionalKey(Schema.String),
         "thread-id": Schema.optionalKey(Schema.String),
         badge: Schema.optionalKey(Schema.Number),
+        // Hands the alert to the phone's notification extension before it shows.
+        "mutable-content": Schema.optionalKey(Schema.Literal(1)),
       }),
-      body: Schema.optionalKey(
-        Schema.Struct({
-          environmentId: Schema.String,
-          threadId: Schema.String,
-          deepLink: Schema.String,
-        }),
-      ),
+      body: Schema.optionalKey(Link),
+      sealed: Schema.optionalKey(Schema.String),
     }),
   ),
 );
 
-/** The JSON Apple takes for `notice`. */
-export function payloadOf({ alert, badge }: Notice): string {
+/** What the phone's extension opens (`modules/stemcells-edge/ios/PushSeal.swift`, `Opened`). */
+const encodeSealed = Schema.encodeSync(
+  Schema.fromJsonString(
+    Schema.Struct({
+      title: Schema.String,
+      body: Schema.String,
+      threadId: Schema.String,
+      data: Link,
+    }),
+  ),
+);
+
+/**
+ * The JSON Apple takes for `notice`. With `sealKey`, the phone's public key, the alert's words,
+ * its group and its link travel sealed to that phone (`seal.ts`), and Apple reads only the cover.
+ * Without one, a phone too old to open them gets the cover and the link, never the words.
+ */
+export function payloadOf({ alert, badge }: Notice, sealKey: Uint8Array | null): string {
   const counted = badge === null ? {} : { badge };
   if (alert === null) return encodePayload({ aps: counted });
+  const cover = { title: alert.cover.title, body: alert.cover.body };
+  if (sealKey === null) {
+    return encodePayload({
+      aps: { alert: cover, sound: "default", ...counted },
+      // Expo hands the app `body` as the notification's data: ids for the tap, no words.
+      body: alert.data,
+    });
+  }
+  const words = encodeSealed({
+    title: alert.title,
+    body: alert.body,
+    threadId: alert.threadId,
+    data: alert.data,
+  });
   return encodePayload({
-    aps: {
-      alert: { title: alert.title, body: alert.body },
-      sound: "default",
-      "thread-id": alert.threadId,
-      ...counted,
-    },
-    // Expo hands the app `body` as the notification's data.
-    body: alert.data,
+    aps: { alert: cover, sound: "default", "mutable-content": 1, ...counted },
+    sealed: Buffer.from(sealTo(sealKey, new TextEncoder().encode(words))).toString("base64"),
   });
 }
 const decodeReason = Schema.decodeUnknownOption(
@@ -140,10 +179,12 @@ export function sendNotice(
     readonly topic: string;
     readonly providerToken: string;
     readonly notice: Notice;
+    /** The phone's public key for sealed words; null for a phone that gave none. */
+    readonly sealKey: Uint8Array | null;
   },
   options: { readonly origin?: string; readonly withinMs?: number } = {},
 ): Promise<Sent> {
-  const payload = payloadOf(input.notice);
+  const payload = payloadOf(input.notice, input.sealKey);
   const withinMs = options.withinMs ?? WITHIN_MS;
   return new Promise((resolve) => {
     let settled = false;

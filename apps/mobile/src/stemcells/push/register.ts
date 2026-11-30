@@ -12,6 +12,8 @@ export interface PhoneDevice {
   readonly environment: "development" | "production";
   readonly topic: string;
   readonly label: string;
+  /** The public key the Mac seals this phone's pushes to (`sealKey.ts`). */
+  readonly sealKey?: string;
 }
 
 /** What one Mac said: it will push here, it isn't a Stemcells Mac, it refused, or it wasn't reached. */

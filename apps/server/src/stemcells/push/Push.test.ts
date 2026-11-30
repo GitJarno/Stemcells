@@ -12,7 +12,7 @@ import type { Need } from "../needs/derive.ts";
 import type { NeedsList } from "../needs/Needs.ts";
 import type { Charge } from "../../../../../stemcells/words/battery.ts";
 import type { ApnsKey, Notice, Sent } from "./apns.ts";
-import { HOLD_MS } from "./notify.ts";
+import { COVERS, HOLD_MS } from "./notify.ts";
 import { make, type Device } from "./Push.ts";
 
 const KEY: ApnsKey = {
@@ -149,6 +149,7 @@ it.effect("a machine running out pushes once a discharge, while Cells fly and no
       alert: {
         title: "Laptop has 9% left",
         body: "Two Cells flying. Plug it in to keep them going.",
+        cover: COVERS.battery,
         threadId: "stemcells-battery",
         data: { environmentId: "env-1", threadId: "", deepLink: "" },
       },
@@ -363,5 +364,28 @@ it.effect("a phone on Apple's other service is found there, and stays there", ()
     // The phone asks again on opening, still naming development.
     yield* w.push.register(phone("aa11"));
     assert.strictEqual((yield* w.push.status).devices[0]?.environment, "production");
+  }).pipe(Effect.scoped),
+);
+
+it.effect("a phone's key is kept until Remove, and Settings says which phones are sealed", () =>
+  Effect.gen(function* () {
+    const w = yield* world();
+    yield* w.register("aa11");
+    assert.strictEqual((yield* w.push.status).devices[0]?.sealed, false);
+
+    // The phone updates to a build that seals, and asks again with its key.
+    yield* w.push.register({ ...phone("aa11"), sealKey: "BKey" });
+    assert.strictEqual((yield* Queue.take(w.saved))[0]?.sealKey, "BKey");
+    assert.strictEqual((yield* w.push.status).devices[0]?.sealed, true);
+
+    // Asking again with the same key, or with none this time, keeps the record as it is.
+    yield* w.push.register({ ...phone("aa11"), sealKey: "BKey" });
+    yield* w.push.register(phone("aa11"));
+    assert.strictEqual(yield* Queue.size(w.saved), 0);
+    assert.strictEqual((yield* w.push.status).devices[0]?.sealed, true);
+
+    // Removed, the phone and its key are forgotten.
+    yield* w.push.unregister("aa11");
+    assert.deepStrictEqual(yield* Queue.take(w.saved), []);
   }).pipe(Effect.scoped),
 );

@@ -4,6 +4,11 @@ public final class StemcellsEdgeModule: Module {
   public func definition() -> ModuleDefinition {
     Name("StemcellsEdge")
 
+    // The public key this phone's pushes are sealed to; nil when the Keychain refuses.
+    Function("pushSealKey") { () -> String? in
+      PushSeal.publicKey()
+    }
+
     View(StemcellsVeilView.self) {
       ViewName("Veil")
       Prop("edge") { (view: StemcellsVeilView, edge: String) in

@@ -5,6 +5,7 @@ import { withStemcellsPhoneArt } from "../../stemcells/brand/assets.ts";
 import { withStemcellsName } from "../../stemcells/brand/upstreamName.ts";
 import { withAttachPrompts } from "./src/stemcells/attach/prompts.ts";
 import { ownTeam } from "./src/stemcells/push/ownTeam.ts";
+import { withSealedPush } from "./src/stemcells/push/sealedPush.ts";
 import { withoutT3AppLinks } from "./src/stemcells/privacy/noT3Links.ts";
 import { loadRepoEnv } from "../../scripts/lib/public-config.ts";
 
@@ -528,4 +529,4 @@ const config: ExpoConfig = {
   },
 };
 
-export default withStemcellsName(withAttachPrompts(withoutT3AppLinks(config)));
+export default withSealedPush(withStemcellsName(withAttachPrompts(withoutT3AppLinks(config))));

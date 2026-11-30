@@ -7,6 +7,7 @@ import * as Schema from "effect/Schema";
 import { assert, it } from "vite-plus/test";
 
 import { payloadOf, providerToken, readsAsKey, sendNotice } from "./apns.ts";
+import { openWith, phoneKey } from "./seal.testkit.ts";
 
 const pair = NodeCrypto.generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const p8 = pair.privateKey.export({ type: "pkcs8", format: "pem" }).toString();
@@ -41,8 +42,9 @@ it("takes a .p8 key and nothing else", () => {
 });
 
 const alert = {
-  title: "A Cell",
-  body: "Has a question",
+  title: "Billing page",
+  body: "Wants to run: psql billing_prod",
+  cover: { title: "Stemcells", body: "A Cell needs you." },
   threadId: "thread-1",
   data: { environmentId: "env-1", threadId: "thread-1", deepLink: "/threads/env-1/thread-1" },
 };
@@ -73,6 +75,7 @@ const send = (origin: string, withinMs?: number) =>
       topic: "com.example.cells",
       providerToken: "signed",
       notice: { alert, badge: 2 },
+      sealKey: null,
     },
     { origin, ...(withinMs === undefined ? {} : { withinMs }) },
   );
@@ -94,21 +97,42 @@ it("posts the alert as Apple asks and reads its answer", async () => {
   assert.strictEqual(asked["authorization"], "bearer signed");
   assert.strictEqual(asked["apns-topic"], "com.example.cells");
   assert.strictEqual(asked["apns-push-type"], "alert");
+  // A phone too old to open sealed words gets the cover and the ids for its tap, never the words.
   assert.deepStrictEqual(decodeJson(payload), {
-    aps: {
-      alert: { title: "A Cell", body: "Has a question" },
-      sound: "default",
-      "thread-id": "thread-1",
-      badge: 2,
-    },
+    aps: { alert: { title: "Stemcells", body: "A Cell needs you." }, sound: "default", badge: 2 },
     body: alert.data,
   });
 });
 
+it("seals the words, the group and the link to the phone, and Apple reads only the cover", () => {
+  const phone = phoneKey();
+  const payload = payloadOf({ alert, badge: 2 }, phone.publicKey);
+  for (const word of ["Billing", "psql", "billing_prod", "thread-1", "env-1"]) {
+    assert.notInclude(payload, word);
+  }
+  const { aps, sealed, ...rest } = decodeJson(payload) as {
+    aps: object;
+    sealed: string;
+  };
+  assert.deepStrictEqual(aps, {
+    alert: { title: "Stemcells", body: "A Cell needs you." },
+    sound: "default",
+    "mutable-content": 1,
+    badge: 2,
+  });
+  assert.deepStrictEqual(rest, {});
+  assert.deepStrictEqual(
+    decodeJson(openWith(phone.privateKey, new Uint8Array(Buffer.from(sealed, "base64")))),
+    { title: alert.title, body: alert.body, threadId: "thread-1", data: alert.data },
+  );
+});
+
 it("sends a count alone as only the icon's badge", () => {
-  assert.deepStrictEqual(decodeJson(payloadOf({ alert: null, badge: 0 })), { aps: { badge: 0 } });
+  assert.deepStrictEqual(decodeJson(payloadOf({ alert: null, badge: 0 }, phoneKey().publicKey)), {
+    aps: { badge: 0 },
+  });
   assert.notProperty(
-    (decodeJson(payloadOf({ alert, badge: null })) as { aps: object }).aps,
+    (decodeJson(payloadOf({ alert, badge: null }, null)) as { aps: object }).aps,
     "badge",
   );
 });

@@ -23,15 +23,28 @@ import {
   type Notice,
   type Sent,
 } from "./apns.ts";
-import { alertWords, conditionWords, due, dueConditions, runningOut } from "./notify.ts";
+import {
+  alertWords,
+  conditionWords,
+  COVERS,
+  due,
+  dueConditions,
+  runningOut,
+  TEST_WORDS,
+} from "./notify.ts";
 
-/** A phone that asked for pushes: its APNs token, which of Apple's services it's on, and its app's bundle id. */
+/**
+ * A phone that asked for pushes: its APNs token, which of Apple's services it's on, its app's
+ * bundle id, and the public key its pushes are sealed to (`seal.ts`), when its build has one.
+ */
 export interface Device {
   readonly token: string;
   readonly environment: ApsEnvironment;
   readonly topic: string;
   readonly label: string;
   readonly addedAt: number;
+  /** An uncompressed P-256 point, in base64. */
+  readonly sealKey?: string;
 }
 
 export interface PushSource {
@@ -64,6 +77,8 @@ export interface PushStatus {
     readonly label: string;
     readonly environment: ApsEnvironment;
     readonly addedAt: string;
+    /** Whether only this phone can read what its pushes say. */
+    readonly sealed: boolean;
   }>;
   readonly last: { readonly at: string; readonly ok: boolean; readonly why: string | null } | null;
 }
@@ -184,6 +199,7 @@ export const make = Effect.fn("Push.make")(function* (
 
   const alertOf = (need: Need): Alert => ({
     ...alertWords(need),
+    cover: COVERS.need,
     threadId: need.threadId,
     data: {
       environmentId: source.environmentId,
@@ -212,6 +228,7 @@ export const make = Effect.fn("Push.make")(function* (
       {
         alert: {
           ...words,
+          cover: COVERS.battery,
           threadId: "stemcells-battery",
           data: { environmentId: source.environmentId, threadId: "", deepLink: "" },
         },
@@ -244,6 +261,7 @@ export const make = Effect.fn("Push.make")(function* (
       for (const condition of held) {
         const alert = {
           ...conditionWords(condition, now),
+          cover: COVERS.condition,
           threadId: condition.key,
           data: { environmentId: source.environmentId, threadId: "", deepLink: "" },
         };
@@ -294,6 +312,7 @@ export const make = Effect.fn("Push.make")(function* (
         label: device.label,
         environment: device.environment,
         addedAt: iso(device.addedAt),
+        sealed: device.sealKey !== undefined,
       })),
       last,
     })),
@@ -302,10 +321,24 @@ export const make = Effect.fn("Push.make")(function* (
       const known = devices.find((each) => each.token === device.token);
       // A phone asks again each time it opens; a token keeps the service Apple took it on.
       const environment = known?.environment ?? device.environment;
-      if (known?.topic === device.topic && known.label === device.label) return;
+      // A key stays until another replaces it: an ask that came without one (the Keychain
+      // refused on that launch) leaves the phone sealed, and only Remove forgets it.
+      const sealKey = device.sealKey ?? known?.sealKey;
+      if (
+        known?.topic === device.topic &&
+        known.label === device.label &&
+        known.sealKey === sealKey
+      ) {
+        return;
+      }
       devices = [
         ...devices.filter((each) => each.token !== device.token),
-        { ...device, environment, addedAt: known?.addedAt ?? now },
+        {
+          ...device,
+          environment,
+          addedAt: known?.addedAt ?? now,
+          ...(sealKey === undefined ? {} : { sealKey }),
+        },
       ].slice(-DEVICES_MAX);
       yield* source.saveDevices(devices);
     }),
@@ -328,8 +361,8 @@ export const make = Effect.fn("Push.make")(function* (
         const results = yield* sendAll(
           {
             alert: {
-              title: "Stemcells",
-              body: "This phone hears when a Cell needs you and you're away from the Mac.",
+              ...TEST_WORDS,
+              cover: COVERS.test,
               threadId: "stemcells-test",
               data: { environmentId: source.environmentId, threadId: "", deepLink: "" },
             },
