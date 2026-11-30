@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { answeredSince, facesOf, turnFrom, whereOf } from "./turn";
+import { answeredSince, faceOf, turnFrom, whereOf } from "./turn";
 
 const aski = { environmentId: "mac", threadId: "aski" };
 const cell = { kind: "cell", environmentId: "mac", threadId: "bison" } as const;
@@ -13,12 +13,15 @@ describe("Aski's button turns the chat in front", () => {
     expect(whereOf("SettingsAppearance", "/settings/appearance")).toBeNull();
   });
 
-  it("puts what stands in front on the rail, while the figure dives as it was at the tap", () => {
+  it("shows where a tap goes, and dives as it was at the tap", () => {
     const home = { kind: "home" } as const;
-    // Aski's chat back to the home: the figure dives as the house; the rail's button has no pipe.
-    expect(facesOf(false, null, { face: home })).toEqual({ figure: home, rail: null });
-    expect(facesOf(true, null, null)).toEqual({ figure: home, rail: home });
-    expect(facesOf(true, cell, null)).toEqual({ figure: cell, rail: cell });
+    expect(faceOf(false, cell, null)).toBeNull();
+    expect(faceOf(true, null, null)).toEqual(home);
+    expect(faceOf(true, cell, null)).toEqual(cell);
+    // Aski's chat back to the home: the house dives, though the home is in front by then.
+    expect(faceOf(false, null, { face: home })).toEqual(home);
+    // The home to Aski: Aski dives, though Aski's chat is in front by then.
+    expect(faceOf(true, null, { face: null })).toBeNull();
   });
 
   it("from a Cell to Aski, and back to that Cell", () => {
@@ -31,6 +34,12 @@ describe("Aski's button turns the chat in front", () => {
     const there = turnFrom({ kind: "home" }, aski, null);
     expect(turnFrom(there.go, aski, there.back).go).toEqual({ kind: "home" });
     expect(turnFrom({ kind: "cell", ...aski }, aski, null).go).toEqual({ kind: "home" });
+  });
+
+  it("from a screen with no place, to Aski and back home", () => {
+    const there = turnFrom(null, aski, null);
+    expect(there).toEqual({ go: { kind: "cell", ...aski }, back: null });
+    expect(turnFrom(there.go, aski, there.back).go).toEqual({ kind: "home" });
   });
 
   it("an Aski on another machine is a Cell like any", () => {

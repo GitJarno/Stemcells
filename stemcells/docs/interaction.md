@@ -142,11 +142,9 @@ over to Aski, and back to where it came from.
 
 - **Where it stands.** On the phone, over the composer at the lower right
   (the search field's, on the home). Where the bars run down the side (the
-  iPhone Duo), in the rail right under New Cell, one of the rail's own
-  buttons in New Cell's capsule: the two are kin, one starts a Cell and the
-  other opens the one who runs them. There it is an image, a press and a
-  held menu, so the turn has no dive through the button. On a rail screen
-  with no New Cell it stands just above the rail's tabs. Off the rail, on
+  iPhone Duo), just above the rail's tabs, the same button on every screen:
+  never one of a header's buttons, whose group changes with each screen
+  (New Cell on the home, Back in a chat) and goes as the screens change. On
   iOS it floats in a window of its own over the Duo's native columns, which
   would otherwise cover it. It hides while the keyboard is up.
 - **What it shows** is where it goes: Aski from a Cell or the home, the

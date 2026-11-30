@@ -37,21 +37,20 @@ export const isAski = (where: Where | null, aski: AskiRef | null): boolean =>
 
 /**
  * What stands in Aski's button: Aski (null), or what a tap in Aski's chat goes back to. In a turn
- * the figure goes into the pipe as what it was at the tap (`diving`); the rail's bar button has no
- * pipe, so it shows what stands in front now.
+ * the figure goes into the pipe as what it was at the tap (`diving`), whatever is in front by then.
  */
-export function facesOf(
+export function faceOf(
   inAski: boolean,
   back: Where | null,
   diving: { readonly face: Where | null } | null,
-): { readonly figure: Where | null; readonly rail: Where | null } {
-  const stands = inAski ? (back ?? { kind: "home" }) : null;
-  return { figure: diving === null ? stands : diving.face, rail: stands };
+): Where | null {
+  if (diving !== null) return diving.face;
+  return inAski ? (back ?? { kind: "home" }) : null;
 }
 
-/** Where a tap goes from `here`, and what it leaves to come back to. */
+/** Where a tap goes from `here` (null: a screen with no place to come back to), and what it leaves to come back to. */
 export function turnFrom(
-  here: Where,
+  here: Where | null,
   aski: AskiRef,
   back: Where | null,
 ): { readonly go: Where; readonly back: Where | null } {

@@ -57,7 +57,9 @@ function tell(next: Turn | null): void {
   for (const listener of listeners) listener();
 }
 
-export const keyOf = (where: Where): string => (where.kind === "home" ? "home" : where.threadId);
+/** `elsewhere`: a screen with no place to turn from (`whereOf`), on the rail. */
+export const keyOf = (where: Where | null): string =>
+  where === null ? "elsewhere" : where.kind === "home" ? "home" : where.threadId;
 
 /** A turn is playing: a second tap waits for it. */
 export const turning = (): boolean => turn !== null;

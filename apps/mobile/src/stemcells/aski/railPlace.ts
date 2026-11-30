@@ -1,7 +1,7 @@
-// Where our buttons stand in the Duo's side rail when laid over the window: over its tab group,
-// the one thing there that stays put. UIKit moves the top group by screen and under a Live
-// Activity, and reports nothing, so a button laid after it landed among it. Aski's is in that
-// group itself where New Cell is (`railItem.ts`), and here otherwise. Pure.
+// Where our buttons stand in the Duo's side rail, laid over the window: over its tab group, the
+// one thing there that stays put. UIKit moves the top group (a screen's own buttons) by screen
+// and under a Live Activity, and reports nothing, so a button laid after it landed among it; one
+// of its own changes with every screen's header. Aski's stands here on every screen. Pure.
 
 /** The rail's measure, in points (measured on the Duo, open and closed). */
 export const RAIL = {
@@ -62,4 +62,33 @@ export function railStyle(input: {
   const side = (rail + RAIL.edgeInset - size) / 2;
   const top = centre - size / 2;
   return edge === "right" ? { right: side, top } : { left: side, top };
+}
+
+/**
+ * Where Aski's button stands: on a rail, the lowest of ours, just over the tabs, whatever the
+ * screen (the trophy, when it shows, stands over it); without one, `offRail`.
+ */
+export function askiPlace(input: {
+  readonly metrics: Metrics;
+  readonly window: { readonly height: number };
+  /** Ours in the rail as its store last heard; Aski is one from its first frame. */
+  readonly ours: number;
+  readonly size: number;
+  readonly offRail: { readonly right: number; readonly bottom: number };
+}): {
+  readonly top?: number;
+  readonly left?: number;
+  readonly right?: number;
+  readonly bottom?: number;
+} {
+  const ours = Math.max(input.ours, 1);
+  return railStyle({ ...input, index: ours - 1, ours }) ?? input.offRail;
+}
+
+/**
+ * Whether Aski's button stands on a screen: on a rail, on every one, the same button whatever the
+ * screen; without one, only where it has a place to turn from (`here`: the home, a chat).
+ */
+export function askiStands(here: object | null, metrics: Metrics, size: number): boolean {
+  return here !== null || railHolds(metrics, size);
 }
