@@ -8,12 +8,6 @@
 /** The word, for the views that write it inline: one, many, and the button that opens one. */
 export const SUBCELL = { one: "Subcell", many: "Subcells", open: "Open Subcell" } as const;
 
-/** The phone's pill over the composer for a turn's Subcells, read aloud. */
-export const SUBCELLS_PILL = {
-  label: (count: string) => `Open ${SUBCELL.many}, ${count}`,
-  hint: `Opens this turn's ${SUBCELL.many}`,
-} as const;
-
 /** "1 Subcell", "2 Subcells". */
 export const subcellCount = (count: number): string =>
   `${count} ${count === 1 ? SUBCELL.one : SUBCELL.many}`;

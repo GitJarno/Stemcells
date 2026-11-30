@@ -16,7 +16,7 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 
-import { SUBCELLS_PILL } from "../../../../../stemcells/words/subcells.ts";
+import { DOCK } from "../../../../../stemcells/words/dock.ts";
 import { useChatInView } from "../chat/inView";
 import { ENTER, LEAVE, MOVE } from "../home/listMotion";
 import { useOpenBrowserColumn } from "../upstream/browserColumn";
@@ -357,8 +357,7 @@ function DevicesPill(props: {
       accessibilityLabel={gt("{count, plural, =1 {View device} other {View {count} devices}}", {
         count: props.count,
       })}
-      // Upstream's words, which keep their translations; the builds say Cell for thread.
-      accessibilityHint={gt("Watch and control devices open in this thread")}
+      accessibilityHint={DOCK.devicesHint}
       onPress={props.onPress}
     />
   );
@@ -398,7 +397,7 @@ function BrowserPill(props: {
         "{count, plural, =1 {View browser} other {View {count} browser tabs}}",
         { count: props.count },
       )}
-      accessibilityHint={gt("Watch and control browser tabs open in this thread")}
+      accessibilityHint={DOCK.browserHint}
       // Beside the chat where the screen has a column for it, as the browser's own button.
       onPress={() => {
         if (chat === null || !openColumn(chat)) props.onPress();
@@ -417,8 +416,8 @@ function SubcellsPill(props: {
       cap={props.cap}
       icon="person.2"
       label={props.agents.label}
-      accessibilityLabel={SUBCELLS_PILL.label(props.agents.accessibilityLabel)}
-      accessibilityHint={SUBCELLS_PILL.hint}
+      accessibilityLabel={DOCK.subcells(props.agents.accessibilityLabel)}
+      accessibilityHint={DOCK.subcellsHint}
       onPress={props.onPress}
     />
   );
