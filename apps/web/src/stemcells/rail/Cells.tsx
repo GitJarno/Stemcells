@@ -258,8 +258,13 @@ export function Cells() {
     <div ref={setProxy} data-stemcells-cells="" data-stemcells-proxy="">
       <ProxyTrack>
         <ColumnSky at={skyAtStage(shownStage)} moonPhase={drawnMoonPhase(now)} />
-        {/* Upstream's sidebar button, or the window's controls, stand here. */}
-        <div data-stemcells-rail-titlebar="" className={cn(isElectron && "drag-region")} />
+        {/* Upstream's sidebar button, or the window's controls, stand here; the capsule at its end. */}
+        <div data-stemcells-rail-titlebar="" className={cn(isElectron && "drag-region")}>
+          <div data-cells-capsule="">
+            <Machines on={lit === "disk"} place="head" />
+            <PlanRing on={onUsage} place="head" />
+          </div>
+        </div>
         <div data-cells-top="">
           <button type="button" data-cells-search="" onClick={openSearch}>
             <SearchIcon aria-hidden />
@@ -276,15 +281,11 @@ export function Cells() {
             <SquarePenIcon />
           </RailButton>
         </div>
-        <div data-cells-filter="">
-          {projects.length > 1 || project !== null ? (
+        {projects.length > 1 || project !== null ? (
+          <div data-cells-filter="">
             <ProjectFilter projects={projects} project={project} onPick={setProject} />
-          ) : null}
-          <div data-cells-capsule="">
-            <Machines on={lit === "disk"} place="head" />
-            <PlanRing on={onUsage} place="head" />
           </div>
-        </div>
+        ) : null}
         <StagePager
           stage={stage}
           onTurn={setStage}
