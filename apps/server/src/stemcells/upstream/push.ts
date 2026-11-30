@@ -17,6 +17,7 @@ import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import { readPresence } from "../presence/presence.ts";
 import { sendNotice, type ApnsKey } from "../push/apns.ts";
 import type { Device, PushSource } from "../push/Push.ts";
+import { readsAsSealKey } from "../push/seal.ts";
 import { batteryReader } from "./battery.ts";
 import * as UpstreamDisk from "./disk.ts";
 
@@ -36,11 +37,19 @@ const DevicesJson = Schema.fromJsonString(
       topic: Schema.String,
       label: Schema.String,
       addedAt: Schema.Number,
+      sealKey: Schema.optionalKey(Schema.String),
     }),
   ),
 );
 const decodeDevices = Schema.decodeUnknownEffect(DevicesJson);
 const encodeDevices = Schema.encodeEffect(DevicesJson);
+
+/** A phone's key as `seal.ts` takes it; a key that doesn't read leaves the phone the cover alone. */
+function sealKeyOf(device: Device): Uint8Array | null {
+  if (device.sealKey === undefined) return null;
+  const key = new Uint8Array(Buffer.from(device.sealKey, "base64"));
+  return readsAsSealKey(key) ? key : null;
+}
 
 export const makePushSource = Effect.gen(function* () {
   const secrets = yield* ServerSecretStore.ServerSecretStore;
@@ -107,6 +116,7 @@ export const makePushSource = Effect.gen(function* () {
         topic: device.topic,
         providerToken,
         notice,
+        sealKey: sealKeyOf(device),
       }),
     );
 

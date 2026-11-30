@@ -17,6 +17,8 @@ export interface PushStatus {
     readonly label: string;
     readonly environment: "development" | "production";
     readonly addedAt: string;
+    /** Whether only this phone can read what its pushes say. */
+    readonly sealed: boolean;
   }>;
   readonly last: { readonly at: string; readonly ok: boolean; readonly why: string | null } | null;
 }

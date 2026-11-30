@@ -14,6 +14,7 @@ import {
 import { FeatWatch } from "../collection/FeatWatch";
 import { TransferCard } from "../share/TransferCard";
 import { registerWith, type PhoneDevice, type Registered } from "./register";
+import { pushSealKey } from "./sealKey";
 
 // The phone asks each saved Mac for pushes whenever it comes to the front
 // with notifications allowed: iOS's own switch for the app is the
@@ -40,6 +41,7 @@ async function phoneDevice(): Promise<PhoneDevice | null> {
   if (!topic || token?.type !== "ios" || typeof token.data !== "string") return null;
   const data = token.data.trim();
   if (data === "") return null;
+  const sealKey = pushSealKey();
   return {
     token: data,
     environment:
@@ -48,6 +50,7 @@ async function phoneDevice(): Promise<PhoneDevice | null> {
         : "production",
     topic,
     label: Constants.deviceName?.trim() || "iPhone",
+    ...(sealKey === null ? {} : { sealKey }),
   };
 }
 

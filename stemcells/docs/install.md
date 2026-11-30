@@ -168,7 +168,10 @@ every ask, and holding Aski's button offers the next one.
 When a Cell has waited on you for two minutes and nobody is at your
 computer, your phone can hear of it, and a tap opens the Cell. The push goes
 from your computer straight to Apple with a key of your own; nothing goes
-through anyone else's service. It takes a paid Apple Developer account, once:
+through anyone else's service. What a push says is sealed on your computer
+so that only your phone can open it: Apple carries it without reading it and
+sees only a line such as "A Cell needs you." It takes a paid Apple Developer
+account, once:
 
 1. In your Apple Developer account, under Certificates, Identifiers &
    Profiles, register an App ID of your own (such as `com.example.cells`)
@@ -189,7 +192,8 @@ through anyone else's service. It takes a paid Apple Developer account, once:
 
 4. In Stemcells on your phone, tap **Settings › When a Cell needs you** and
    allow notifications. Each computer then lists your phone under **Your
-   phone**, where **Send a test** checks the whole way.
+   phone**, where **Send a test** checks the whole way. A phone whose app
+   predates sealing shows only that line until you build the app again.
 
 Turning notifications off for Stemcells in the phone's iOS Settings stops
 them; **Remove** beside a phone on a computer forgets it until the phone's

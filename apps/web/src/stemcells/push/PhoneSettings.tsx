@@ -130,7 +130,7 @@ export function PhoneSettings() {
       <SettingsRow
         id="aski-push-key"
         title="Apple push key"
-        description="When a Cell has waited on you two minutes and nobody is at this Mac, your phone hears of it: this Mac tells Apple directly, with your own APNs key from Apple Developer › Keys. The key stays here."
+        description="When a Cell has waited on you two minutes and nobody is at this Mac, your phone hears of it, straight from Apple with your own APNs key (Apple Developer › Keys). Only your phone can read a push."
         status={key === null ? "No key yet." : `Key ${key.keyId}, team ${key.teamId}`}
         control={
           key === null ? (
@@ -184,7 +184,8 @@ export function PhoneSettings() {
                 <span className="min-w-0 flex-1 truncate text-foreground">{device.label}</span>
                 <span className="text-muted-foreground">
                   {device.environment === "development" ? "development build" : "release build"},
-                  added {formatRelativeTimeLabel(device.addedAt, nowMs)}
+                  added {formatRelativeTimeLabel(device.addedAt, nowMs)},{" "}
+                  {device.sealed ? "sealed" : "update Stemcells on it to see what pushes say"}
                 </span>
                 <Button
                   size="xs"
