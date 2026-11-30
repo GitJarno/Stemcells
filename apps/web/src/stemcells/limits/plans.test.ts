@@ -251,24 +251,24 @@ describe("where the plan you're on stands", () => {
     expect(standingOf(plan, NOW, clock, duration)).toEqual({
       tone: "out",
       lead: "Limited until 14:00",
-      detail: "Frees in 120m",
+      detail: null,
     });
   });
 
-  it("says whether the pace lasts the week, else when it resets, and what is left once low", () => {
+  it("says whether the pace lasts the week, else when it resets, and what is left once low, nothing its rows say", () => {
     const standing = (windows: ReadonlyArray<LimitWindow>) =>
       standingOf(readPlan(account("a", windows), 1, "Claude", NOW), NOW, clock, duration);
     expect(standing([window("w", "weekly", "Weekly", 30, 168, 84)])).toEqual({
       tone: "fine",
       lead: "Lasts at this pace",
-      detail: `Week resets ${clock(NOW + 84 * HOUR)}`,
+      detail: null,
     });
     expect(
       standing([
         window("s", "session", "Session", 10, 5, 2),
         window("w", "weekly", "Weekly", 52, 168, 84),
       ]),
-    ).toEqual({ tone: "fine", lead: "On pace", detail: `Week resets ${clock(NOW + 84 * HOUR)}` });
+    ).toEqual({ tone: "fine", lead: "On pace", detail: null });
     // Too early in the week to judge: when it resets.
     expect(standing([window("w", "weekly", "Weekly", 4, 168, 6)])).toEqual({
       tone: "fine",
@@ -285,21 +285,21 @@ describe("where the plan you're on stands", () => {
     expect(standingOf(low, NOW, clock, duration)).toEqual({
       tone: "short",
       lead: "5% left",
-      detail: "Resets in 285m",
+      detail: null,
     });
   });
 });
 
 describe("a row's when", () => {
-  it("says the reset, or the run out first, and on the page both", () => {
+  it("says the reset, or the run out first, and on the page both; never the pace its tick shows", () => {
     const pacing = readWindow(window("s", "session", "Session", 60, 5, 2), NOW, NOW);
     expect(windowWhen(pacing, NOW, clock, duration)).toBe("Runs out 13:20");
     expect(windowWhen(pacing, NOW, clock, duration, true)).toBe("Runs out 13:20 · resets in 180m");
     const resets = clock(NOW + 84 * HOUR);
     const week = (used: number) =>
       readWindow(window("w", "weekly", "Weekly", used, 168, 84), NOW, NOW);
-    expect(windowWhen(week(30), NOW, clock, duration)).toBe(`Lasts · resets ${resets}`);
-    expect(windowWhen(week(52), NOW, clock, duration)).toBe(`On pace · resets ${resets}`);
+    expect(windowWhen(week(30), NOW, clock, duration)).toBe(`Resets ${resets}`);
+    expect(windowWhen(week(52), NOW, clock, duration)).toBe(`Resets ${resets}`);
     const early = readWindow(window("w", "weekly", "Weekly", 4, 168, 6), NOW, NOW);
     expect(windowWhen(early, NOW, clock, duration)).toBe(`Resets ${clock(NOW + 162 * HOUR)}`);
   });

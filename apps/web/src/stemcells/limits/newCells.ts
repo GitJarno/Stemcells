@@ -49,3 +49,18 @@ export function newCellsOn(
   }
   return use;
 }
+
+/**
+ * Where new Cells start, said only where there is a choice: "here" on a plan says nothing until
+ * another plan on the board offers to take them.
+ */
+export function saidNewCells<Plan>(
+  on: (plan: Plan) => NewCells,
+  plans: ReadonlyArray<Plan>,
+): (plan: Plan) => NewCells {
+  const choice = plans.some((plan) => on(plan).kind === "use");
+  return (plan) => {
+    const said = on(plan);
+    return said.kind === "here" && !choice ? { kind: "none" } : said;
+  };
+}

@@ -60,8 +60,6 @@ export interface PlanReading {
   readonly working: number;
   readonly session: WindowReading | null;
   readonly long: WindowReading | null;
-  /** The long window's name: "Week", "Month", or "Limit". */
-  readonly longLabel: string;
   readonly tone: PlanTone;
   /** What the card lists, in order. */
   readonly rows: ReadonlyArray<PlanRow>;
@@ -261,7 +259,6 @@ export function readPlan(
     working,
     session,
     long,
-    longLabel: longKind.label,
     tone: worse(session?.tone ?? "fine", long?.tone ?? "fine"),
     rows: rowsOf(
       [{ windows: ofKind("session"), label: "Session" }, longKind],
@@ -358,9 +355,6 @@ export function ringFigure(plan: PlanReading, now: number): string | null {
   }
   return String(100 - binding.left);
 }
-
-/** What the tick on every bar and the notch on the ring mean, said once on the card. */
-export const PACE_LEGEND = "An even pace: short of it, a window lasts to its reset.";
 
 /**
  * Where the ring's notch sits: the percent of its binding window an even pace would have used by
@@ -485,7 +479,10 @@ export function ringPlan(
   return plans.find((plan) => plan.account.key === lastWritten?.key) ?? plans[0] ?? null;
 }
 
-/** Where the plan you're on stands, said in two lines: the one to read, and what follows from it. */
+/**
+ * Where the plan you're on stands: the line to read, and under it only what the rows don't say,
+ * how long a run out leaves it waiting.
+ */
 export interface Standing {
   readonly tone: PlanTone;
   readonly lead: string;
@@ -507,7 +504,8 @@ function whenAt(
 /**
  * The ring's plan, said at the card's top: limited until when; else when the pace runs it out
  * and how long before its reset; else, low on room, what is left; else whether its pace lasts
- * the long window (the week), once that can be judged; else when it resets.
+ * the long window (the week), once that can be judged; else when it resets. Its rows say each
+ * window's reset.
  */
 export function standingOf(
   plan: PlanReading,
@@ -517,11 +515,7 @@ export function standingOf(
 ): Standing | null {
   const until = freedAt(plan);
   if (until !== null) {
-    return {
-      tone: "out",
-      lead: `Limited until ${clock(until)}`,
-      detail: `Frees ${whenAt(until, now, clock, duration)}`,
-    };
+    return { tone: "out", lead: `Limited until ${clock(until)}`, detail: null };
   }
   // A model's own window stops that model only, never the plan.
   const next = [plan.session, plan.long]
@@ -540,25 +534,29 @@ export function standingOf(
   }
   const binding = bindingOf(plan);
   if (binding === null || binding.resetsAt === null) return null;
-  const resets = `Resets ${whenAt(binding.resetsAt, now, clock, duration)}`;
   // Short only for a model's own window, the plan itself has room: its row says so.
-  if (binding.left <= 10) return { tone: "short", lead: `${binding.left}% left`, detail: resets };
-  const judged = [
-    { window: plan.long, label: plan.longLabel },
-    { window: plan.session, label: "Session" },
-  ].find(({ window }) => window !== null && !window.scoped && window.pace !== null);
-  if (judged?.window?.resetsAt == null) return { tone: "fine", lead: resets, detail: null };
+  if (binding.left <= 10) return { tone: "short", lead: `${binding.left}% left`, detail: null };
+  const judged = [plan.long, plan.session].find(
+    (window) => window !== null && !window.scoped && window.pace !== null,
+  );
+  if (judged?.resetsAt == null) {
+    return {
+      tone: "fine",
+      lead: `Resets ${whenAt(binding.resetsAt, now, clock, duration)}`,
+      detail: null,
+    };
+  }
   return {
     tone: "fine",
-    lead: judged.window.pace === "on" ? "On pace" : "Lasts at this pace",
-    detail: `${judged.label} resets ${whenAt(judged.window.resetsAt, now, clock, duration)}`,
+    lead: judged.pace === "on" ? "On pace" : "Lasts at this pace",
+    detail: null,
   };
 }
 
 /**
- * A row's when: when the pace runs the window out, if it does before the reset; else whether
- * the pace lasts to the reset, once that can be judged, and when it resets. `both` says the
- * reset after a run out too, where there is room.
+ * A row's when: when the pace runs the window out, if it does before the reset; else when it
+ * resets. Its bar's tick says the pace. `both` says the reset after a run out too, where there
+ * is room.
  */
 export function windowWhen(
   window: WindowReading,
@@ -569,12 +567,7 @@ export function windowWhen(
 ): string {
   if (window.resetsAt === null) return "";
   const resets = whenAt(window.resetsAt, now, clock, duration);
-  if (window.runsOutAt === null) {
-    if (window.tone === "out" || window.pace === null || window.pace === "ahead") {
-      return `Resets ${resets}`;
-    }
-    return `${window.pace === "on" ? "On pace" : "Lasts"} · resets ${resets}`;
-  }
+  if (window.runsOutAt === null) return `Resets ${resets}`;
   const out = `Runs out ${clock(window.runsOutAt)}`;
   return both ? `${out} · resets ${resets}` : out;
 }

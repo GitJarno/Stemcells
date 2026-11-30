@@ -144,14 +144,11 @@ describe("the plan ring", () => {
       (label) => label.textContent,
     );
     expect(rows.slice(0, 3)).toEqual(["Session", "Week", "Fable"]);
-    const metas = [...document.querySelectorAll("[data-stemcells-plans-name] > small")].map(
-      (meta) => meta.textContent,
-    );
-    // Only Work's profile said when it renews.
-    expect(metas).toEqual(["Max · Renews Nov 29", "Max", "Max"]);
+    // The card names each plan alone: its tier and renewal are the Usage page's.
+    expect(document.querySelectorAll("[data-stemcells-plans-name] > small")).toHaveLength(0);
   });
 
-  it("marks an even pace, says where new Cells start, moves them, and keeps signed-out accounts", async () => {
+  it("marks an even pace, says where new Cells start where there is a choice, moves them, and keeps signed-out accounts", async () => {
     await using screen = await render(
       <div style={{ padding: 16, width: 48 }}>
         <PlanRing on={false} place="head" />
@@ -162,7 +159,6 @@ describe("the plan ring", () => {
       document.querySelectorAll("[data-stemcells-gauge] [data-stemcells-pace-notch]"),
     ).toHaveLength(1);
     await screen.getByRole("button", { name: /Work: 66% used/ }).click();
-    await expect.element(screen.getByText(/An even pace: short of it/)).toBeVisible();
     await expect.element(screen.getByText(/New Cells start here/)).toBeVisible();
     // Home and Spare are Claude accounts too: each offers to take new Cells.
     const moves = screen.getByRole("button", { name: "Start new Cells here" });

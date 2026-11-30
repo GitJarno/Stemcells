@@ -1,16 +1,11 @@
 import { useNavigation } from "@react-navigation/native";
 import { useState } from "react";
-import { Modal, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
-import {
-  CONTEXT,
-  CONTEXT_TIDIES,
-  contextFull,
-  THIS_CELL,
-} from "../../../../../stemcells/words/machines.ts";
-import { useIsAskiChat } from "../aski/useAskiChat";
+import { CONTEXT, CONTEXT_TIDIES, contextFull } from "../../../../../stemcells/words/machines.ts";
 import { ERROR, NEEDS_YOU } from "../tokens";
+import { Sheet } from "../upstream/cardSheet";
 import { AppText, useThreadShellsSelected } from "../upstream/cells";
 import { useContextWindow } from "../upstream/context";
 import { SymbolView } from "../upstream/home";
@@ -26,14 +21,13 @@ import {
   bindingOf,
   boardOrder,
   type NewCells,
-  PACE_LEGEND,
   paceMark,
   path,
   type PlanReading,
   type PlanRow,
   type PlanTone,
-  planMeta,
   ringFigure,
+  saidNewCells,
   type SignedOutAccount,
   SIZE,
   standingOf,
@@ -114,13 +108,9 @@ function Row(props: { readonly row: PlanRow; readonly ink: string; readonly cloc
   );
 }
 
-/**
- * A plan's Cell in its provider's colour, its name, and beside it, muted, its tier when that
- * isn't the name and when it renews.
- */
+/** A plan's Cell in its provider's colour, and its name. */
 function Name(props: { readonly plan: PlanReading; readonly large?: boolean }) {
   const { plan, large = false } = props;
-  const meta = planMeta(plan);
   const inkOf = useInkOf();
   const glyph = large ? 14 : 12;
   return (
@@ -138,18 +128,14 @@ function Name(props: { readonly plan: PlanReading; readonly large?: boolean }) {
       >
         {plan.name}
       </AppText>
-      {meta === null ? null : (
-        <AppText className="shrink text-xs text-foreground-muted" numberOfLines={1}>
-          {meta}
-        </AppText>
-      )}
     </View>
   );
 }
 
 /**
- * What else stands on a plan: the Cells on it now, whether new Cells start on it, and resets it
- * can spend; then, where new Cells start on another account of its provider, the way here.
+ * What else stands on a plan: the Cells on it now, whether new Cells start on it where another
+ * plan could take them (`saidNewCells`), and resets it can spend; then, where new Cells start on
+ * another account of its provider, the way here.
  */
 function Aside(props: { readonly plan: PlanReading; readonly newCells: NewCellsOf }) {
   const { plan } = props;
@@ -308,14 +294,13 @@ function SignedOut(props: {
 }
 
 /**
- * The Cell whose ring opened the sheet: how full its context is, toward where it tidies
- * itself. Nothing until its provider has said.
+ * The Cell whose ring opened the sheet: how full its context is, toward where it tidies itself
+ * (its label says so to a screen reader). Nothing until its provider has said.
  */
 function ThisCell(props: { readonly threadId: string }) {
   const environmentId = useThreadShellsSelected(
     (threads) => threads.find((one) => one.id === props.threadId)?.environmentId ?? null,
   );
-  const aski = useIsAskiChat(props.threadId);
   const usage = useContextWindow(
     environmentId === null ? null : { environmentId, threadId: props.threadId },
   );
@@ -323,33 +308,25 @@ function ThisCell(props: { readonly threadId: string }) {
   if (percent === null) return null;
   const full = Math.round(percent);
   return (
-    <View className="gap-2.5">
-      <AppText className="px-1 text-xs font-t3-medium text-foreground-muted">
-        {aski ? "Aski" : THIS_CELL}
-      </AppText>
-      <View
-        className="gap-2 rounded-2xl bg-grouped-card p-4"
-        accessible
-        accessibilityLabel={`${CONTEXT}: ${contextFull(full)}. ${CONTEXT_TIDIES}`}
-      >
-        <View className="flex-row items-baseline gap-2">
-          <AppText className="text-sm text-foreground">{CONTEXT}</AppText>
-          <AppText className="min-w-0 flex-1 text-xs text-foreground-muted" numberOfLines={1}>
-            {CONTEXT_TIDIES}
-          </AppText>
-          <AppText className="text-sm font-t3-bold text-foreground" style={NUMBERS}>
-            {contextFull(full)}
-          </AppText>
-        </View>
-        <View className="h-1.5 justify-center">
-          <View className="absolute inset-0 rounded-full bg-foreground/12" />
-          {full > 0 ? (
-            <View
-              className="absolute inset-y-0 left-0 rounded-full bg-foreground"
-              style={{ width: `${full}%` }}
-            />
-          ) : null}
-        </View>
+    <View
+      className="gap-2 rounded-2xl bg-grouped-card p-4"
+      accessible
+      accessibilityLabel={`${CONTEXT}: ${contextFull(full)}. ${CONTEXT_TIDIES}`}
+    >
+      <View className="flex-row items-baseline gap-2">
+        <AppText className="min-w-0 flex-1 text-sm text-foreground">{CONTEXT}</AppText>
+        <AppText className="text-sm font-t3-bold text-foreground" style={NUMBERS}>
+          {contextFull(full)}
+        </AppText>
+      </View>
+      <View className="h-1.5 justify-center">
+        <View className="absolute inset-0 rounded-full bg-foreground/12" />
+        {full > 0 ? (
+          <View
+            className="absolute inset-y-0 left-0 rounded-full bg-foreground"
+            style={{ width: `${full}%` }}
+          />
+        ) : null}
       </View>
     </View>
   );
@@ -358,7 +335,7 @@ function ThisCell(props: { readonly threadId: string }) {
 /**
  * The ring's card, as the Mac's (`apps/web/src/stemcells/limits/PlanBoard.tsx`): the plan you're
  * on, then every other plan, the most room first, then the way to the Usage page. Opened from a
- * chat's ring, that Cell stands first.
+ * chat's ring, that Cell's context stands first. Its title is the sheet's.
  */
 function PlanCard(props: {
   readonly onUsage: () => void;
@@ -373,20 +350,16 @@ function PlanCard(props: {
   const [adding, setAdding] = useState(false);
   const clocks = { now, clock: clockOf(now) };
   const newCells: NewCellsOf = {
-    on: newCellsOf,
+    on: saidNewCells(newCellsOf, plans),
     use: (change) => void setNewCells(change.environmentId, change.selection),
   };
   const [first, ...rest] = boardOrder(plans, ring);
   return (
-    <ScrollView contentContainerClassName="items-center px-5 pt-7 pb-12">
+    <ScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerClassName="items-center px-5 pt-3 pb-12"
+    >
       <View className="w-full gap-6" style={{ maxWidth: MOST_WIDE }}>
-        <View className="gap-1.5 px-1">
-          <AppText className="text-2xl font-t3-bold text-foreground">Limits</AppText>
-          <View className="flex-row items-center gap-2">
-            <View className="h-3 w-0.5 rounded-full bg-foreground/75" />
-            <AppText className="shrink text-xs text-foreground-muted">{PACE_LEGEND}</AppText>
-          </View>
-        </View>
         {cell === null ? null : <ThisCell threadId={cell} />}
         {first === undefined ? (
           <AppText className="px-1 text-sm text-foreground-muted">
@@ -398,7 +371,7 @@ function PlanCard(props: {
         {rest.length > 0 ? (
           <View className="gap-2.5">
             <AppText className="px-1 text-xs font-t3-medium text-foreground-muted">
-              {rest.length === 1 ? "Your other plan" : "Your other plans"}
+              {rest.length === 1 ? "Other plan" : "Other plans"}
             </AppText>
             {rest.map((plan) => (
               <Other key={plan.account.key} plan={plan} clocks={clocks} newCells={newCells} />
@@ -422,43 +395,29 @@ function PlanCard(props: {
             />
           )}
           <Way label="Usage" onPress={props.onUsage} />
-          {plans.length > 1 && plans.some((plan) => !plan.named) ? (
-            <AppText className="px-1 text-xs text-foreground-muted">
-              Name your plans in Settings › Providers.
-            </AppText>
-          ) : null}
         </View>
       </View>
     </ScrollView>
   );
 }
 
-/**
- * Every plan, in a sheet the rings open (`sheet.ts`): iOS's page sheet, which a swipe down
- * closes; Android's full-screen modal, which Back closes.
- */
+/** Every plan, in the card sheet the rings open (`sheet.ts`, `upstream/cardSheet.ts`). */
 export function PlanSheet() {
   const shown = usePlansShown();
   const navigation = useNavigation();
+  if (!shown) return null;
   return (
-    <Modal
-      visible={shown}
-      presentationStyle="pageSheet"
-      animationType="slide"
-      onRequestClose={hidePlans}
-    >
-      <View className="flex-1 bg-sheet-solid">
-        <PlanCard
-          onUsage={() => {
-            hidePlans();
-            openSettings(navigation, "SettingsUsage");
-          }}
-          onAccounts={() => {
-            hidePlans();
-            openSettings(navigation, "SettingsProviderAccounts");
-          }}
-        />
-      </View>
-    </Modal>
+    <Sheet title="Limits" onClose={hidePlans}>
+      <PlanCard
+        onUsage={() => {
+          hidePlans();
+          openSettings(navigation, "SettingsUsage");
+        }}
+        onAccounts={() => {
+          hidePlans();
+          openSettings(navigation, "SettingsProviderAccounts");
+        }}
+      />
+    </Sheet>
   );
 }
