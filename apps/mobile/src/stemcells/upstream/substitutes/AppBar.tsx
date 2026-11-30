@@ -1,7 +1,7 @@
 // Replaces `components/ui/AppBar.tsx`, iOS's bar (`substitutes.cjs`; Android's stays T3's). In a
-// chat's header (`ChatHeaderContext`) the Cell stands beside its name (`chat/CellTitle.tsx`), git,
-// files and terminal are one Code menu before the plan ring, both over the page where the Duo's
-// other buttons ride its rail, and the messages scroll under the bar with no band behind it.
+// chat's header the Cell stands beside its name (`chat/CellTitle.tsx`); git, files and terminal are
+// one Code menu before the plan ring, over the page; the messages scroll under the bar with no band.
+// On the open Duo the title row draws the menu and ring, to slide them away (`chat/readingBack.ts`).
 import { useIsFocused } from "@react-navigation/native";
 import { cloneElement, use, useLayoutEffect, useRef, useState } from "react";
 import { View, type ViewInstance } from "react-native";
@@ -13,6 +13,7 @@ import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
 } from "../../../features/layout/adaptive-workspace-context";
+import { isDuoDevice } from "../../../lib/device-type";
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../../native/native-layout-metrics";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
 import { CellTitle } from "../../chat/CellTitle";
@@ -21,6 +22,7 @@ import {
   barGlass,
   ChatHeaderContext,
   glassStart,
+  glassWidth,
   setChatRow,
   titleRowWidth,
 } from "../../chat/header";
@@ -64,6 +66,8 @@ function ChatBar(
   // The home stands in the column beside this one, not floating over it, and no page covers it.
   const besideHome = layout.variant === "expanded" && panes.primarySidebarVisible && onTop;
   const code = codeMenu(bar.actions ?? [], bar.menus ?? []);
+  // Beside the home on the open Duo, iOS keeps the bar in place as the person reads back.
+  const slides = titled && isDuoDevice(device) && layout.variant === "expanded";
   const width = titleRowWidth(metrics);
   // The chat's screen in the window: undefined until measured, null if it never settled.
   const [screen, setScreen] = useState<Placed | null | undefined>(undefined);
@@ -80,10 +84,23 @@ function ChatBar(
   useLayoutEffect(() => {
     setChatRow(
       threadId,
-      width === null || start === null ? null : { width, glassStart: start, glass },
+      width === null || start === null
+        ? null
+        : {
+            width,
+            glassStart: start,
+            glass,
+            own: slides
+              ? {
+                  code,
+                  ring: hasLimits,
+                  width: glassWidth(device, { code: code !== null, ring: hasLimits }),
+                }
+              : null,
+          },
     );
     return () => setChatRow(threadId, null);
-  }, [threadId, width, start, glass]);
+  }, [threadId, width, start, glass, slides, code, hasLimits, device]);
   // Over the page on every posture: left to UIKit, a menu rides the Duo's rail.
   const codeButton =
     code === null
@@ -94,7 +111,7 @@ function ChatBar(
       <PlanRing threadId={titled ? threadId : undefined} />
     </Toolbar.Custom>
   ) : null;
-  const ours = [codeButton, ring].filter((each) => each !== null);
+  const ours = slides ? [] : [codeButton, ring].filter((each) => each !== null);
   return (
     <>
       {/* The bar renders in the chat's screen, under its native bar: this measures where it stands. */}
@@ -122,8 +139,10 @@ function ChatBar(
         options={{
           scrollEdgeEffects: NO_HEADER_BAND,
           headerTitle: titled ? cellTitleOf(threadId, besideHome) : undefined,
+          // Ours slides; UIKit's would only follow where the bar shares the screen with no home.
+          ...(slides ? { unstable_headerMinimizationBehavior: "never" as const } : {}),
         }}
-        optionsVersion={[threadId, titled, besideHome]}
+        optionsVersion={[threadId, titled, besideHome, slides]}
       />
     </>
   );

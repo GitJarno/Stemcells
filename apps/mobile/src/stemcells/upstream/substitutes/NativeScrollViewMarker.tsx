@@ -11,8 +11,10 @@ import { isDuoDevice } from "../../../lib/device-type";
 import * as Upstream from "../../../native/NativeScrollViewMarker";
 import { useDeviceType } from "../../../native/native-layout-metrics";
 import { FeedFade } from "../../aski/FeedFade";
+import { useChatRow } from "../../chat/header";
 import { useChatInView } from "../../chat/inView";
 import { useKeepsPlace } from "../../chat/keepsPlace";
+import { useReadingBack, useReadsBack } from "../../chat/readingBack";
 import { headerEdges } from "../../edge/headerEdge";
 import { ScreenVeils } from "../../edge/ScreenVeils";
 import { useStageScrollView } from "../../home/stageScroll";
@@ -73,7 +75,20 @@ export function NativeScrollViewMarker(
       : props.children;
   const chat = useChatInView();
   const place = useKeepsPlace(child?.props.ref, child?.props.onScroll ?? undefined);
-  const kept = chat !== null && child !== null && !noBand ? cloneElement(child, place) : children;
+  const reads = useReadsBack(chat?.threadId ?? null, {
+    onScroll: place.onScroll,
+    onScrollBeginDrag: child?.props.onScrollBeginDrag ?? undefined,
+    onScrollEndDrag: child?.props.onScrollEndDrag ?? undefined,
+    onMomentumScrollEnd: child?.props.onMomentumScrollEnd ?? undefined,
+  });
+  const kept =
+    chat !== null && child !== null && !noBand
+      ? cloneElement(child, { ...place, ...reads })
+      : children;
+  // Where the chat's row slides away as the person reads back, its blur rises with it.
+  const readingBack = useReadingBack(chat?.threadId ?? "");
+  const slides = useChatRow(chat?.threadId ?? "")?.own != null;
+  const lifted = readingBack && slides;
   const scroll = (
     <Upstream.NativeScrollViewMarker {...props} scrollEdgeEffects={effects}>
       {kept}
@@ -86,7 +101,7 @@ export function NativeScrollViewMarker(
   return (
     <>
       {marker}
-      <ScreenVeils bottom={noBand && !sidebar} barBottom={barBottom} />
+      <ScreenVeils bottom={noBand && !sidebar} barBottom={barBottom} lifted={lifted} />
     </>
   );
 }

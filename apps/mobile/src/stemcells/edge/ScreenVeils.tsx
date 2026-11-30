@@ -29,6 +29,8 @@ export function ScreenVeils(props: {
    * taller than the phone's, under no status bar.
    */
   readonly barBottom?: number;
+  /** The bar's row has slid away (`chat/readingBack.ts`): the veil rises out of its way too. */
+  readonly lifted?: boolean;
 }) {
   const sidebar = useHomeSidebar();
   const insets = useSafeAreaInsets();
@@ -50,6 +52,7 @@ export function ScreenVeils(props: {
         fade={headerFade}
         followsBar={props.barBottom !== undefined}
         sides={sides}
+        lift={props.lifted === true ? insets.top : 0}
       />
       {props.bottom ? (
         <Veil

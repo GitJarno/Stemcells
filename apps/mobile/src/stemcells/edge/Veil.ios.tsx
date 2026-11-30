@@ -6,6 +6,7 @@
 import { requireNativeView, requireOptionalNativeModule } from "expo";
 import type { ComponentProps } from "react";
 import type { ViewProps } from "react-native";
+import Animated, { useReducedMotion } from "react-native-reanimated";
 
 import { Scrim } from "./Scrim";
 
@@ -24,18 +25,24 @@ function resolveNativeVeil() {
 }
 
 const NativeVeil = resolveNativeVeil();
+const MovingVeil = NativeVeil === null ? null : Animated.createAnimatedComponent(NativeVeil);
+/** As long as the row it rises with takes to slide away (`chat/CellTitle.tsx`). */
+const LIFT_MS = 250;
 
 export function Veil(
   props: ComponentProps<typeof Scrim> & {
     /** A top veil under a native bar rises and returns with it as iOS minimizes the bar. */
     readonly followsBar?: boolean;
+    /** How far it has risen out of the way of a row that slid away. */
+    readonly lift?: number;
   },
 ) {
-  if (NativeVeil === null) return <Scrim {...props} />;
+  const reduced = useReducedMotion();
+  if (MovingVeil === null) return <Scrim {...props} />;
   const beyond = props.beyond ?? 0;
   const far = props.edge === "top" ? "bottom" : "top";
   return (
-    <NativeVeil
+    <MovingVeil
       edge={props.edge}
       followsBar={props.followsBar}
       pointerEvents="none"
@@ -47,6 +54,9 @@ export function Veil(
         ...(props.solid === undefined
           ? { [far]: -(props.over ?? 0) }
           : { height: beyond + props.solid + props.fade }),
+        transform: [{ translateY: -(props.lift ?? 0) }],
+        transitionProperty: "transform",
+        transitionDuration: reduced ? 0 : LIFT_MS,
       }}
     />
   );
