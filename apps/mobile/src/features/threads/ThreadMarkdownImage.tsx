@@ -117,7 +117,7 @@ export function ThreadMarkdownImageView(props: {
   const frameStyle = box.frame;
 
   return (
-    <View style={{ alignSelf: "stretch", gap: 6 }}>
+    <View style={{ alignSelf: "stretch", gap: 6, ...box.bound }}>
       {props.uri === null || failed ? (
         <MediaActionsMenu media={mediaActions}>
           <Pressable

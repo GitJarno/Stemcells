@@ -8,6 +8,8 @@ export { MailFold } from "../../chat/MailFold";
 export { MessageImages } from "../../chat/MessageImages";
 export { withoutPictures } from "../../chat/sentImages";
 export { withAskAtEnd } from "../../line/ChatAsk";
+/** A viewed picture's cell: the pictures a Cell looked at are a sheet filling the row. */
+export { sheetCell } from "../../chat/kit";
 
 /** A new message and its reply enter on the motion system's enter, in place of upstream's own. */
 export const entering = (_upstream: unknown) => systemEntering();

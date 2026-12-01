@@ -1,0 +1,10 @@
+/* Pictures a Cell viewed together are a sheet of equal tiles filling the row (`stillBox.ts`,
+   `sheet`): upstream's row of them, made a grid. Its numbers come from the wrapper's style. */
+[data-stemcells-still-sheet] > [data-image-gallery] {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(min(var(--sc-sheet-min), calc(50% - var(--sc-sheet-gap) / 2)), 1fr)
+  );
+  gap: var(--sc-sheet-gap);
+}
