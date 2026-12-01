@@ -107,14 +107,21 @@ afterEach(async () => {
   harness.renderers = null;
 });
 
-/** The picture's box as laid out now: the size of the pressable frame it draws in. */
+/**
+ * The picture's box as laid out now: its view's width limit, and the pressable frame inside. Yoga
+ * takes a node's `aspectRatio` from its width before its `maxWidth`, so the two never share one.
+ */
 const frame = () => {
   const frames = container.querySelectorAll<HTMLElement>("[data-frame]");
   expect(frames).toHaveLength(1);
   const { alignSelf: _, ...size } = JSON.parse(frames[0]!.dataset.frame ?? "{}") as {
     readonly alignSelf?: string;
+    readonly maxWidth?: number;
   };
-  return size;
+  expect(size.maxWidth).toBeUndefined();
+  const view = container.querySelector<HTMLElement>("[data-style]");
+  const { maxWidth } = JSON.parse(view?.dataset.style ?? "{}") as { readonly maxWidth?: number };
+  return { maxWidth, ...size };
 };
 
 /** Renders `picture` as its URL is first loading, then signed with its size: the box each time. */
@@ -156,7 +163,7 @@ describe("a chat's pictures keep their box", () => {
     ));
     const { first, signed } = await boxes(picture);
     expect(signed).toEqual(first);
-    expect(first).toEqual({ width: "100%", maxWidth: 480, aspectRatio: 16 / 9 });
+    expect(first).toEqual({ maxWidth: 480, width: "100%", aspectRatio: 16 / 9 });
     expect(harness.image).toMatchObject({ contentFit: "scale-down" });
   });
 
@@ -171,7 +178,7 @@ describe("a chat's pictures keep their box", () => {
       />
     ));
     expect(signed).toEqual(first);
-    expect(first).toEqual({ width: "100%", maxWidth: 160, aspectRatio: 1 });
+    expect(first).toEqual({ maxWidth: 160, width: "100%", aspectRatio: 1 });
     expect(harness.image).toMatchObject({ contentFit: "cover" });
   });
 

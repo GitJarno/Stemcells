@@ -2137,7 +2137,7 @@ function renderFeedEntry(
   }
 
   if (entry.type === "viewed-images") {
-    const thumbnailWidth = Math.floor((props.contentWidth - VIEWED_IMAGE_GAP) / 2);
+    const thumbnailWidth = Stemcells.sheetCell(props.contentWidth, VIEWED_IMAGE_GAP);
     return (
       <View className="flex-row flex-wrap pb-2" style={{ gap: VIEWED_IMAGE_GAP }}>
         {entry.images.map(({ path, pending }) => (

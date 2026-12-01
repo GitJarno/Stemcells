@@ -1,8 +1,9 @@
 // Replaces `components/chat/TimelineWorkEntryRow.tsx` (`plugin.ts`): a turn that failed while its
 // disk is full says so, with Free space, where upstream says "Provider error" (`disk/DiskFullRow.tsx`);
-// other rows stay upstream's. A picture a tool read or made is a still tile (`media/StillImage.tsx`).
+// other rows stay upstream's. A picture a tool read or made is a still tile (`media/StillImage.tsx`),
+// and the pictures a Cell viewed together a sheet of them filling the row (`media/sheet.css`).
 import { ORCHESTRATION_V2_WORKSPACE_PREPARATION_FAILURE_CODE } from "@t3tools/contracts";
-import { type ComponentProps, memo, use } from "react";
+import { type ComponentProps, type CSSProperties, memo, use } from "react";
 
 import {
   SimpleWorkEntryRow as UpstreamSimpleWorkEntryRow,
@@ -11,15 +12,25 @@ import {
 import { TimelineRowCtx } from "../../../components/chat/timelineRowContext";
 import { DiskFullRow } from "../../disk/DiskFullRow";
 import { StillBoxScope } from "../../media/StillImage";
+import { STILL_BOX } from "../../media/stillBox";
+import "../../media/sheet.css";
 
 export * from "../../../components/chat/TimelineWorkEntryRow";
+
+const SHEET = {
+  display: "contents",
+  "--sc-sheet-min": `${STILL_BOX.sheet.minCell}px`,
+  "--sc-sheet-gap": `${STILL_BOX.sheet.gap}px`,
+} as CSSProperties;
 
 export function ViewedImagesTimelineRow(
   props: ComponentProps<typeof UpstreamViewedImagesTimelineRow>,
 ) {
   return (
     <StillBoxScope value="tile">
-      <UpstreamViewedImagesTimelineRow {...props} />
+      <div data-stemcells-still-sheet style={SHEET}>
+        <UpstreamViewedImagesTimelineRow {...props} />
+      </div>
     </StillBoxScope>
   );
 }

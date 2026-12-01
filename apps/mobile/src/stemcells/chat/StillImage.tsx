@@ -13,22 +13,25 @@ const StillBoxScope = createContext<StillBoxKind>("tile");
 
 type Fit = "scale-down" | "cover";
 
-const BOX: Record<StillBoxKind, { readonly frame: ViewStyle; readonly fit: Fit }> = {
+// Yoga sizes a node's `aspectRatio` from its width before `maxWidth` clamps it, so the bound sits
+// on the view's root and the box inside it takes the root's width.
+const BOX: Record<
+  StillBoxKind,
+  { readonly bound: ViewStyle; readonly frame: ViewStyle; readonly fit: Fit }
+> = {
   frame: {
-    frame: {
-      width: "100%",
-      maxWidth: STILL_BOX.frame.maxWidth,
-      aspectRatio: STILL_BOX.frame.aspectRatio,
-    },
+    bound: { maxWidth: STILL_BOX.frame.maxWidth },
+    frame: { width: "100%", aspectRatio: STILL_BOX.frame.aspectRatio },
     fit: "scale-down",
   },
   tile: {
-    frame: { width: "100%", maxWidth: STILL_BOX.tile.size, aspectRatio: 1 },
+    bound: { maxWidth: STILL_BOX.tile.size },
+    frame: { width: "100%", aspectRatio: 1 },
     fit: "cover",
   },
 };
 
-/** The box a picture here keeps, and how its picture fills it. */
+/** The box a picture here keeps (`bound` on the view's root, `frame` inside), and how it's filled. */
 export function useStillBox() {
   return BOX[use(StillBoxScope)];
 }
