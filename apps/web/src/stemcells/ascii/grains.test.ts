@@ -24,7 +24,7 @@ describe("the ways out", () => {
   it.each<ExitName>(["wash", "updraft"])("%s leaves no grain showing when it is over", (name) => {
     // Cells as type has them: taller than wide.
     const b = bodiesOf(60, 30, 5, 1.4, 2.8);
-    const exit = exitOf(name, { origin: [42, 42] });
+    const exit = exitOf(name, { origin: [30, 60], far: Math.hypot(54, 60) });
     for (let age = 0; age <= exit.lasts; age += 1 / 120) exit.step(b, age, 1 / 120);
     for (let i = 0; i < b.n; i++) expect(b.body[i * 4 + 3]!).toBeLessThan(0.02);
   });

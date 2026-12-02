@@ -134,9 +134,16 @@ export function play(setup: PageSetup, host: Host) {
         // What each grain weighs is its ink, as the picture is when it lets go: the faint go first.
         const inks = motor.inks();
         for (let i = 0; i < bodies.n; i++) bodies.mass[i] = inks[i]! / 255;
+        const wide = bodies.cols * bodies.w,
+          tall = bodies.rows * bodies.h;
         const [x, y] = leaving.scene.heart();
+        const origin = [x * wide, y * tall] as const;
         leaving.exit = exitOf(leaving.scene.exit.name, {
-          origin: [x * bodies.cols * bodies.w, y * bodies.rows * bodies.h],
+          origin,
+          far: Math.hypot(
+            Math.max(origin[0], wide - origin[0]),
+            Math.max(origin[1], tall - origin[1]),
+          ),
         });
       }
       const age = t - leaving.at;

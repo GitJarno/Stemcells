@@ -211,7 +211,7 @@ void main() {
 // another, each cell decodes from its old character to its new one: past a sweep out from the
 // middle (with a cell's own scatter), it flickers through a few random characters, then lands.
 const DECODE = "+*=~^!?/<>:;";
-/** What an ember looks like as it cools, and a drop of foam as it falls. */
+/** What an ember looks like as it cools: a mark that thins to a point. */
 const EMBER = ".':;!|*";
 const GLYPHS_VERTEX = `#version 300 es
 precision highp float;
@@ -227,7 +227,7 @@ uniform vec2 uCanvas;
 uniform float uPoint;
 uniform float uMix;
 uniform float uTick;
-/** A grain's body: its offset in points, its size, how much shows. Its look: heat, foam, ash, swell. */
+/** A grain's body: its offset in points, its size, how much shows. Its look: heat, a crest's pallor, ash, swell. */
 layout(location = 0) in vec4 aBody;
 layout(location = 1) in vec4 aLook;
 flat out vec2 vGlyph;
@@ -259,24 +259,21 @@ void main() {
       colour = vec4(mix(before.rgb, colour.rgb, u), max(before.a, colour.a) * (0.55 + 0.45 * u));
     }
   }
-  // What a way out does to a grain: an ember's heat, a wave's foam, then ash.
-  float heat = aLook.x, foam = aLook.y;
-  if (code > 32 && heat > 0.0) {
-    colour = vec4(mix(colour.rgb, heatColour(heat), min(1.0, heat * 1.7)), max(colour.a, min(0.95, heat)));
-    if (heat > 0.25) code = EMBER[clamp(int(heat * ${EMBER.length}.0), 0, ${EMBER.length - 1})];
+  // What a way out does to a grain. Heat warms it at home; past 1 it has caught and is an ember,
+  // a mark that thins as it cools. A ring's crest pales it. Ash greys it.
+  bool ember = aLook.x > 1.0;
+  float heat = ember ? aLook.x - 1.0 : aLook.x, pale = aLook.y;
+  if (code > 32 && (ember || heat > 0.0)) {
+    colour = vec4(mix(colour.rgb, heatColour(heat), ember ? 1.0 : min(1.0, heat * 1.5)), max(colour.a, min(0.95, 0.25 + heat)));
+    if (ember) code = EMBER[clamp(int(heat * ${EMBER.length}.0), 0, ${EMBER.length - 1})];
   }
-  if (code > 32 && foam > 0.0) {
-    colour = vec4(mix(colour.rgb, vec3(0.9, 0.96, 1.0), foam * 0.7), mix(colour.a, 1.0, foam * 0.45));
-    if (foam > 0.3) code = foam > 0.72 ? ${"o".charCodeAt(0)} : foam > 0.5 ? ${"'".charCodeAt(0)} : ${".".charCodeAt(0)};
-  }
+  if (code > 32 && pale > 0.0)
+    colour = vec4(mix(colour.rgb, vec3(0.9, 0.96, 1.0), pale * 0.7), mix(colour.a, 1.0, pale * 0.5));
   colour.rgb = mix(colour.rgb, vec3(0.45, 0.42, 0.4), aLook.z);
   float shown = colour.a * aBody.w;
   float size = code <= 32 || shown <= 0.003 ? 0.0 : aBody.z * (1.0 + aLook.w);
   vec2 corner = vec2(float(gl_VertexID & 1), float((gl_VertexID >> 1) & 1));
-  // A grain far from its home tumbles as it goes.
-  float turn = (aBody.x * 0.21 - aBody.y * 0.13) * smoothstep(2.0, 9.0, length(aBody.xy));
-  vec2 off = mat2(cos(turn), sin(turn), -sin(turn), cos(turn)) * ((corner - 0.5) * uCell * size);
-  vec2 px = uOrigin + (vec2(cell) + 0.5) * uCell + aBody.xy * uPoint + off;
+  vec2 px = uOrigin + (vec2(cell) + 0.5) * uCell + aBody.xy * uPoint + (corner - 0.5) * uCell * size;
   gl_Position = vec4(px.x / uCanvas.x * 2.0 - 1.0, 1.0 - px.y / uCanvas.y * 2.0, 0.0, 1.0);
   int k = code - 32;
   vGlyph = vec2(float(k % 16), float(k / 16));

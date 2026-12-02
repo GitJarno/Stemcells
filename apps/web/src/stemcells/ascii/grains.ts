@@ -14,7 +14,7 @@ export interface Bodies {
   readonly h: number;
   /** For the motor, four a grain: its offset across and down in points, its size, how much shows. */
   readonly body: Float32Array;
-  /** For the motor, four a grain: an ember's heat, a wave's foam, ash, and a swell on its size. */
+  /** For the motor, four a grain: heat (past 1, an ember's), a crest's pallor, ash, a swell on its size. */
   readonly look: Float32Array;
   /** Its pace, points a second. */
   readonly vx: Float32Array;
