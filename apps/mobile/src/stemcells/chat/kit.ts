@@ -2,6 +2,7 @@
 // Mac and the phone keep the same frame and tile (`StillImage.tsx`).
 
 export {
+  mediaSet,
   sheetCell,
   STILL_BOX,
   type StillBoxKind,

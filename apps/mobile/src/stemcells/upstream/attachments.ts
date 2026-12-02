@@ -11,9 +11,12 @@ import { videoMimeType } from "@t3tools/shared/video";
 import { attachmentLabels, type AttachmentKind } from "../attachments/kit";
 import { reaching } from "../edge/reach";
 
-// For `chat/sentImages.ts` and its test, which Node loads: no view comes with these.
+// For `chat/sentMedia.ts` and its test, which Node loads: no view comes with these.
 export { EnvironmentId } from "@t3tools/contracts";
-export { imageMimeType };
+export { imageMimeType, videoMimeType };
+
+/** The key the composer's tray keeps a draft video's first frame under (`ComposerAttachmentStrip`). */
+export const trayPosterKey = (draftId: string) => `draft:${draftId}`;
 
 interface Attached {
   readonly id: string;

@@ -2413,7 +2413,8 @@ function renderFeedEntry(
               className={hasBubble ? "mb-2" : undefined}
               style={{ width: props.duoColumns ? "85%" : props.userBubbleMaxWidth }}
             >
-              <Stemcells.MessageImages
+              <Stemcells.MessageMedia
+                messageId={message.id}
                 environmentId={props.environmentId}
                 attachments={attachments}
                 pending={entry.pendingMessage?.attachments}
@@ -2421,8 +2422,8 @@ function renderFeedEntry(
               />
               <UserMessageMedia
                 messageId={message.id}
-                attachments={Stemcells.withoutPictures(mediaAttachments)}
-                pendingAttachments={Stemcells.withoutPictures(pendingMedia)}
+                attachments={Stemcells.withoutMedia(mediaAttachments)}
+                pendingAttachments={Stemcells.withoutMedia(pendingMedia)}
                 environmentId={props.environmentId}
                 maxWidth={props.userBubbleMaxWidth}
                 onPressPreview={props.onPressPreview}
@@ -2432,7 +2433,7 @@ function renderFeedEntry(
           ) : null}
           {fileCards ? (
             <View
-              className="items-end"
+              className={Stemcells.fileCardsWrap}
               style={{ maxWidth: props.duoColumns ? "85%" : props.userBubbleMaxWidth }}
             >
               {fileCards.map((file) => {

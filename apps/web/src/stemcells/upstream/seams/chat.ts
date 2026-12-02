@@ -11,3 +11,4 @@ export { useDrawerMotion } from "../terminal";
 export { attachedCarry, chipCarry } from "../../payloads/sources";
 export { useAttachmentLabels } from "../../attachments/AttachmentLabels";
 export { attachmentLabeller } from "../attachmentLabels";
+export { FILE_CARDS, mediaSetRoot } from "../../media/mediaSet";
