@@ -1,7 +1,8 @@
 /**
  * What the new chat's scene (`ascii/AsciiScene.tsx`) takes from upstream: whether the draft has
- * words and when one is typed, whether it is a casual chat, how many chats its project has had
- * (the fireside's stars) and the agent it will run on. The phone's is its own `upstream/pond.ts`.
+ * words, when one is typed and when they are sent, whether it is a casual chat, how many chats its
+ * project has had (the fireside's stars) and the agent it will run on. The phone's is its own
+ * `upstream/pond.ts`; `pond.contract.test.ts` pins what a send does to a draft.
  */
 import { useAtomValue } from "@effect/atom-react";
 import { availableScratchWorkspaceRoot } from "@t3tools/client-runtime/operations/projects";
@@ -29,13 +30,32 @@ export function useDraftWriting(draftId: string): boolean {
   return useComposerDraftStore((state) => promptOf(state, draftId).trim().length > 0);
 }
 
-/** Calls `typed` each time the draft's words grow, outside React. Returns the unsubscribe. */
-export function watchTyping(draftId: string, typed: () => void): () => void {
-  let length = promptOf(useComposerDraftStore.getState(), draftId).length;
+const sentOf = (state: DraftState, draftId: string) =>
+  (state.getDraftSession(draftId as DraftId)?.promotedTo ?? null) !== null;
+
+/**
+ * Hears the draft outside React, so typing renders nothing: `words` each time they change, with
+ * whether they grew (a key typed), and `sent` once when the draft is sent, with the words that
+ * went. Upstream marks a sent draft promoted and then clears its words. Returns the unsubscribe.
+ */
+export function watchDraft(
+  draftId: string,
+  hears: {
+    readonly words: (words: string, grew: boolean) => void;
+    readonly sent: (words: string) => void;
+  },
+): () => void {
+  let words = promptOf(useComposerDraftStore.getState(), draftId);
+  let sent = sentOf(useComposerDraftStore.getState(), draftId);
   return useComposerDraftStore.subscribe((state) => {
-    const next = promptOf(state, draftId).length;
-    if (next > length) typed();
-    length = next;
+    const was = sent;
+    sent = sentOf(state, draftId);
+    if (sent && !was && words.trim().length > 0) hears.sent(words);
+    const next = promptOf(state, draftId);
+    if (next === words) return;
+    const grew = next.length > words.length;
+    words = next;
+    if (!sent) hears.words(next, grew);
   });
 }
 

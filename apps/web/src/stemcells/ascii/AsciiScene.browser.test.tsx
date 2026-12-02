@@ -3,6 +3,7 @@
 // (`upstream/draft.contract.test.ts` pins its hooks), and the headline never under the composer.
 import { describe, expect, it, vi } from "vite-plus/test";
 
+import { draftWith, sendDraft, unsendDraft } from "../upstream/pond.testkit";
 import { render } from "../upstream/testRender";
 import { AsciiScene } from "./AsciiScene";
 import { stageLayout } from "./stage";
@@ -79,5 +80,36 @@ describe("a new chat's stage", () => {
     expect(composer.bottom).toBe(260);
     expect(boxOf(headline.element(), overlay).bottom).toBeLessThanOrEqual(composer.top);
     expect(boxOf(headline.element(), overlay).top).toBeLessThan(stageLayout(260).headline);
+  });
+
+  it("lets a sent scene leave over the chat that takes its place, then lets its canvas go", async () => {
+    // A scene plays, and so leaves, only in a window that has focus.
+    vi.spyOn(document, "hasFocus").mockReturnValue(true);
+    draftWith("draft-stage", "fix the flaky test");
+    await using screen = await render(<Overlay height={800} />);
+    const pond = screen.container.querySelector("[data-stemcells-pond]")!;
+    await vi.waitFor(() => expect(pond.querySelector("canvas[data-ready]")).not.toBeNull());
+    const stood = pond.getBoundingClientRect();
+    const leaving = () =>
+      document.body.querySelector(":scope > canvas[data-stemcells-pond-leaving]");
+    // Until the scene is seen to be in sight it holds, and a send then plays nothing: again.
+    await vi.waitFor(() => {
+      sendDraft("draft-stage");
+      if (leaving() === null) unsendDraft("draft-stage", "fix the flaky test");
+      expect(leaving()).not.toBeNull();
+    });
+    const box = leaving()!.getBoundingClientRect();
+    expect([box.left, box.top, box.width, box.height]).toEqual([
+      stood.left,
+      stood.top,
+      stood.width,
+      stood.height,
+    ]);
+    expect(getComputedStyle(leaving()!).pointerEvents).toBe("none");
+
+    // Upstream takes the hero down at once; the scene finishes over what replaced it, and is gone.
+    await screen.unmount();
+    expect(leaving()).not.toBeNull();
+    await vi.waitFor(() => expect(leaving()).toBeNull(), { timeout: 5000 });
   });
 });

@@ -68,7 +68,7 @@ Why each:
   new chat's scene below.
 - **No continuous animation.** The beat and the new chat's scene are the only
   loops. The beat runs on the compositor; the scene is drawn by the ASCII
-  motor on the GPU, at most 30 frames a second, across the new chat's top
+  motor on the GPU, at most 30 frames a second while calm, across the new chat's top
   with its headline on the scene's shore (`apps/web/src/stemcells/ascii/`,
   `stage.ts`; each app's `ascii/AsciiScene.tsx`): a koi pond for a project, a
   fire at night for a casual chat, one decoding into the other character by
@@ -131,14 +131,22 @@ The chat is where these meet, on both surfaces.
   should move.
 - An ask at the chat's end enters and leaves on the same primitives
   (`line/ChatAsk.tsx`).
-- From a new chat on the phone, the words fall into the pond as the message
-  is saved, gather into a koi of the first word in the agent's colour, and it
-  darts off; the draft leaves for the chat when both are done, 0.95 s after
-  Send (`TAKEN`, `ascii/protocol.ts`). By the fire, the words rise into a
-  line over it, catch from the middle out and burst up as sparks in the same
-  0.95 s; after, they gather into one new star, the chat's own, where it
-  stands on every later visit. Out of sight, held, or under Reduce Motion,
-  the draft doesn't wait (`ascii/pond.ts`).
+- From a new chat, sent words let the scene go, on both surfaces. They fall
+  into the pond, gather into a koi of the first word in the agent's colour,
+  and the wave they make washes the pond away from where they landed; by the
+  fire they rise into a line over it, catch from the middle out, and its heat
+  lifts the scene off from the hearth, and they gather after into one new
+  star, the chat's own, where it stands on every later visit. A way out is
+  one front from one heart, never a scatter (`ascii/exits.ts`), and a scene
+  comes in the same way, from its heart outwards. The scene says the screen
+  may move on once the front has crossed it, 1.4 s after Send at most
+  (`TAKEN`, `ascii/protocol.ts`). The phone's draft waits for that
+  (`ascii/pond.ts`); on the Mac the chat takes the hero's place at once and
+  the scene finishes leaving over it (`ascii/AsciiScene.tsx`, `leaves`). Out
+  of sight, held, or under Reduce Motion, nothing waits and nothing moves.
+- The scene answers and never asks: a tap, a finger resting on it, a flick,
+  and a few words as they are written (each `scene.ts`, spells). None is
+  announced and none is needed, so the scene never teaches or labels them.
 
 ## Not yet on the system
 

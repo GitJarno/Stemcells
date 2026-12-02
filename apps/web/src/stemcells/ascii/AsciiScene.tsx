@@ -1,7 +1,7 @@
 // The new chat's scene in a pane, as the phone's: the ASCII motor (`play.ts`) across the chat's top,
-// a koi pond for a project and a fire at night for a casual chat, the headline on its lower shore
-// (`stage.ts`). It plays in the pane that has the window's input while in sight, else holds a still
-// frame, as under Reduce Motion. Where WebGL2 isn't, Aski stands instead (`fallback`).
+// the headline on its lower shore (`stage.ts`). It plays in the pane that has the window's input
+// while in sight, else holds a still frame; sent words let it go over the chat that takes its place
+// (`leaves`). Where WebGL2 isn't, Aski stands instead (`fallback`).
 
 import {
   type ReactNode,
@@ -25,10 +25,10 @@ import {
   useDraftWriting,
   useIsCasualDraft,
   useOwnsChatWindowInput,
-  watchTyping,
+  watchDraft,
 } from "../upstream/pond";
 import { type Playing, play } from "./play";
-import type { FromPage, PageSetup, Rgb, SceneName } from "./protocol";
+import { type FromPage, type PageSetup, type Rgb, type SceneName, TAKEN } from "./protocol";
 import { stageLayout } from "./stage";
 import "./stage.css";
 
@@ -56,6 +56,29 @@ function useReducedMotion(): boolean {
     return () => query.removeEventListener("change", changed);
   }, []);
   return reduced;
+}
+
+/** The draft's last words a scene hears: enough for the few it answers (`scene.ts`, spells). */
+const HEARD = 160;
+
+/**
+ * A sent scene's canvas leaves its pane for the page, where it stood: upstream takes the hero down
+ * the moment words are sent, and the scene finishes leaving over the chat. Returns the way back,
+ * for a draft that stays.
+ */
+function leaves(canvas: HTMLCanvasElement): () => void {
+  const home = canvas.parentElement;
+  const at = canvas.getBoundingClientRect();
+  canvas.setAttribute("data-stemcells-pond-leaving", "");
+  for (const side of ["left", "top", "width", "height"] as const)
+    canvas.style.setProperty(side, `${at[side]}px`);
+  document.body.append(canvas);
+  return () => {
+    canvas.removeAttribute("data-stemcells-pond-leaving");
+    canvas.removeAttribute("style");
+    if (home?.isConnected) home.append(canvas);
+    else canvas.remove();
+  };
 }
 
 /** The stage's own element, which stands first in upstream's composer overlay. */
@@ -133,6 +156,7 @@ export function AsciiScene(props: {
     scenes.hear({ type: "hold", on: held });
     scenes.hear({ type: "writing", on: writing });
   });
+  const toneNow = useEffectEvent((element: HTMLElement) => coloursOf(element, driver).tone);
   const paint = useEffectEvent(() => {
     if (box !== null) playing.current?.hear({ type: "paint", ...coloursOf(box, driver) });
   });
@@ -141,9 +165,25 @@ export function AsciiScene(props: {
     if (box === null || !seen || box.clientHeight === 0) return;
     const canvas = document.createElement("canvas");
     box.append(canvas);
+    let mounted = true;
+    let ended = false;
+    let back: (() => void) | null = null;
+    const end = () => {
+      if (ended) return;
+      ended = true;
+      scenes?.stop();
+      canvas.remove();
+    };
+    /** A scene that left comes home to a draft still here, or ends with a stage that is gone. */
+    const left = () => {
+      back?.();
+      back = null;
+      if (!mounted) end();
+    };
     const say = (message: FromPage) => {
       if (message.type === "ready") canvas.setAttribute("data-ready", "");
       else if (message.type === "failed") setFailed(true);
+      else if (message.type === "gone") left();
     };
     const scenes = play(setupNow(box), { canvas, say });
     if (scenes === null) {
@@ -155,7 +195,19 @@ export function AsciiScene(props: {
     // A pane resized redraws at once, so a held scene is never stretched.
     const unobserve = observeResize(box, scenes.draw);
     // A key typed is a bubble at the koi's mouth, heard outside React so typing renders nothing.
-    const untype = watchTyping(props.draftId, () => scenes.hear({ type: "key" }));
+    const unwatch = watchDraft(props.draftId, {
+      words: (words, grew) => {
+        if (grew) scenes.hear({ type: "key" });
+        scenes.hear({ type: "words", text: words.slice(-HEARD) });
+      },
+      sent: (words) => {
+        scenes.hear({ type: "send", words, tone: toneNow(box) });
+        if (!scenes.leaving || back !== null) return;
+        back = leaves(canvas);
+        // A scene that never says it left must not stay over the chat.
+        window.setTimeout(left, (TAKEN + 2) * 1000);
+      },
+    });
     // A theme sets its id, the dark class and its palette on the root.
     const themed = new MutationObserver(paint);
     themed.observe(document.documentElement, {
@@ -163,12 +215,12 @@ export function AsciiScene(props: {
       attributeFilter: ["data-skin", "data-theme-id", "class", "style"],
     });
     return () => {
+      mounted = false;
       themed.disconnect();
-      untype();
+      unwatch();
       unobserve();
       playing.current = null;
-      scenes.stop();
-      canvas.remove();
+      if (back === null) end();
     };
   }, [box, seen, props.draftId]);
 

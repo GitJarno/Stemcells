@@ -6,11 +6,14 @@ import type { Rgb } from "../protocol.ts";
 import {
   type FireEvents,
   fireFrame,
+  CAUGHT,
   MAX_MARKS,
   NO_EVENTS,
   pokes,
+  pours,
   sends,
   types,
+  wishes,
   writes,
 } from "./motion.ts";
 import { FIRE_CELL } from "./shader.ts";
@@ -23,8 +26,18 @@ export interface FireColours {
 
 const unit = (c: Rgb) => [c[0] / 255, c[1] / 255, c[2] / 255] as const;
 
+/** The words in a draft the fireside answers. */
+const SPELLS: Readonly<Record<string, "mug" | "wish">> = {
+  coffee: "mug",
+  tea: "mug",
+  cocoa: "mug",
+  wish: "wish",
+};
+
 export class Fireside implements Scene {
   readonly cell = FIRE_CELL;
+  /** The words catch, and the fire's heat takes the rest up with them. */
+  readonly exit = { name: "updraft", after: CAUGHT } as const;
   #events: FireEvents = NO_EVENTS;
   #colours: FireColours;
   readonly #seed: number;
@@ -32,6 +45,7 @@ export class Fireside implements Scene {
   /** The last frame's stage, to tell a tap on Aski from a poke at the fire. */
   #lastAski: { readonly lobes: readonly (readonly [number, number, number])[] } | null = null;
   #lastStage: { readonly W: number; readonly H: number } | null = null;
+  #hearth: readonly [number, number] = [0.5, 0.8];
 
   constructor(colours: FireColours, seed: number, past: number) {
     this.#colours = colours;
@@ -73,8 +87,29 @@ export class Fireside implements Scene {
     this.#events = pokes(this.#events, t, onAski);
   }
 
+  /** A finger resting on the scene is nothing to the fire. */
+  holds(): void {}
+
+  /** A flick is a tap where it began. */
+  flicks(t: number, from: readonly [number, number]): void {
+    this.touches(t, from);
+  }
+
+  /** A word in the draft: a mug for the seat, a star for a wish. */
+  spell(t: number, word: string): boolean {
+    const what = SPELLS[word];
+    if (what === "mug") this.#events = pours(this.#events, t);
+    else if (what === "wish") this.#events = wishes(this.#events, t);
+    return what !== undefined;
+  }
+
   sends(t: number, words: string): void {
     this.#events = sends(this.#events, t, words);
+  }
+
+  /** The fire's foot, as shares of the stage: its heat spreads from there. */
+  heart(): readonly [number, number] {
+    return this.#hearth;
   }
 
   readonly uniforms: Scene["uniforms"] = (gl, program, t, grid) => {
@@ -82,6 +117,7 @@ export class Fireside implements Scene {
     const f = fireFrame(t, grid, this.#events, { seed: this.#seed, past: this.#past });
     const F = f.fireside;
     this.#lastStage = F;
+    this.#hearth = [F.fire[0] / F.W, (F.fire[1] - F.flame * 0.25) / F.H];
     this.#lastAski = f.aski;
     const { ink, living } = this.#colours;
     gl.uniform3fv(at("uInk"), unit(ink));
