@@ -1,5 +1,5 @@
-// The koi pond in grains: what moves is still `ascii/pond/motion.ts`; this says how each grain
-// looks. Seen from above, and mostly dark: a grain's size is its light, so the water is faint
+// The koi pond in grains: the pond's own life is still `ascii/pond/motion.ts`, and the koi swim
+// (`swim.ts`); this says how each grain looks. Seen from above, and mostly dark: a grain's size is its light, so the water is faint
 // strokes and a web of light, and what lives in it (koi, pads, a lotus, rings) is what shines.
 
 import {
@@ -7,16 +7,17 @@ import {
   MAX_MARKS,
   MAX_RINGS,
   NO_EVENTS,
+  type Pond,
   type PondEvents,
   pondFrame,
   RING_SPEED,
   SPINE,
   TONE,
-  types,
   writes,
 } from "../ascii/pond/motion.ts";
 import { LINE_MOST } from "./glsl.ts";
-import type { Painter } from "./motor.ts";
+import type { Grid, Painter } from "./motor.ts";
+import { eyesOf, finsOf, spineOf, startles, type Swimmer, swimmerAt, swims } from "./swim.ts";
 import type { Conditions } from "./world.ts";
 
 type Rgb = readonly [number, number, number];
@@ -382,8 +383,20 @@ const WILD = [
   { size: 0.64, off: [0.26, 0.1], deeper: 0.5, kind: 2 },
 ] as const;
 
+/** How long a pebble holds Aski (the swim there and a look), and how long a ring lives. */
+const LOOK = 6.5;
+const RING_LIFE = 3.2;
+/** Where words in the field call it, as shares of the stage. */
+const HOME = [0.5, 0.58] as const;
+/** A turn round a spot it was called to, in seconds. */
+const ORBIT = 5;
+const STEP = 1 / 120;
+
+type Ring = readonly [number, number, number, number];
+
 export class GrainPond implements Painter {
   readonly glsl = POND;
+  /** What the motion hears: words in the field and pebbles, which keep Aski up and ring the water. */
   #events: PondEvents = NO_EVENTS;
   #living: Rgb;
   #light: boolean;
@@ -391,6 +404,14 @@ export class GrainPond implements Painter {
   #conditions: Conditions;
   #line: { readonly words: string; readonly at: number; readonly spot: readonly [number, number] } =
     { words: "", at: -Infinity, spot: [0.5, 0.5] };
+  #writing = false;
+  #pebble: { readonly spot: readonly [number, number]; readonly at: number } | null = null;
+  /** The koi as they swim: Aski, then the wild ones. Made on a first frame, and again for a new grid. */
+  #koi: { readonly grid: Grid; readonly swimmers: Swimmer[]; at: number; startled: number } | null =
+    null;
+  /** The rings the koi make themselves: a wake behind Aski, a bubble at its mouth for each key. */
+  #made: Ring[] = [];
+  #bubbles: number[] = [];
 
   constructor(
     colours: { readonly living: Rgb; readonly light: boolean },
@@ -413,22 +434,91 @@ export class GrainPond implements Painter {
   }
 
   writes(t: number, on: boolean): void {
+    this.#writing = on;
     this.#events = writes(this.#events, t, on);
   }
 
+  /** A key at t: a bubble at Aski's mouth, at most one a beat. */
   types(t: number): void {
-    this.#events = types(this.#events, t);
+    if (t - (this.#bubbles.at(-1) ?? -Infinity) >= 0.14) this.#bubbles.push(t);
   }
 
-  /** A tap at a spot, as shares of the stage: a pebble falls there. */
+  /** A tap at a spot, as shares of the stage: a pebble falls there, and Aski swims over to look. */
   touches(t: number, spot: readonly [number, number]): void {
     this.#events = dropsPebble(this.#events, t, spot);
+    this.#pebble = { spot: this.#events.pebble?.spot ?? spot, at: t };
   }
 
   /** The words sent land on the water as a line of light, where shares of the stage say. */
   sends(t: number, words: string, spot: readonly [number, number]): void {
     this.#line = { words, at: t, spot };
-    this.#events = dropsPebble(this.#events, t + 0.1, spot);
+    this.touches(t + 0.1, spot);
+  }
+
+  /**
+   * Swims every koi up to t. Aski follows its wander until it is called (a pebble, words in the
+   * field), then swims to a turn round that spot; the wild koi keep to their own wanders, and
+   * dart from a pebble that falls near them.
+   */
+  #swim(t: number, grid: Grid, wanders: readonly (readonly [number, number][])[], P: Pond) {
+    const lens = [P.len, ...WILD.map((w) => P.len * w.size)];
+    if (
+      this.#koi === null ||
+      this.#koi.grid.cols !== grid.cols ||
+      this.#koi.grid.rows !== grid.rows
+    )
+      this.#koi = {
+        grid,
+        swimmers: wanders.map((spine, k) => {
+          const [head, neck] = [spine[0]!, spine[1]!];
+          return swimmerAt(
+            head[0],
+            head[1],
+            Math.atan2(head[1] - neck[1], head[0] - neck[0]),
+            lens[k]!,
+          );
+        }),
+        at: t,
+        startled: -Infinity,
+      };
+    const koi = this.#koi;
+    const pebble = this.#pebble;
+    const looking = pebble !== null && t >= pebble.at && t - pebble.at < LOOK;
+    const turn = (t / ORBIT) * Math.PI * 2;
+    const round = (spot: readonly [number, number]): [number, number] => [
+      spot[0] * grid.cols + P.orbit * 1.35 * Math.cos(turn),
+      spot[1] * grid.rows + P.orbit * 0.75 * Math.sin(turn),
+    ];
+    const targets = wanders.map((spine, k): [readonly [number, number], number] => {
+      if (k > 0) return [spine[0]!, 0];
+      if (looking) {
+        // It darts while the spot is far, and eases to a turn round it once it is there.
+        const aski = koi.swimmers[0]!;
+        const to = round(pebble.spot);
+        return [to, Math.hypot(to[0] - aski.x, to[1] - aski.y) > P.len * 1.2 ? 1 : 0.35];
+      }
+      if (this.#writing) return [round(HOME), 0.3];
+      return [spine[0]!, 0];
+    });
+    if (looking && koi.startled !== pebble.at) {
+      koi.startled = pebble.at;
+      const at = [pebble.spot[0] * grid.cols, pebble.spot[1] * grid.rows] as const;
+      koi.swimmers.forEach((s, k) => {
+        if (k > 0 && Math.hypot(s.x - at[0], s.y - at[1]) < P.len * 1.3) startles(s, at, lens[k]!);
+      });
+    }
+    // A long gap (the scene was held) is not swum through: the koi pick up where they were.
+    const span = Math.min(Math.max(t - koi.at, 0), 0.1);
+    for (let left = span; left > 1e-6; left -= STEP)
+      koi.swimmers.forEach((s, k) =>
+        swims(s, targets[k]![0], targets[k]![1], lens[k]!, Math.min(STEP, left)),
+      );
+    koi.at = t;
+    return koi.swimmers.map((s, k) => ({
+      swimmer: s,
+      len: lens[k]!,
+      half: P.half * (k === 0 ? 1 : WILD[k - 1]!.size),
+    }));
   }
 
   readonly uniforms: Painter["uniforms"] = (gl, program, t, grid) => {
@@ -453,34 +543,57 @@ export class GrainPond implements Painter {
     gl.uniform1i(at("uPadCount"), P.pads.length);
     gl.uniform1i(at("uLotus"), world.frost > 0.5 ? 0 : P.lotus);
     if (P.pads.length > 0) gl.uniform4fv(at("uPads"), P.pads.flat());
-    gl.uniform1i(at("uRingCount"), f.rings.length);
-    if (f.rings.length > 0) gl.uniform4fv(at("uRings"), f.rings.flat());
 
-    // Aski, then the koi that live here: each the same swim from a seed and a water of its own.
-    const spines: number[] = f.aski.spine.flat();
-    const fins: number[] = f.aski.strokes.flat();
-    const koi: number[] = [f.aski.half, f.aski.depth, 0];
-    WILD.forEach((wild, k) => {
+    // Where each koi would wander left to itself: Aski's own swim uncalled, and for each wild koi
+    // the same swim from a seed, a time and a water of its own.
+    const free = pondFrame(t, stage, NO_EVENTS, { seed: this.#seed, hour: world.hour }).aski;
+    const wild = WILD.map((w, k) => {
       const other = pondFrame(t + 37 * (k + 1), stage, NO_EVENTS, {
         seed: this.#seed + 977 * (k + 1),
         hour: world.hour,
       }).aski;
       const mid = other.spine[Math.floor(SPINE / 2)]!;
-      const dx = wild.off[0] * grid.cols,
-        dy = wild.off[1] * grid.rows;
-      const place = (x: number, y: number) => [
-        mid[0] + (x - mid[0]) * wild.size + dx,
-        mid[1] + (y - mid[1]) * wild.size + dy,
-      ];
-      for (const [x, y] of other.spine) spines.push(...place(x, y));
-      for (const [ax, ay, bx, by] of other.strokes) fins.push(...place(ax, ay), ...place(bx, by));
-      koi.push(other.half * wild.size, Math.min(0.92, other.depth * 0.5 + wild.deeper), wild.kind);
+      return {
+        depth: Math.min(0.92, other.depth * 0.5 + w.deeper),
+        spine: other.spine.map(([x, y]): [number, number] => [
+          mid[0] + (x - mid[0]) * w.size + w.off[0] * grid.cols,
+          mid[1] + (y - mid[1]) * w.size + w.off[1] * grid.rows,
+        ]),
+      };
+    });
+    const swum = this.#swim(t, grid, [free.spine, ...wild.map((w) => w.spine)], P);
+    const spines: number[] = [],
+      fins: number[] = [],
+      koi: number[] = [];
+    let eyes: [number, number][] = [];
+    swum.forEach(({ swimmer, len, half }, k) => {
+      const spine = spineOf(swimmer, len, half, SPINE);
+      spines.push(...spine.flat());
+      fins.push(...finsOf(spine, swimmer, len, half).flat());
+      koi.push(half, k === 0 ? f.aski.depth : wild[k - 1]!.depth, k === 0 ? 0 : WILD[k - 1]!.kind);
+      if (k === 0) eyes = eyesOf(spine, len, half);
     });
     gl.uniform2fv(at("uSpines"), spines);
     gl.uniform4fv(at("uFins"), fins);
     gl.uniform3fv(at("uKoi"), koi);
-    gl.uniform4f(at("uEyes"), ...f.aski.eyes[0]!, ...f.aski.eyes[1]!);
+    gl.uniform4f(at("uEyes"), ...eyes[0]!, ...eyes[1]!);
     gl.uniform1f(at("uBlink"), f.aski.blink ? 1 : 0);
+
+    // The rings: the motion's (pebbles, drops, a frog), less the wake it lays where its own koi
+    // would be (a wake is 0.15 strong there, a kiss 0.7), and the ones Aski makes where it is.
+    const aski = swum[0]!.swimmer;
+    const beat = Math.floor(t / 0.3);
+    if (f.aski.depth < 0.3 && beat !== Math.floor((this.#made.at(-1)?.[2] ?? -1) / 0.3))
+      this.#made.push([aski.x, aski.y, t, 0.08 + 0.24 * Math.min(1, aski.speed / (P.len * 2))]);
+    for (const key of this.#bubbles) this.#made.push([aski.x, aski.y, key, 0.32]);
+    this.#bubbles = [];
+    this.#made = this.#made.filter((r) => t - r[2] <= RING_LIFE);
+    const rings = [...f.rings.filter((r) => r[3] !== 0.15 && r[3] !== 0.7), ...this.#made].slice(
+      0,
+      MAX_RINGS,
+    );
+    gl.uniform1i(at("uRingCount"), rings.length);
+    if (rings.length > 0) gl.uniform4fv(at("uRings"), rings.flat());
 
     const marks = f.marks.filter((m) => m.ink > 0.01).slice(0, MAX_MARKS);
     gl.uniform1i(at("uMarkCount"), marks.length);
