@@ -1,0 +1,57 @@
+/* A message's own pictures and videos are one set of equal squares (`stillBox.ts`, `mediaSet`):
+   upstream's collage and 4:3 grid, drawn as the set. `mediaSet.ts` writes its numbers. */
+[data-stemcells-media-set] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sc-set-gap);
+  width: calc(
+    var(--sc-set-cols) * var(--sc-set-cell) + (var(--sc-set-cols) - 1) * var(--sc-set-gap)
+  );
+  max-width: 100%;
+  overflow: visible;
+  border-radius: 0;
+  background: none;
+}
+
+[data-stemcells-media-set]::after {
+  content: none;
+}
+
+[data-stemcells-media-set] > * {
+  position: relative;
+  width: var(--sc-set-cell);
+  height: var(--sc-set-cell);
+  aspect-ratio: auto;
+  overflow: hidden;
+  border-radius: var(--radius-2xl, 1rem);
+}
+
+/* Dark pictures keep an edge on the dark background, as upstream's tiles do. */
+[data-stemcells-media-set] > *::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 9%);
+}
+
+:where(.dark) [data-stemcells-media-set] > *::after {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 12%);
+}
+
+[data-stemcells-media-set] :has(> video) {
+  display: block;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+
+[data-stemcells-media-set] img,
+[data-stemcells-media-set] video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

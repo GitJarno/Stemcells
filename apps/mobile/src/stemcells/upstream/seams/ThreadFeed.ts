@@ -5,9 +5,11 @@ import { sentEntering } from "../../send/entering";
 import type { SentMessage } from "../../send/launch";
 
 export { MailFold } from "../../chat/MailFold";
-export { MessageImages } from "../../chat/MessageImages";
-export { withoutPictures } from "../../chat/sentImages";
+export { MessageMedia } from "../../chat/MessageMedia";
+export { withoutMedia } from "../../chat/sentMedia";
 export { withAskAtEnd } from "../../line/ChatAsk";
+/** Files sent alone stand as cards, side by side where two fit, the stack's right edge kept. */
+export const fileCardsWrap = "flex-row flex-wrap justify-end gap-x-2";
 /** A viewed picture's cell: the pictures a Cell looked at are a sheet filling the row. */
 export { sheetCell } from "../../chat/kit";
 

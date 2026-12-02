@@ -20,6 +20,11 @@ export const STILL_BOX = {
    * `minCell` or wider, at least two. `minCell` keeps a cell at most a lone tile's size.
    */
   sheet: { gap: GAP, minCell: (2 * TILE - GAP) / 3 },
+  /**
+   * A message's own pictures and videos are one set of equal squares (`mediaSet`): as many to a
+   * row as fit at `minCell` or wider (two at least), never more than it holds, at most `maxCell`.
+   */
+  set: { gap: GAP, minCell: 128, maxCell: 192 },
 } as const;
 
 /** A sheet cell's width (px) in a row `width` wide, `gap` between cells (CSS grid's auto-fill). */
@@ -27,4 +32,18 @@ export function sheetCell(width: number, gap: number = GAP): number {
   const min = STILL_BOX.sheet.minCell;
   const columns = Math.max(2, Math.floor((width + gap) / (min + gap)));
   return Math.max(0, Math.floor((width - gap * (columns - 1)) / columns));
+}
+
+/**
+ * A message's set of `count` pictures and videos in a row `width` wide: its columns and its
+ * square cell (px). Rows are balanced, so four make two by two and five three and two.
+ */
+export function mediaSet(width: number, count: number, gap: number = GAP) {
+  const { minCell, maxCell } = STILL_BOX.set;
+  if (count <= 0 || width <= 0) return { columns: 0, cell: 0 };
+  // Two a row at least, however narrow, so a narrow column never stacks tall squares.
+  const fit = Math.max(Math.min(2, count), Math.floor((width + gap) / (minCell + gap)));
+  const columns = Math.ceil(count / Math.ceil(count / Math.min(fit, count)));
+  const cell = Math.floor((width - gap * (columns - 1)) / columns);
+  return { columns, cell: Math.max(0, Math.min(maxCell, cell)) };
 }

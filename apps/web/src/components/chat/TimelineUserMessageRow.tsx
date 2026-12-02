@@ -731,6 +731,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
   const mediaBlock =
     regularImages.length > 0 || userVideos.length > 0 ? (
       <div
+        {...Stemcells.mediaSetRoot(standaloneMedia, regularImages, userVideos.length)}
         className={cn(
           "grid",
           !standaloneMedia
@@ -1008,7 +1009,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
               </div>
             ) : null}
             {fileCardsOnly ? (
-              <div className="flex flex-col items-end gap-1" onCopyCapture={onBodyCopyCapture}>
+              <div className={Stemcells.FILE_CARDS} onCopyCapture={onBodyCopyCapture}>
                 {otherUserFiles.map((file) => (
                   <UserFileCard
                     key={file.id}

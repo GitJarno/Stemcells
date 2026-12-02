@@ -1,5 +1,5 @@
 // Where each flying message's words and pictures stand, for its ghosts to land on: our own views
-// inside the message (`upstream/substitutes/SelectableMarkdownText.tsx`, `chat/MessageImages.tsx`)
+// inside the message (`upstream/substitutes/SelectableMarkdownText.tsx`, `chat/MessageMedia.tsx`)
 // hand their refs in as they mount, and the flight measures them every frame.
 import { useState, useSyncExternalStore } from "react";
 import type { View } from "react-native";

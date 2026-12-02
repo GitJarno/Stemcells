@@ -325,8 +325,8 @@ vi.mock("../features/threads/CopyTextButton", () => ({ CopyTextButton: () => nul
 vi.mock("../features/threads/thread-work-log", () => ({ THREAD_DISCLOSURE_TRANSITION_MS: 100 }));
 vi.mock("../stemcells/upstream/seams/ThreadFeed", () => ({
   MailFold: () => null,
-  MessageImages: () => null,
-  withoutPictures: (attachments: unknown) => attachments,
+  MessageMedia: () => null,
+  withoutMedia: (attachments: unknown) => attachments,
   withAskAtEnd: (footer: ReactNode) => footer,
   entering: (upstream: unknown) => upstream,
 }));
