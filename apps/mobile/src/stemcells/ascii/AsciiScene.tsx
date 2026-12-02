@@ -1,9 +1,10 @@
 // The new chat's scene over its headline: the ASCII motor's page in a web view, a koi pond for a
 // project and a fire at night for a casual chat, decoding one into the other as the draft changes.
-// It draws while in sight and in front, once under Reduce Motion; where WebGL2 isn't, Aski stands
-// instead.
+// It draws while in sight and in front, once under Reduce Motion, and a finger it answers is felt;
+// where WebGL2 isn't, Aski stands instead.
 
 import { useIsFocused } from "@react-navigation/native";
+import * as Haptics from "expo-haptics";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AppState, type LayoutChangeEvent, View } from "react-native";
 import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from "react-native-reanimated";
@@ -27,6 +28,9 @@ import { PAGE_SCRIPT } from "./page.generated";
 
 /** The scenes' type: small, so their characters read as texture and their figures as drawings. */
 const FONT = { family: CODE_FONT, size: 7, line: 8.5 } as const;
+
+/** The draft's last words a scene hears: enough for the few it answers (`scene.ts`, spells). */
+const HEARD = 160;
 
 const pageOf = (setup: PageSetup) =>
   `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">` +
@@ -100,6 +104,11 @@ export function AsciiScene(props: { readonly height: number; readonly onFailed: 
   useEffect(() => {
     if (ready) typed(flow.prompt.length);
   }, [ready, flow.prompt.length]);
+  const heard = flow.prompt.slice(-HEARD);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The scene answers a few words as they are written.
+  useEffect(() => {
+    if (ready) say({ type: "words", text: heard });
+  }, [ready, heard]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The page's colours follow the theme and the chosen agent.
   useEffect(() => {
     if (ready)
@@ -125,6 +134,7 @@ export function AsciiScene(props: { readonly height: number; readonly onFailed: 
     }
     if (message.type === "ready") setReady(true);
     else if (message.type === "failed") props.onFailed();
+    else if (message.type === "touched") void Haptics.selectionAsync();
     else if (message.type === "taken") {
       pending.current?.();
       pending.current = null;

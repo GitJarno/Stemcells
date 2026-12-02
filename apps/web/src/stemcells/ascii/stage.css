@@ -23,7 +23,8 @@
   pointer-events: auto;
 }
 /* The scene: the overlay's whole width, under the pane's own buttons, which
-   float over it. It fades in on its first frame. */
+   float over it. It fades in on its first frame, and answers a pointer: its
+   box takes none, so only where the scene is drawn does. */
 [data-stemcells-pond] {
   position: absolute;
   inset-inline: 0;
@@ -38,8 +39,16 @@
   width: 100%;
   height: 100%;
   opacity: 0;
+  pointer-events: auto;
   transition: opacity var(--sc-motion-fade-duration) var(--sc-motion-fade-easing);
 }
 [data-stemcells-pond] > canvas[data-ready] {
   opacity: 1;
+}
+/* A sent scene leaving over the chat that took its place (AsciiScene.tsx,
+   `leaves`): on the page where it stood, under any dialog, taking no pointer. */
+canvas[data-stemcells-pond-leaving] {
+  position: fixed;
+  z-index: 10;
+  pointer-events: none;
 }

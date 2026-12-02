@@ -92,6 +92,7 @@ const write = (next: string) => {
   hint.style.display = next ? "none" : "";
   playing?.hear({ type: "writing", on: next.trim().length > 0 });
   if (grew) playing?.hear({ type: "key" });
+  playing?.hear({ type: "words", text: next });
 };
 const send = () => {
   said.textContent = text;
@@ -100,7 +101,8 @@ const send = () => {
 };
 
 if (!manual) {
-  surface.addEventListener("pointerdown", (e) => playing?.press(e.clientX, e.clientY));
+  // The canvas hears the pointer itself, as it does in the app.
+  canvas.style.pointerEvents = "auto";
   addEventListener("keydown", (e) => {
     if (e.key === "Enter") send();
     else if (e.key === "Backspace") write(text.slice(0, -1));
@@ -118,6 +120,9 @@ declare global {
       /** Shows a pointer at a place, or none. */
       pointer: (at: readonly [number, number] | null) => void;
       press: (at: readonly [number, number]) => void;
+      /** A finger resting at a place, moving, or (null) lifting; and a quick stroke. */
+      hold: (at: readonly [number, number] | null) => void;
+      flick: (from: readonly [number, number], to: readonly [number, number]) => void;
       scene: (name: SceneName) => void;
       /** A note in the page's corner, so a recording says which version it shows. */
       label: (text: string) => void;
@@ -143,6 +148,11 @@ window.lab = {
     cursor.style.transform = "scale(0.6)";
     playing?.press(at[0], at[1]);
   },
+  hold: (at) => {
+    cursor.style.transform = at ? "scale(0.6)" : "";
+    playing?.hold(at);
+  },
+  flick: (from, to) => playing?.flick(from, to),
   label: (text) => {
     label.textContent = text;
   },

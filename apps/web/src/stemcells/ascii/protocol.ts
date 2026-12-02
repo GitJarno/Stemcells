@@ -1,7 +1,10 @@
 // What a host and the motor's page (`page.ts`) say to each other; no DOM here, so the phone reads it.
 
-/** When a send has played enough for the screen to move on, in seconds: every scene plays to it. */
-export const TAKEN = 0.95;
+/**
+ * The longest a send holds the screen, in seconds. A scene says it is taken sooner: once the front
+ * of its way out has crossed it.
+ */
+export const TAKEN = 1.4;
 /** A scene's clock starts here, so every episode before the visit has a whole past. */
 export const CLOCK_START = 1000;
 /** The moment Reduce Motion holds. */
@@ -32,15 +35,21 @@ export interface PageSetup {
 export type ToPage =
   | { readonly type: "writing"; readonly on: boolean }
   | { readonly type: "key" }
+  /** The draft's words as they stand: a few of them the scene answers (`scene.ts`, spells). */
+  | { readonly type: "words"; readonly text: string }
   | { readonly type: "send"; readonly words: string; readonly tone: Rgb | null }
   | { readonly type: "hold"; readonly on: boolean }
   | { readonly type: "paint"; readonly ink: Rgb; readonly living: Rgb; readonly tone: Rgb }
   | { readonly type: "reduced"; readonly on: boolean }
   | { readonly type: "scene"; readonly name: SceneName; readonly past: number };
 
-/** What the page says: ready on a first frame, taken when the screen may move on, gone when a sent scene has left. */
+/**
+ * What the page says: ready on a first frame, touched when the scene answers a finger, taken when
+ * the screen may move on, gone when a sent scene has left.
+ */
 export type FromPage =
   | { readonly type: "ready" }
+  | { readonly type: "touched" }
   | { readonly type: "taken" }
   | { readonly type: "gone" }
   | { readonly type: "failed" };

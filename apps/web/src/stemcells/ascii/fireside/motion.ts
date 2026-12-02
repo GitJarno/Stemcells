@@ -18,6 +18,9 @@ export interface FireEvents {
   readonly poke: { readonly at: number; readonly aski: boolean } | null;
   /** What was sent, oldest first: each line's words become stars. */
   readonly sent: readonly { readonly at: number; readonly words: string }[];
+  /** When a wish was made (a star falls), and when a mug was set on the seat. */
+  readonly wish: number | null;
+  readonly mug: number | null;
 }
 
 export const NO_EVENTS: FireEvents = {
@@ -25,6 +28,8 @@ export const NO_EVENTS: FireEvents = {
   keys: [],
   poke: null,
   sent: [],
+  wish: null,
+  mug: null,
 };
 
 /** The stage: whole cells, and a cell's height over its width as it shows. */
@@ -81,6 +86,16 @@ export function types(e: FireEvents, t: number): FireEvents {
 /** A tap at t: on Aski it squashes and blinks; anywhere else it pokes the fire. */
 export function pokes(e: FireEvents, t: number, aski: boolean): FireEvents {
   return { ...e, poke: { at: t, aski } };
+}
+
+/** A wish at t: a star falls for it. */
+export function wishes(e: FireEvents, t: number): FireEvents {
+  return { ...e, wish: t };
+}
+
+/** A mug is set on the empty seat at t, and stays. */
+export function pours(e: FireEvents, t: number): FireEvents {
+  return e.mug === null ? { ...e, mug: t } : e;
 }
 
 /** Words are sent at t. */
@@ -297,11 +312,16 @@ function pastStars(F: Fireside, past: number, t: number): Mark[] {
   });
 }
 
-/** A shooting star now and then: a streak across the high sky, gone in a breath. */
-function shootingStar(F: Fireside, seed: number, t: number): Mark[] {
-  const slot = Math.floor(t / 29);
-  if (hash(seed, slot, 51) > 0.5) return [];
-  const at = slot * 29 + 3 + hash(seed, slot, 52) * 22;
+/**
+ * A shooting star now and then, and one for a wish: a streak across the high sky, gone in a
+ * breath. `slot` is the star's own number, which says where it falls and which way.
+ */
+function shootingStar(F: Fireside, seed: number, e: FireEvents, t: number): Mark[] {
+  const now = Math.floor(t / 29);
+  const own = hash(seed, now, 51) > 0.5 ? null : now * 29 + 3 + hash(seed, now, 52) * 22;
+  const wished = e.wish !== null && t - e.wish < 0.9 ? e.wish + 0.15 : null;
+  const [at, slot] = wished !== null ? [wished, Math.floor(wished * 7)] : [own, now];
+  if (at === null) return [];
   const age = t - at;
   if (age < 0 || age > 0.7) return [];
   const way = hash(seed, slot, 53) < 0.5 ? 1 : -1;
@@ -324,6 +344,30 @@ function shootingStar(F: Fireside, seed: number, t: number): Mark[] {
     });
   }
   return out;
+}
+
+/** A mug on the empty seat, its steam going up in two turns. */
+function mug(F: Fireside, e: FireEvents, t: number): Mark[] {
+  if (e.mug === null || t < e.mug) return [];
+  const ink = sstep(e.mug, e.mug + 0.5, t);
+  const x = Math.floor((F.seat[0] + F.seat[2]) / 2 - 2) + 0.5,
+    row = Math.floor((F.seat[1] - F.seat[3]) / F.aspect) - 1;
+  const at = (dx: number, dy: number, ch: string, how: number, tone: Mark["tone"]): Mark => ({
+    x: x + dx,
+    y: (row + dy + 0.5) * F.aspect,
+    ch,
+    tone,
+    ink: ink * how,
+  });
+  const turn = Math.floor(t * 1.4) % 2 === 0;
+  return [
+    at(0, 0, "[", 0.85, TONE.ink),
+    at(1, 0, "_", 0.85, TONE.ink),
+    at(2, 0, "]", 0.85, TONE.ink),
+    at(3, 0, ")", 0.7, TONE.ink),
+    at(turn ? 1 : 0, -1, turn ? ")" : "(", 0.3, TONE.ink),
+    at(turn ? 0 : 1, -2, turn ? "(" : ")", 0.18, TONE.ink),
+  ];
 }
 
 // ── The words sent ───────────────────────────────────────────────────────────
@@ -533,7 +577,8 @@ export function fireFrame(
       ...e.sent.flatMap((s, k) => sentLine(F, s, starSpot(F, visit.past + k), t, wind)),
       ...bursts(F, visit.seed, e, t, wind),
       ...sparks(F, visit.seed, t, level, wind),
-      ...shootingStar(F, visit.seed, t),
+      ...shootingStar(F, visit.seed, e, t),
+      ...mug(F, e, t),
       ...pastStars(F, visit.past, t),
     ].slice(0, MAX_MARKS),
   };

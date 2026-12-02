@@ -1,9 +1,9 @@
 // The new chat's scenes on the ASCII motor, in a canvas a host gives: the phone's web view
-// (`page.ts`) or a Mac's pane (`AsciiScene.tsx`). The host says what the person does; a tap rings
-// through the picture, a send lets it go (`exits.ts`). At most 30 frames a second while calm,
-// every frame while grains move, none while held or hidden.
+// (`page.ts`) or a Mac's pane (`AsciiScene.tsx`). The host says what the person does; the scene
+// comes in on a front, answers a finger, and a send lets it go (`exits.ts`). At most 30 frames a
+// second while calm, every frame while grains move, none while held or hidden.
 
-import { type Exit, type ExitName, exitOf } from "./exits.ts";
+import { arrivalOf, type Exit, type ExitName, exitOf } from "./exits.ts";
 import { Fireside } from "./fireside/scene.ts";
 import { type Bodies, bodiesOf, rest, settle, type Shock, SHOCK } from "./grains.ts";
 import { Motor, POINT, type Scene, type Stage } from "./motor.ts";
@@ -25,6 +25,11 @@ interface Living extends Scene {
   writes(t: number, on: boolean): void;
   types(t: number): void;
   touches(t: number, spot: readonly [number, number]): void;
+  /** A finger rests at a spot, moves or (null) lifts; a flick goes from one spot toward another. */
+  holds(t: number, spot: readonly [number, number] | null): void;
+  flicks(t: number, from: readonly [number, number], to: readonly [number, number]): void;
+  /** A word in the draft: whether the scene answers it. */
+  spell(t: number, word: string): boolean;
   sends(t: number, words: string, tone: Rgb | null): void;
   /** Its way out once words are sent, how long after the send it starts, and where from (shares of the stage). */
   readonly exit: { readonly name: ExitName; readonly after: number };
@@ -41,6 +46,10 @@ const CHANGE = 0.7;
 const SENDING = 2;
 /** How hard a tap pushes the characters round it: a ring to feel, not to read. */
 const TAP = 0.5;
+/** A finger down this long without moving far is resting (a hold); a quick, long stroke is a flick. */
+const GESTURE = { rests: 0.32, still: 10, flick: 36, quick: 0.45 } as const;
+/** How long after the front of a way out has crossed the scene the screen may move on. */
+const LINGER = 0.2;
 
 /** Where the scenes draw, and who hears what they say. */
 export interface Host {
@@ -97,8 +106,18 @@ export function play(setup: PageSetup, host: Host) {
     shocks: Shock[] = [],
     moving = false,
     leaving: { exit: Exit | null; readonly scene: Living; readonly at: number } | null = null,
+    arriving: { passage: Exit | null; readonly at: number } | null = null,
     gone = false,
-    takenAt = Infinity;
+    /** A send's "taken" still owed, and when: the sooner of the front's crossing and the limit. */
+    takenAt = Infinity,
+    cast = new Set<string>(),
+    finger: {
+      readonly x: number;
+      readonly y: number;
+      readonly at: number;
+      rest: number;
+      holding: boolean;
+    } | null = null;
   const timers = new Set<number>();
   const later = (act: () => void, ms: number) => {
     const timer = window.setTimeout(() => {
@@ -121,6 +140,27 @@ export function play(setup: PageSetup, host: Host) {
         }
       : box;
   };
+  /** A scene's heart in the grains, in points, and how far its farthest grain is from there. */
+  const heartOf = (scene: Living) => {
+    const wide = bodies.cols * bodies.w,
+      tall = bodies.rows * bodies.h;
+    const [x, y] = scene.heart();
+    const origin = [x * wide, y * tall] as const;
+    return {
+      origin,
+      far: Math.hypot(Math.max(origin[0], wide - origin[0]), Math.max(origin[1], tall - origin[1])),
+    };
+  };
+  const taken = () => {
+    if (takenAt === Infinity) return;
+    takenAt = Infinity;
+    say({ type: "taken" });
+  };
+  /** One passage's step up to its age now, in short steps, so a grain keeps to its path at any frame rate. */
+  const pass = (passage: Exit, age: number, dt: number) => {
+    const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
+    for (let k = 1; k <= steps; k++) passage.step(bodies, age - dt + (dt * k) / steps, dt / steps);
+  };
   const draw = () => {
     const t = reduced ? STILL_AT : clock();
     const dt = Math.min(0.05, Math.max(0, t - drawnAt));
@@ -128,45 +168,44 @@ export function play(setup: PageSetup, host: Host) {
     if (motor.fit(host.stage?.())) {
       const [w, h] = motor.cell;
       bodies = bodiesOf(motor.grid.cols, motor.grid.rows, seed, w / POINT, h / POINT);
+      if (arriving) arriving.passage = null;
     }
     if (leaving && t >= leaving.at && !gone) {
+      arriving = null;
       if (!leaving.exit) {
         // What each grain weighs is its ink, as the picture is when it lets go: the faint go first.
         const inks = motor.inks();
+        rest(bodies);
         for (let i = 0; i < bodies.n; i++) bodies.mass[i] = inks[i]! / 255;
-        const wide = bodies.cols * bodies.w,
-          tall = bodies.rows * bodies.h;
-        const [x, y] = leaving.scene.heart();
-        const origin = [x * wide, y * tall] as const;
-        leaving.exit = exitOf(leaving.scene.exit.name, {
-          origin,
-          far: Math.hypot(
-            Math.max(origin[0], wide - origin[0]),
-            Math.max(origin[1], tall - origin[1]),
-          ),
-        });
+        leaving.exit = exitOf(leaving.scene.exit.name, heartOf(leaving.scene));
+        takenAt = Math.min(takenAt, t + leaving.exit.crossed + LINGER);
+        if (!host.clock) later(taken, (leaving.exit.crossed + LINGER) * 1000);
       }
       const age = t - leaving.at;
-      // Short steps, so a fast grain keeps to its path at any frame rate.
-      const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
-      for (let k = 1; k <= steps; k++)
-        leaving.exit.step(bodies, age - dt + (dt * k) / steps, dt / steps);
+      pass(leaving.exit, age, dt);
       moving = true;
       if (age >= leaving.exit.lasts) {
         gone = true;
         moving = false;
         bodies.body.fill(0);
+        taken();
         say({ type: "gone" });
+      }
+    } else if (arriving && !gone) {
+      arriving.passage ??= arrivalOf(scenes[showing].exit.name, heartOf(scenes[showing]));
+      const age = t - arriving.at;
+      pass(arriving.passage, age, dt);
+      moving = true;
+      if (age >= arriving.passage.lasts) {
+        arriving = null;
+        rest(bodies);
       }
     } else if (!gone && (moving || shocks.length > 0)) {
       shocks = shocks.filter((s) => t - s.at < SHOCK.life);
       moving = settle(bodies, { shocks }, t, dt);
     }
     motor.draw(t, moving || gone ? bodies : null);
-    if (host.clock && t >= takenAt) {
-      takenAt = Infinity;
-      say({ type: "taken" });
-    }
+    if (host.clock && t >= takenAt) taken();
     if (!ready) {
       ready = true;
       say({ type: "ready" });
@@ -186,6 +225,28 @@ export function play(setup: PageSetup, host: Host) {
     if (frame === 0 && !stopped && !held && !reduced && !gone && !document.hidden)
       frame = requestAnimationFrame(loop);
   };
+  /** The scene comes in on its front, unless nothing may move. */
+  const arrive = () => {
+    gone = false;
+    leaving = null;
+    shocks = [];
+    rest(bodies);
+    arriving = reduced || held ? null : { passage: null, at: clock() };
+  };
+  /** Whatever is in motion is over at once: a scene that may not move shows whole, or not at all. */
+  const still = () => {
+    if (leaving && !gone) {
+      gone = true;
+      bodies.body.fill(0);
+      taken();
+      say({ type: "gone" });
+    } else if (!gone) rest(bodies);
+    arriving = null;
+    shocks = [];
+    moving = false;
+    finger = null;
+  };
+  arrive();
   draw();
   run();
 
@@ -201,7 +262,9 @@ export function play(setup: PageSetup, host: Host) {
     if (name === showing) return;
     showing = name;
     rest(bodies);
+    arriving = null;
     shocks = [];
+    cast = new Set();
     // The scene coming in hears the words already in the field.
     scenes[name].writes(t, writing);
     motor.show(scenes[name], t, reduced || held || t - sentAt < SENDING + 0.1 ? 0 : CHANGE);
@@ -216,7 +279,16 @@ export function play(setup: PageSetup, host: Host) {
       case "writing":
         writing = m.on;
         scene.writes(t, m.on);
+        // Words again after a send that left: the draft is still here, and so is its scene.
+        if (m.on && gone) arrive();
         break;
+      case "words": {
+        // A word is cast when it is first written, and again once it has been rubbed out.
+        const words = new Set(m.text.toLowerCase().match(/[a-z]+/g) ?? []);
+        for (const word of cast) if (!words.has(word)) cast.delete(word);
+        for (const word of words) if (!cast.has(word) && scene.spell(t, word)) cast.add(word);
+        break;
+      }
       case "key":
         scene.types(t);
         break;
@@ -226,20 +298,29 @@ export function play(setup: PageSetup, host: Host) {
           break;
         }
         if (leaving) break;
+        scene.holds(t, null);
+        finger = null;
         scene.sends(t, m.words, m.tone);
         sentAt = t;
         leaving = { exit: null, scene, at: t + scene.exit.after };
         // A harness's own time has no timers: it hears at the frame that passes the moment.
-        if (host.clock) takenAt = t + TAKEN;
-        else later(() => say({ type: "taken" }), TAKEN * 1000);
+        takenAt = t + TAKEN;
+        if (!host.clock) later(taken, TAKEN * 1000);
         run();
         break;
-      case "hold":
+      case "hold": {
+        const was = held;
         held = m.on;
+        if (m.on) still();
+        // Back in sight after a send that left: a new draft's scene.
+        else if (was && gone) arrive();
+        draw();
         run();
         break;
+      }
       case "reduced":
         reduced = m.on;
+        if (m.on) still();
         draw();
         run();
         break;
@@ -250,28 +331,95 @@ export function play(setup: PageSetup, host: Host) {
         break;
       case "scene":
         fireside.remembers(m.past);
-        change(m.name, t);
+        if (gone && m.name !== showing && t - sentAt >= SENDING) {
+          showing = m.name;
+          motor.show(scenes[m.name]);
+          arrive();
+          draw();
+          run();
+        } else change(m.name, t);
         break;
     }
   };
-  /** A tap at a place on the page: the scene answers it, and a ring passes through its characters. */
-  const press = (clientX: number, clientY: number) => {
-    if (reduced || stopped || leaving) return;
+  /** A place on the page as shares of the stage, or null off it. */
+  const spotOf = (clientX: number, clientY: number): readonly [number, number] | null => {
     const box = boxOf();
     const x = (clientX - box.left) / box.width,
       y = (clientY - box.top) / box.height;
-    if (x < 0 || y < 0 || x > 1 || y > 1) return;
-    const t = clock();
-    scenes[showing].touches(t, [x, y]);
+    return x < 0 || y < 0 || x > 1 || y > 1 ? null : [x, y];
+  };
+  const quiet = () => reduced || stopped || held || leaving !== null || gone;
+  const ring = (spot: readonly [number, number], t: number, strength: number) => {
     shocks = [
       ...shocks.slice(-5),
-      { x: x * bodies.cols * bodies.w, y: y * bodies.rows * bodies.h, at: t, strength: TAP },
+      { x: spot[0] * bodies.cols * bodies.w, y: spot[1] * bodies.rows * bodies.h, at: t, strength },
     ];
+    say({ type: "touched" });
     run();
   };
-  const touched = (event: PointerEvent) => press(event.clientX, event.clientY);
+  /** A tap at a place on the page: the scene answers it, and a ring passes through its characters. */
+  const press = (clientX: number, clientY: number) => {
+    const spot = spotOf(clientX, clientY);
+    if (quiet() || !spot) return;
+    const t = clock();
+    scenes[showing].touches(t, spot);
+    ring(spot, t, TAP);
+  };
+  /** A finger resting at a place, moving while it rests, or (null) lifting. */
+  const hold = (at: readonly [number, number] | null) => {
+    if (quiet()) return;
+    const spot = at && spotOf(at[0], at[1]);
+    scenes[showing].holds(clock(), spot);
+    run();
+  };
+  /** A quick stroke from one place toward another. */
+  const flick = (from: readonly [number, number], to: readonly [number, number]) => {
+    const [a, b] = [spotOf(from[0], from[1]), spotOf(to[0], to[1])];
+    if (quiet() || !a || !b) return;
+    const t = clock();
+    scenes[showing].flicks(t, a, b);
+    ring(b, t, TAP);
+  };
+  // A finger on the scene: resting, it is a hold; lifted soon, a tap, or a flick if it went far.
+  const down = (event: PointerEvent) => {
+    if (quiet() || finger) return;
+    const [x, y] = [event.clientX, event.clientY];
+    const mine = { x, y, at: performance.now(), rest: 0, holding: false };
+    mine.rest = later(() => {
+      if (finger !== mine) return;
+      mine.holding = true;
+      hold([x, y]);
+      say({ type: "touched" });
+    }, GESTURE.rests * 1000);
+    finger = mine;
+  };
+  const moved = (event: PointerEvent) => {
+    if (!finger) return;
+    if (finger.holding) hold([event.clientX, event.clientY]);
+    else if (Math.hypot(event.clientX - finger.x, event.clientY - finger.y) > GESTURE.still) {
+      // On the move before it rested: it can still be a flick, never a hold.
+      clearTimeout(finger.rest);
+      timers.delete(finger.rest);
+    }
+  };
+  const up = (event: PointerEvent) => {
+    const was = finger;
+    if (!was) return;
+    finger = null;
+    clearTimeout(was.rest);
+    timers.delete(was.rest);
+    if (was.holding) return hold(null);
+    if (event.type === "pointercancel") return;
+    const far = Math.hypot(event.clientX - was.x, event.clientY - was.y),
+      quick = (performance.now() - was.at) / 1000 < GESTURE.quick;
+    if (far > GESTURE.flick && quick) flick([was.x, was.y], [event.clientX, event.clientY]);
+    else if (far <= GESTURE.still) press(was.x, was.y);
+  };
   document.addEventListener("visibilitychange", run);
-  canvas.addEventListener("pointerdown", touched);
+  canvas.addEventListener("pointerdown", down);
+  canvas.addEventListener("pointermove", moved);
+  canvas.addEventListener("pointerup", up);
+  canvas.addEventListener("pointercancel", up);
   /** Ends the scenes for good: no frame, no timer, and the canvas's GPU context let go. */
   const stop = () => {
     stopped = true;
@@ -280,7 +428,10 @@ export function play(setup: PageSetup, host: Host) {
     for (const timer of timers) clearTimeout(timer);
     timers.clear();
     document.removeEventListener("visibilitychange", run);
-    canvas.removeEventListener("pointerdown", touched);
+    canvas.removeEventListener("pointerdown", down);
+    canvas.removeEventListener("pointermove", moved);
+    canvas.removeEventListener("pointerup", up);
+    canvas.removeEventListener("pointercancel", up);
     motor.release();
   };
   return {
@@ -290,6 +441,12 @@ export function play(setup: PageSetup, host: Host) {
     change,
     hear,
     press,
+    hold,
+    flick,
+    /** Whether a send's way out is playing. */
+    get leaving() {
+      return leaving !== null && !gone;
+    },
     draw: () => {
       if (!stopped) draw();
     },

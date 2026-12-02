@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { spineOf, SWIM, swimmerAt, swims } from "./swim.ts";
+import { spineOf, startles, SWIM, swimmerAt, swims } from "./swim.ts";
 
 describe("a koi called across the pond", () => {
   const LEN = 30,
@@ -31,5 +31,23 @@ describe("a koi called across the pond", () => {
       const [a, b] = [spine[k - 1]!, spine[k]!];
       expect(Math.hypot(a[0] - b[0], a[1] - b[1])).toBeCloseTo(LEN / 18, 1);
     }
+  });
+
+  it("darts away from what falls right by it, then comes back to where it is called", () => {
+    const koi = swimmerAt(0, 0, 0, LEN);
+    const fell = [6, 0] as const;
+    startles(koi, fell, LEN);
+    let farthest = 0;
+    for (let t = 0; t < 0.6; t += STEP) {
+      swims(koi, fell, 1, LEN, STEP);
+      farthest = Math.max(farthest, Math.hypot(koi.x - fell[0], koi.y - fell[1]));
+    }
+    expect(farthest).toBeGreaterThan(LEN * 0.5);
+    let nearest = Infinity;
+    for (let t = 0; t < 6; t += STEP) {
+      swims(koi, fell, 1, LEN, STEP);
+      nearest = Math.min(nearest, Math.hypot(koi.x - fell[0], koi.y - fell[1]));
+    }
+    expect(nearest).toBeLessThan(LEN * 0.3);
   });
 });

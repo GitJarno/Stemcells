@@ -17,6 +17,13 @@ export interface PondEvents {
   readonly pebble: { readonly spot: Spot; readonly from: Spot; readonly at: number } | null;
   /** The last words sent: when, where they fell, what they said. */
   readonly sent: { readonly at: number; readonly spot: Spot; readonly words: string } | null;
+  /** A finger held on the water: where it is, where Aski's attention was when it came down, and when. */
+  readonly held: { readonly spot: Spot; readonly from: Spot; readonly at: number } | null;
+  /** A stone skipped across: each place it touches the water, and when. */
+  readonly stone: readonly { readonly spot: Spot; readonly at: number }[];
+  /** When a shower was called for, and when a paper boat was set on the water. */
+  readonly rain: number | null;
+  readonly boat: number | null;
 }
 
 export const NO_EVENTS: PondEvents = {
@@ -24,6 +31,10 @@ export const NO_EVENTS: PondEvents = {
   keys: [],
   pebble: null,
   sent: null,
+  held: null,
+  stone: [],
+  rain: null,
+  boat: null,
 };
 
 /** The pond's stage: whole cells, and a cell's height over its width as it shows. */
@@ -52,7 +63,7 @@ export const RING_SPEED = 8.5;
 export const RING_LIFE = 3.2;
 /** The shader's arrays. */
 export const MAX_RINGS = 32;
-export const MAX_MARKS = 40;
+export const MAX_MARKS = 56;
 export const SPINE = 19;
 
 /** A send, in seconds from it: the words reach the water, gather into the Cell, and it leaves. */
@@ -80,11 +91,15 @@ const writingAt = (e: PondEvents, t: number): number =>
 
 const mix = (a: Spot, b: Spot, k: number): Spot => [lerp(a[0], b[0], k), lerp(a[1], b[1], k)];
 
-/** Where Aski is called to at t, as shares: the latest pebble or send, gliding there and home again. */
+/**
+ * Where Aski is called to at t, as shares: words sent, a finger held on the water, or the latest
+ * pebble, gliding there and home again.
+ */
 function spotAt(e: PondEvents, t: number): Spot {
-  const { pebble, sent } = e;
-  if (sent && (!pebble || sent.at >= pebble.at))
+  const { pebble, sent, held } = e;
+  if (sent && (!pebble || sent.at >= pebble.at) && (!held || sent.at >= held.at))
     return mix(sent.spot, HOME, ease.inOutCubic(clamp((t - sent.at - 2) / 2, 0, 1)));
+  if (held) return mix(held.from, held.spot, ease.inOutCubic(clamp((t - held.at) / 0.6, 0, 1)));
   if (pebble) {
     const there = mix(pebble.from, pebble.spot, ease.inOutCubic(clamp(t - pebble.at, 0, 1)));
     return mix(there, HOME, ease.inOutCubic(clamp((t - pebble.at - LOOK) / 1.6, 0, 1)));
@@ -94,7 +109,7 @@ function spotAt(e: PondEvents, t: number): Spot {
 
 /** How strongly Aski is called, 0 to 1: by words in the field, a pebble, or words sent. */
 function calledAt(e: PondEvents, t: number): number {
-  const { pebble, sent } = e;
+  const { pebble, sent, held } = e;
   const looking = pebble
     ? sstep(pebble.at, pebble.at + 0.9, t) *
       (1 - sstep(pebble.at + LOOK, pebble.at + LOOK + 1.6, t))
@@ -102,7 +117,7 @@ function calledAt(e: PondEvents, t: number): number {
   const watching = sent
     ? sstep(sent.at, sent.at + 0.3, t) * (1 - sstep(sent.at + 1.6, sent.at + 4, t))
     : 0;
-  return Math.max(writingAt(e, t), looking, watching);
+  return Math.max(writingAt(e, t), looking, watching, held ? sstep(held.at, held.at + 0.5, t) : 0);
 }
 
 /** Words in the field come or go at t. */
@@ -123,6 +138,71 @@ export function types(e: PondEvents, t: number): PondEvents {
 export function dropsPebble(e: PondEvents, t: number, spot: Spot): PondEvents {
   const at: Spot = [clamp(spot[0], 0.06, 0.94), clamp(spot[1], 0.1, 0.9)];
   return { ...e, pebble: { spot: at, from: spotAt(e, t), at: t } };
+}
+
+const onWater = (spot: Spot): Spot => [clamp(spot[0], 0.06, 0.94), clamp(spot[1], 0.1, 0.9)];
+
+/**
+ * A finger rests on the water at a spot, moves, or (null) lifts: while it rests Aski comes to it
+ * and follows it; lifted, Aski lingers a moment where it was.
+ */
+export function holds(e: PondEvents, t: number, spot: Spot | null): PondEvents {
+  if (spot === null) {
+    if (!e.held) return e;
+    const left = spotAt(e, t);
+    return { ...e, held: null, pebble: { spot: left, from: left, at: t - LOOK + 1 } };
+  }
+  return {
+    ...e,
+    held: e.held
+      ? { ...e.held, spot: onWater(spot) }
+      : { spot: onWater(spot), from: spotAt(e, t), at: t },
+  };
+}
+
+/** How a skipped stone goes: each hop's length (Aski's lengths) and the time to the next. */
+const SKIP = [
+  [1.5, 0.3],
+  [1.05, 0.25],
+  [0.72, 0.2],
+  [0.48, 0.16],
+  [0.3, 0],
+] as const;
+
+/**
+ * A stone is flicked from one spot toward another at t: it skips on along that line, each hop
+ * shorter and sooner, and sinks at the last, where Aski comes to look.
+ */
+export function skips(e: PondEvents, t: number, from: Spot, to: Spot, P: Pond): PondEvents {
+  let dx = (to[0] - from[0]) * P.W,
+    dy = (to[1] - from[1]) * P.H;
+  const far = Math.hypot(dx, dy) || 1;
+  [dx, dy] = [dx / far, dy / far];
+  const stone: { spot: Spot; at: number }[] = [];
+  let x = to[0] * P.W,
+    y = to[1] * P.H,
+    at = t;
+  for (const [hop, next] of SKIP) {
+    const spot: Spot = [x / P.W, y / P.H];
+    if (spot[0] < 0.04 || spot[0] > 0.96 || spot[1] < 0.06 || spot[1] > 0.92) break;
+    stone.push({ spot, at });
+    x += dx * hop * P.len;
+    y += dy * hop * P.len;
+    at += next;
+  }
+  const last = stone.at(-1);
+  if (!last) return dropsPebble(e, t, to);
+  return { ...dropsPebble(e, last.at, last.spot), stone };
+}
+
+/** A shower is called for at t. */
+export function rains(e: PondEvents, t: number): PondEvents {
+  return { ...e, rain: t };
+}
+
+/** A paper boat is set on the water at t, unless one is sailing. */
+export function sails(e: PondEvents, t: number): PondEvents {
+  return e.boat !== null && t - e.boat < BOAT.crossing ? e : { ...e, boat: t };
 }
 
 /** Words are sent at t: they fall where Aski was called to. */
@@ -544,14 +624,78 @@ function letters(P: Pond, e: PondEvents, t: number, cell: Cell | null): Mark[] {
 
 // ── The pond's own life ──────────────────────────────────────────────────────
 
-/** A shower now and then: 0 most of the time, up to 1 for a while. */
-function rainAt(P: Pond, t: number): number {
+/** A shower now and then, and one when it is called for: 0 most of the time, up to 1 for a while. */
+function rainAt(P: Pond, e: PondEvents, t: number): number {
   const n =
     0.5 +
     0.5 *
       (0.6 * Math.sin(t / (41 * (0.8 + 0.4 * P.r[30]!)) + P.r[31]! * TAU) +
         0.4 * Math.sin(t / 13.7 + P.r[2]! * TAU));
-  return sstep(0.84, 0.96, n);
+  const called =
+    e.rain === null ? 0 : sstep(e.rain, e.rain + 1.2, t) * (1 - sstep(e.rain + 9, e.rain + 13, t));
+  return Math.max(sstep(0.84, 0.96, n), called);
+}
+
+/** The paper boat: how long it takes to cross, and its three rows, bow to the right. */
+const BOAT = { crossing: 26, rows: ["   /\\", "  /__\\", "\\______/"] } as const;
+
+/** Where the paper boat is at t, in cell widths, and how much of it shows; null with none on the water. */
+export function boatAt(
+  P: Pond,
+  e: PondEvents,
+  t: number,
+): readonly [number, number, number] | null {
+  if (e.boat === null) return null;
+  const u = (t - e.boat) / BOAT.crossing;
+  if (u < 0 || u > 1) return null;
+  return [
+    P.cx + P.rx * 0.82 * (2 * u - 1),
+    P.cy - P.ry * 0.12 + Math.sin(t * 0.9) * P.aspect * 0.35 + Math.sin(u * Math.PI) * P.ry * 0.1,
+    sstep(0, 0.08, u) * (1 - sstep(0.92, 1, u)),
+  ];
+}
+
+/** The boat as characters, its hull's middle on its place, bobbing a row with the water. */
+function boat(P: Pond, e: PondEvents, t: number): Mark[] {
+  const at = boatAt(P, e, t);
+  if (!at) return [];
+  const wide = BOAT.rows[2].length;
+  return BOAT.rows.flatMap((row, r) =>
+    [...row].flatMap((ch, k): Mark[] =>
+      ch === " "
+        ? []
+        : [
+            {
+              x: Math.floor(at[0]) - wide / 2 + k + 0.5,
+              y: (Math.floor(at[1] / P.aspect) + r - 2 + 0.5) * P.aspect,
+              ch,
+              tone: TONE.ink,
+              ink: 0.9 * at[2],
+              under: 0,
+            },
+          ],
+    ),
+  );
+}
+
+/** A skipped stone in the air between two touches of the water. */
+function stone(P: Pond, e: PondEvents, t: number): Mark[] {
+  for (let k = 0; k + 1 < e.stone.length; k++) {
+    const [a, b] = [e.stone[k]!, e.stone[k + 1]!];
+    if (t < a.at || t >= b.at) continue;
+    const u = (t - a.at) / (b.at - a.at);
+    return [
+      {
+        x: lerp(a.spot[0], b.spot[0], u) * P.W,
+        y: lerp(a.spot[1], b.spot[1], u) * P.H - Math.sin(u * Math.PI) * P.aspect * 0.8,
+        ch: "o",
+        tone: TONE.ink,
+        ink: 0.85,
+        under: 0,
+      },
+    ];
+  }
+  return [];
 }
 
 /** Petals drifting across on the surface, each from where it fell. */
@@ -712,12 +856,22 @@ function ringsAt(
   }
   if (e.pebble && live(e.pebble.at))
     rings.push([e.pebble.spot[0] * P.W, e.pebble.spot[1] * P.H, e.pebble.at, 1]);
+  // A skipped stone's touches, each fainter; its last is the pebble's own ring.
+  e.stone.slice(0, -1).forEach((hop, k) => {
+    if (live(hop.at)) rings.push([hop.spot[0] * P.W, hop.spot[1] * P.H, hop.at, 0.44 - 0.05 * k]);
+  });
+  // The boat's wake, a faint ring off its stern now and then.
+  if (e.boat !== null)
+    for (let n = Math.floor((t - RING_LIFE) / 0.9); n <= Math.floor(t / 0.9); n++) {
+      const at = boatAt(P, e, n * 0.9);
+      if (at && at[2] > 0.5 && live(n * 0.9)) rings.push([at[0] - 4, at[1], n * 0.9, 0.16]);
+    }
   if (splash && live(splash[2])) rings.push([splash[0], splash[1], splash[2], 0.9]);
   // Drops from nowhere, more of them in a shower.
   const SLOT = 1.1;
   for (let n = Math.floor((t - RING_LIFE) / SLOT); n <= Math.floor(t / SLOT); n++) {
     const t0 = (n + hash(P.seed, n, 92)) * SLOT;
-    if (hash(P.seed, n, 91) > 0.12 + 0.8 * rainAt(P, t0)) continue;
+    if (hash(P.seed, n, 91) > 0.12 + 0.8 * rainAt(P, e, t0)) continue;
     const a = hash(P.seed, n, 93) * TAU,
       r = Math.sqrt(hash(P.seed, n, 94)) * 0.8;
     if (live(t0))
@@ -727,6 +881,17 @@ function ringsAt(
         t0,
         0.45 + 0.2 * hash(P.seed, n, 95),
       ]);
+  }
+  // A shower called for: small drops all over, each gone in a moment.
+  if (e.rain !== null) {
+    const DROP = 0.22;
+    for (let n = Math.floor((t - 1) / DROP); n <= Math.floor(t / DROP); n++) {
+      const t0 = (n + hash(P.seed, n, 96)) * DROP;
+      if (t0 > t || t - t0 > 1 || hash(P.seed, n, 97) > rainAt(P, e, t0)) continue;
+      const a = hash(P.seed, n, 98) * TAU,
+        r = Math.sqrt(hash(P.seed, n, 99)) * 0.9;
+      rings.push([P.cx + P.rx * r * Math.cos(a), P.cy + P.ry * r * Math.sin(a), t0, 0.34]);
+    }
   }
   // The rest are Aski's own, where this swim has it: a bubble at its mouth for each key, its wake,
   // and now and then a kiss at the surface.
@@ -789,6 +954,8 @@ export function pondFrame(t: number, stage: PondStage, e: PondEvents, visit: Vis
     cell,
     marks: [
       ...letters(P, e, t, cell),
+      ...boat(P, e, t),
+      ...stone(P, e, t),
       ...visitor.marks,
       ...petals(P, t),
       ...fireflies(P, t, night),

@@ -2,13 +2,18 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { CLOCK_START } from "../protocol.ts";
 import {
+  boatAt,
   dropsPebble,
+  holds,
   NO_EVENTS,
   type PondEvents,
   pondFrame,
   pondOf,
+  rains,
+  sails,
   SEND,
   sends,
+  skips,
   TONE,
   types,
   writes,
@@ -146,5 +151,67 @@ describe("the koi pond's motion", () => {
       if (seen) visits++;
     }
     expect(visits).toBeGreaterThanOrEqual(4);
+  });
+  it("comes to a finger held on the water, follows it, and lingers where it lifted", () => {
+    const P = pondOf(STAGE, DAY.seed);
+    const near = (e: PondEvents, s: number, spot: readonly [number, number]) =>
+      apart(head(at(s), e), [spot[0] * P.W, spot[1] * P.H]);
+    const held = holds(NO_EVENTS, at(2), [0.8, 0.3]);
+    expect(near(held, 8, [0.8, 0.3])).toBeLessThan(P.len * 1.2);
+    const moved = holds(held, at(8), [0.2, 0.6]);
+    expect(near(moved, 14, [0.2, 0.6])).toBeLessThan(P.len * 1.2);
+    const lifted = holds(moved, at(14), null);
+    expect(lifted.held).toBeNull();
+    expect(near(lifted, 15, [0.2, 0.6])).toBeLessThan(P.len * 1.2);
+    // Lifting a finger that never rested is nothing.
+    expect(holds(NO_EVENTS, at(3), null)).toBe(NO_EVENTS);
+  });
+
+  it("skips a flicked stone on along its line, each hop shorter and fainter, and sinks it on the water", () => {
+    const P = pondOf(STAGE, DAY.seed);
+    const e = skips(NO_EVENTS, at(1), [0.2, 0.5], [0.3, 0.5], P);
+    const xs = e.stone.map((hop) => hop.spot[0]);
+    expect(xs.length).toBeGreaterThan(2);
+    const hops = xs.slice(1).map((x, k) => x - xs[k]!);
+    for (let k = 1; k < hops.length; k++) expect(hops[k]!).toBeLessThan(hops[k - 1]!);
+    expect(hops[0]!).toBeGreaterThan(0);
+    // Where it sinks is where Aski comes to look, as to a pebble.
+    expect(e.pebble).toMatchObject({ spot: e.stone.at(-1)!.spot, at: e.stone.at(-1)!.at });
+    const rings = pondFrame(e.stone.at(-1)!.at + 0.05, STAGE, e, DAY).world;
+    const strength = e.stone.map((hop) => rings.find((r) => r[2] === hop.at)![3]);
+    expect(strength.at(-1)).toBe(1);
+    for (const hop of strength.slice(0, -1)) expect(hop).toBeLessThan(0.5);
+    // Flicked off the pond, it never leaves the water.
+    const off = skips(NO_EVENTS, at(1), [0.8, 0.5], [0.93, 0.5], P);
+    for (const hop of off.stone) expect(hop.spot[0]).toBeLessThanOrEqual(0.96);
+    expect(off.stone.length).toBeLessThan(e.stone.length);
+  });
+
+  it("sails one paper boat across at a time, drawn whole on the water", () => {
+    const P = pondOf(STAGE, DAY.seed);
+    const e = sails(NO_EVENTS, at(1));
+    expect(sails(e, at(5))).toBe(e);
+    expect(boatAt(P, NO_EVENTS, at(5))).toBeNull();
+    const [x0] = boatAt(P, e, at(6))!;
+    const [x1, , shown] = boatAt(P, e, at(14))!;
+    expect(x1).toBeGreaterThan(x0 + 5);
+    expect(shown).toBeGreaterThan(0.9);
+    const hull = pondFrame(at(14), STAGE, e, DAY).marks.filter((m) => "/\\_".includes(m.ch));
+    expect(hull.length).toBeGreaterThanOrEqual(12);
+    // Across, it is gone, and another may sail.
+    expect(boatAt(P, e, at(60))).toBeNull();
+    expect(sails(e, at(60)).boat).toBe(at(60));
+  });
+
+  it("rains when a shower is called for: many small drops, then few again", () => {
+    const drops = (e: PondEvents, from: number) => {
+      const seen = new Set<number>();
+      for (let s = from; s < from + 6; s += 0.25)
+        for (const r of pondFrame(at(s), STAGE, e, DAY).world) seen.add(r[2]);
+      return seen.size;
+    };
+    const e = rains(NO_EVENTS, at(20));
+    expect(drops(e, 22)).toBeGreaterThan(drops(NO_EVENTS, 22) + 8);
+    expect(drops(e, 40)).toBe(drops(NO_EVENTS, 40));
   });
 });
