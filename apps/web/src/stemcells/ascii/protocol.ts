@@ -38,8 +38,9 @@ export type ToPage =
   | { readonly type: "reduced"; readonly on: boolean }
   | { readonly type: "scene"; readonly name: SceneName; readonly past: number };
 
-/** What the page says. */
+/** What the page says: ready on a first frame, taken when the screen may move on, gone when a sent scene has left. */
 export type FromPage =
   | { readonly type: "ready" }
   | { readonly type: "taken" }
+  | { readonly type: "gone" }
   | { readonly type: "failed" };

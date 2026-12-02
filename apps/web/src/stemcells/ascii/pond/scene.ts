@@ -4,19 +4,28 @@
 import type { Scene } from "../motor.ts";
 import {
   dropsPebble,
+  eyesOf,
+  KEY_RING,
   MAX_MARKS,
+  MAX_RINGS,
   NO_EVENTS,
+  type Pond,
   type PondEvents,
   pondFrame,
+  type Ring,
+  RING_LIFE,
+  SEND,
   sends,
   SPINE,
   types,
   type Visit,
+  WAKE_BEAT,
   wordOf,
   writes,
 } from "./motion.ts";
 import type { Rgb } from "../protocol.ts";
 import { POND_CELL } from "./shader.ts";
+import { finsOf, spineOf, type Swimmer, swimmerAt, swims } from "./swim.ts";
 
 export interface PondColours {
   /** The page's ink, Aski's gold, and the new Cell's agent's colour: 0–255 channels. */
@@ -27,11 +36,24 @@ export interface PondColours {
 
 const unit = (c: Rgb) => [c[0] / 255, c[1] / 255, c[2] / 255] as const;
 
+/** The swim's own step, and the longest gap it swims through: past it (a held scene) the koi picks up where it was. */
+const STEP = 1 / 120;
+const GAP = 0.1;
+/** How far ahead of the wanted place it steers for, in its own lengths. */
+const LEAD = 0.5;
+
 export class KoiPond implements Scene {
   readonly cell = POND_CELL;
+  /** The wave the words make is what washes the pond away, once they have landed. */
+  readonly exit = { name: "wash", after: SEND.fall + 0.04 } as const;
   #events: PondEvents = NO_EVENTS;
   #colours: PondColours;
   readonly #visit: Visit;
+  /** Aski as it swims (`swim.ts`), made on a first frame and again for a new pond. */
+  #koi: { readonly pond: Pond; readonly swimmer: Swimmer; at: number } | null = null;
+  /** The rings it has laid where it really was: its wake, a bubble for each key. */
+  #laid: Ring[] = [];
+  #bubbled = -Infinity;
 
   constructor(colours: PondColours, visit: Visit) {
     this.#colours = colours;
@@ -64,6 +86,43 @@ export class KoiPond implements Scene {
     this.#events = sends(this.#events, t, words);
   }
 
+  /** Where the words land, as shares of the stage: the wave starts there. */
+  heart(): readonly [number, number] {
+    return this.#events.sent?.spot ?? [0.5, 0.45];
+  }
+
+  /**
+   * Swims Aski up to t, toward where the motion has it: left to itself it follows its wander;
+   * called, it turns and darts across, and eases in once it is near.
+   */
+  #swim(t: number, P: Pond, wanted: readonly [number, number][]): Swimmer {
+    const [head, neck] = [wanted[0]!, wanted[1]!];
+    if (this.#koi === null || this.#koi.pond !== P || t < this.#koi.at)
+      this.#koi = {
+        pond: P,
+        swimmer: swimmerAt(
+          head[0],
+          head[1],
+          Math.atan2(head[1] - neck[1], head[0] - neck[0]),
+          P.len,
+        ),
+        at: t,
+      };
+    const koi = this.#koi;
+    // It makes for a point a little ahead of where it is wanted, so it follows and never circles.
+    const ahead = Math.hypot(head[0] - neck[0], head[1] - neck[1]) || 1;
+    const to = [
+      head[0] + ((head[0] - neck[0]) / ahead) * P.len * LEAD,
+      head[1] + ((head[1] - neck[1]) / ahead) * P.len * LEAD,
+    ] as const;
+    for (let left = Math.min(t - koi.at, GAP); left > 1e-6; left -= STEP) {
+      const far = Math.hypot(to[0] - koi.swimmer.x, to[1] - koi.swimmer.y);
+      swims(koi.swimmer, to, far > P.len * 1.6 ? 1 : 0.25, P.len, Math.min(STEP, left));
+    }
+    koi.at = t;
+    return koi.swimmer;
+  }
+
   readonly uniforms: Scene["uniforms"] = (gl, program, t, grid) => {
     const at = (name: string) => gl.getUniformLocation(program, name);
     const f = pondFrame(t, grid, this.#events, this.#visit);
@@ -85,18 +144,34 @@ export class KoiPond implements Scene {
     gl.uniform1i(at("uPadCount"), P.pads.length);
     gl.uniform1i(at("uLotus"), P.lotus);
     if (P.pads.length > 0) gl.uniform4fv(at("uPads"), P.pads.flat());
-    gl.uniform1i(at("uRingCount"), f.rings.length);
-    if (f.rings.length > 0) gl.uniform4fv(at("uRings"), f.rings.flat());
 
-    gl.uniform2fv(at("uSpine"), f.aski.spine.flat());
+    const aski = this.#swim(t, P, f.aski.spine);
+    const spine = spineOf(aski, P.len, P.half, SPINE);
+    const eyes = eyesOf(spine, P.len, P.half);
+    // Its rings are laid where it is: its wake, stronger the faster it goes, and a bubble a key.
+    const up = f.aski.depth <= 0.3;
+    const beat = Math.floor(t / WAKE_BEAT);
+    if (up && beat !== Math.floor((this.#laid.at(-1)?.[2] ?? -1) / WAKE_BEAT))
+      this.#laid.push([aski.x, aski.y, t, 0.1 + 0.2 * Math.min(1, aski.speed / (P.len * 2))]);
+    const key = this.#events.keys.at(-1);
+    if (key !== undefined && key > this.#bubbled) {
+      this.#bubbled = key;
+      this.#laid.push([aski.x, aski.y, key, KEY_RING]);
+    }
+    this.#laid = this.#laid.filter((r) => t - r[2] <= RING_LIFE);
+    const rings = [...f.world, ...this.#laid].slice(0, MAX_RINGS);
+    gl.uniform1i(at("uRingCount"), rings.length);
+    if (rings.length > 0) gl.uniform4fv(at("uRings"), rings.flat());
+
+    gl.uniform2fv(at("uSpine"), spine.flat());
     // Aski's fins and tail, then the Cell's (or none, far off).
     gl.uniform4fv(at("uStrokes"), [
-      ...f.aski.strokes.flat(),
+      ...finsOf(spine, aski, P.len, P.half).flat(),
       ...(f.cell?.strokes.flat() ?? new Array(16).fill(-1e4)),
     ]);
     gl.uniform1f(at("uHalf"), f.aski.half);
     gl.uniform1f(at("uDepth"), f.aski.depth);
-    gl.uniform4f(at("uEyes"), ...f.aski.eyes[0]!, ...f.aski.eyes[1]!);
+    gl.uniform4f(at("uEyes"), ...eyes[0]!, ...eyes[1]!);
     gl.uniform1f(at("uBlink"), f.aski.blink ? 1 : 0);
 
     const cell = f.cell;

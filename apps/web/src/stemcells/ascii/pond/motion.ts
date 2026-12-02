@@ -49,7 +49,7 @@ const LOOK = 5;
 const HOME: Spot = [0.5, 0.58];
 /** A ring: how fast it spreads (design cells a second) and how long it lives. */
 export const RING_SPEED = 8.5;
-const RING_LIFE = 3.2;
+export const RING_LIFE = 3.2;
 /** The shader's arrays. */
 export const MAX_RINGS = 32;
 export const MAX_MARKS = 40;
@@ -371,7 +371,11 @@ function blinkingAt(seed: number, t: number): boolean {
 }
 
 /** Eyes either side of a head, a little back from its tip. */
-function eyesOf(S: readonly [number, number][], len: number, half: number): [number, number][] {
+export function eyesOf(
+  S: readonly [number, number][],
+  len: number,
+  half: number,
+): [number, number][] {
   const [hx, hy] = S[0]!,
     [nx, ny] = S[2]!,
     l = Math.hypot(hx - nx, hy - ny) || 1,
@@ -680,13 +684,16 @@ function fireflies(P: Pond, t: number, night: number): Mark[] {
 
 /** x, y (cell widths), when, how strong. */
 export type Ring = readonly [number, number, number, number];
+/** How strong a key's bubble is, and how often a swimming koi lays its wake. */
+export const KEY_RING = 0.32;
+export const WAKE_BEAT = 0.3;
 
 function ringsAt(
   P: Pond,
   e: PondEvents,
   t: number,
   splash: readonly [number, number, number] | null,
-): Ring[] {
+): { readonly rings: Ring[]; readonly world: Ring[] } {
   const rings: Ring[] = [];
   const live = (t0: number) => t >= t0 && t - t0 <= RING_LIFE;
   // What the person did first, as it matters most when the array is full.
@@ -705,11 +712,6 @@ function ringsAt(
   }
   if (e.pebble && live(e.pebble.at))
     rings.push([e.pebble.spot[0] * P.W, e.pebble.spot[1] * P.H, e.pebble.at, 1]);
-  for (const k of e.keys)
-    if (live(k)) {
-      const [x, y] = headAt(P, e, k, k);
-      rings.push([x, y, k, 0.32]);
-    }
   if (splash && live(splash[2])) rings.push([splash[0], splash[1], splash[2], 0.9]);
   // Drops from nowhere, more of them in a shower.
   const SLOT = 1.1;
@@ -726,8 +728,15 @@ function ringsAt(
         0.45 + 0.2 * hash(P.seed, n, 95),
       ]);
   }
-  // Aski's wake, and now and then a kiss at the surface.
-  const BEAT = 0.3;
+  // The rest are Aski's own, where this swim has it: a bubble at its mouth for each key, its wake,
+  // and now and then a kiss at the surface.
+  const world = rings.slice(0, MAX_RINGS);
+  for (const k of e.keys)
+    if (live(k)) {
+      const [x, y] = headAt(P, e, k, k);
+      rings.push([x, y, k, KEY_RING]);
+    }
+  const BEAT = WAKE_BEAT;
   for (let k = Math.floor(t / BEAT); k >= Math.floor((t - 1.8) / BEAT); k--) {
     const t0 = k * BEAT;
     if (t0 > t || depthAt(P, e, t0) > 0.3) continue;
@@ -735,7 +744,7 @@ function ringsAt(
     const kiss = hash(P.seed, k, 81) < 0.03;
     rings.push([x, y, t0, kiss ? 0.7 : 0.15]);
   }
-  return rings.slice(0, MAX_RINGS);
+  return { rings: rings.slice(0, MAX_RINGS), world };
 }
 
 // ── The frame ────────────────────────────────────────────────────────────────
@@ -755,6 +764,8 @@ export interface PondFrame {
   readonly cell: Cell | null;
   readonly marks: readonly Mark[];
   readonly rings: readonly Ring[];
+  /** The rings Aski didn't lay: pebbles, drops, words, a frog. */
+  readonly world: readonly Ring[];
 }
 
 export function pondFrame(t: number, stage: PondStage, e: PondEvents, visit: Visit): PondFrame {
@@ -782,6 +793,6 @@ export function pondFrame(t: number, stage: PondStage, e: PondEvents, visit: Vis
       ...petals(P, t),
       ...fireflies(P, t, night),
     ].slice(0, MAX_MARKS),
-    rings: ringsAt(P, e, t, visitor.splash),
+    ...ringsAt(P, e, t, visitor.splash),
   };
 }

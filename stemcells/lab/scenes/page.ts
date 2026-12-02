@@ -1,20 +1,16 @@
-// The grain scenes' lab page: a stand-in for a new chat (a scene, a headline, a composer) that plays
-// the real scenes (`apps/web/src/stemcells/grain/play.ts`), so a look, a touch or a way out can be
-// seen and recorded without the app. Its query says the scene, the theme, the date and the way out;
-// `window.lab` lets a recorder keep the time and do what a person would.
+// The new chat's scenes' lab page: a stand-in for a new chat that plays the real scenes
+// (`apps/web/src/stemcells/ascii/play.ts`) in a canvas over the whole page, so a tap or a send can
+// be seen and recorded without the app. Its query says the scene, the theme, the hour and the
+// type's size; `window.lab` lets a recorder keep the time and do what a person would.
 
-import type { ExitName } from "../../../apps/web/src/stemcells/grain/exits.ts";
-import {
-  type GrainsPlaying,
-  playGrains,
-  type SceneName,
-} from "../../../apps/web/src/stemcells/grain/play.ts";
+import { play } from "../../../apps/web/src/stemcells/ascii/play.ts";
+import type { SceneName } from "../../../apps/web/src/stemcells/ascii/protocol.ts";
+import { stageLayout } from "../../../apps/web/src/stemcells/ascii/stage.ts";
 
 const query = new URLSearchParams(location.search);
 const scene = (query.get("scene") ?? "pond") as SceneName;
 const light = query.get("theme") === "light";
 const manual = query.has("manual");
-const date = query.get("date");
 const hour = query.get("hour");
 const ground = light ? ([252, 252, 251] as const) : ([10, 10, 11] as const);
 const ink = light ? "#17171a" : "#ececee";
@@ -50,32 +46,28 @@ const said = document.querySelector<HTMLElement>("#said")!;
 const cursor = document.querySelector<HTMLElement>("#cursor")!;
 const label = document.querySelector<HTMLElement>("#label")!;
 
-/** The stage rule the app's scenes stand by (`ascii/stage.ts`). */
-const stageOf = () => {
-  const height = Math.round(Math.min(440, Math.max(220, innerHeight * 0.46)));
-  return { x: 0, y: 0, width: innerWidth, height };
-};
+/** The scene's box, as the app's stage stands it (`ascii/stage.ts`). */
+const stageOf = () => ({ x: 0, y: 0, width: innerWidth, height: stageLayout(innerHeight).scene });
 const lay = () => {
-  const stage = stageOf();
-  surface.style.height = `${stage.height}px`;
-  headline.style.top = `${Math.round(stage.height * 0.88)}px`;
+  const layout = stageLayout(innerHeight);
+  surface.style.height = `${layout.scene}px`;
+  headline.style.top = `${layout.headline}px`;
 };
 lay();
 addEventListener("resize", lay);
 
 let time = 1000;
-const when = new Date(date ?? Date.now());
-if (hour !== null) when.setHours(Math.floor(Number(hour)), (Number(hour) % 1) * 60);
-const playing: GrainsPlaying | null = playGrains(
+const size = Number(query.get("size") ?? 7);
+const playing = play(
   {
-    scene,
+    ink: light ? [23, 23, 26] : [236, 236, 238],
     living: [253, 190, 72],
     tone: [61, 64, 238],
-    ground,
     reduced: false,
-    pitch: Number(query.get("pitch") ?? 3),
+    font: { family: "Menlo, ui-monospace, monospace", size, line: size * (8.5 / 7) },
     seed: Number(query.get("seed") ?? 7),
-    date: when.getTime(),
+    hour: Number(hour ?? 14),
+    scene,
     past: Number(query.get("past") ?? 9),
   },
   {
@@ -100,31 +92,17 @@ const write = (next: string) => {
   hint.style.display = next ? "none" : "";
   playing?.hear({ type: "writing", on: next.trim().length > 0 });
   if (grew) playing?.hear({ type: "key" });
-  playing?.hear({ type: "words", text: next });
 };
-const send = (exit?: ExitName) => {
-  const words = text;
-  said.textContent = words;
-  const mark = document.querySelector<HTMLElement>("#mark")!.getBoundingClientRect();
-  playing?.hear({
-    type: "send",
-    words,
-    target: [mark.left + mark.width / 2, mark.top + mark.height / 2],
-    ...(exit ? { exit } : {}),
-  });
+const send = () => {
+  said.textContent = text;
+  playing?.hear({ type: "send", words: text, tone: null });
   write("");
 };
 
 if (!manual) {
-  surface.addEventListener("pointermove", (e) =>
-    playing?.hear({ type: "pointer", at: [e.clientX, e.clientY] }),
-  );
-  surface.addEventListener("pointerleave", () => playing?.hear({ type: "pointer", at: null }));
-  surface.addEventListener("pointerdown", (e) =>
-    playing?.hear({ type: "press", at: [e.clientX, e.clientY] }),
-  );
+  surface.addEventListener("pointerdown", (e) => playing?.press(e.clientX, e.clientY));
   addEventListener("keydown", (e) => {
-    if (e.key === "Enter") send((query.get("exit") as ExitName | null) ?? undefined);
+    if (e.key === "Enter") send();
     else if (e.key === "Backspace") write(text.slice(0, -1));
     else if (e.key.length === 1) write(text + e.key);
   });
@@ -136,7 +114,8 @@ declare global {
       /** Draws the scene at a time of the recorder's own, in seconds from the start. */
       frame: (seconds: number) => void;
       write: (text: string) => void;
-      send: (exit?: ExitName) => void;
+      send: () => void;
+      /** Shows a pointer at a place, or none. */
       pointer: (at: readonly [number, number] | null) => void;
       press: (at: readonly [number, number]) => void;
       scene: (name: SceneName) => void;
@@ -148,7 +127,7 @@ declare global {
 window.lab = {
   frame: (seconds) => {
     time = 1000 + seconds;
-    playing?.frame(time);
+    playing?.draw();
   },
   write,
   send,
@@ -159,11 +138,10 @@ window.lab = {
       cursor.style.top = `${at[1]}px`;
     }
     cursor.style.transform = "";
-    playing?.hear({ type: "pointer", at });
   },
   press: (at) => {
     cursor.style.transform = "scale(0.6)";
-    playing?.hear({ type: "press", at });
+    playing?.press(at[0], at[1]);
   },
   label: (text) => {
     label.textContent = text;

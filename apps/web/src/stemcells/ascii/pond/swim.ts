@@ -1,6 +1,9 @@
-// How a koi gets somewhere: it swims. It has a heading it can only turn so fast and a pace it
-// gathers and loses, so when it is called it turns, darts and glides in on a curve, and its body
-// lies along the water it actually swam. Pure: the same steps give the same swim.
+// How a koi gets somewhere: it swims. `motion.ts` says where Aski means to be; this is the koi
+// that goes there. It has a heading it can only turn so fast and a pace it gathers and loses, so
+// when it is called it turns, darts and glides in on a curve, and its body lies along the water
+// it actually swam. Pure: the same steps give the same swim.
+
+import type { Stroke } from "./motion.ts";
 
 export interface Swimmer {
   x: number;
@@ -24,6 +27,8 @@ export const SWIM = {
   dart: 2.6,
   /** Radians a second it can turn at a cruise; called, it turns harder. */
   turn: 2.3,
+  /** Its tightest turn's radius, in its own lengths. */
+  tightest: 0.55,
 } as const;
 
 const TRAIL_STEP = 0.25;
@@ -63,7 +68,9 @@ export function swims(
   // Quick to gather pace, slow to lose it: a dart, then a glide.
   s.speed += (want - s.speed) * (1 - Math.exp(-dt * (want > s.speed ? 3.4 : 1.3)));
   if (far > 1e-3) {
-    const hardest = SWIM.turn * (1 + 0.8 * urgency);
+    // It can't turn on the spot: the slower it goes, the wider its turn, never tighter than its
+    // own body would bend to.
+    const hardest = Math.min(SWIM.turn * (1 + 0.8 * urgency), s.speed / (len * SWIM.tightest));
     const wanted = Math.max(-hardest, Math.min(hardest, turnTo(s.heading, Math.atan2(dy, dx)) * 4));
     s.turning += (wanted - s.turning) * (1 - Math.exp(-dt * 7));
   }
@@ -130,9 +137,6 @@ export function spineOf(s: Swimmer, len: number, half: number, points: number): 
   });
 }
 
-/** A line from (ax, ay) to (bx, by): a fin or a lobe of the tail. */
-export type Stroke = [number, number, number, number];
-
 /**
  * Its fins and tail off its spine: a paddle either side behind the head, sculling out of step and
  * swept back as it speeds, and a forked tail the body's swing carries.
@@ -172,24 +176,4 @@ export function finsOf(
     return [base[0], base[1], base[0] + dx * len * 0.22, base[1] + dy * len * 0.22];
   });
   return [...fins, ...lobes];
-}
-
-/** Eyes either side of a head, a little back from its tip. */
-export function eyesOf(
-  S: readonly [number, number][],
-  len: number,
-  half: number,
-): [number, number][] {
-  const [hx, hy] = S[0]!,
-    [nx, ny] = S[2]!,
-    l = Math.hypot(hx - nx, hy - ny) || 1,
-    ux = (hx - nx) / l,
-    uy = (hy - ny) / l;
-  const bx = hx - ux * len * 0.08,
-    by = hy - uy * len * 0.08,
-    w = half * 0.58;
-  return [
-    [bx - uy * w, by + ux * w],
-    [bx + uy * w, by - ux * w],
-  ];
 }

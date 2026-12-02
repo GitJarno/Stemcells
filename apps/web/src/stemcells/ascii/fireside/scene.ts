@@ -6,6 +6,7 @@ import type { Rgb } from "../protocol.ts";
 import {
   type FireEvents,
   fireFrame,
+  CAUGHT,
   MAX_MARKS,
   NO_EVENTS,
   pokes,
@@ -25,6 +26,8 @@ const unit = (c: Rgb) => [c[0] / 255, c[1] / 255, c[2] / 255] as const;
 
 export class Fireside implements Scene {
   readonly cell = FIRE_CELL;
+  /** The words catch, and the fire's heat takes the rest up with them. */
+  readonly exit = { name: "updraft", after: CAUGHT } as const;
   #events: FireEvents = NO_EVENTS;
   #colours: FireColours;
   readonly #seed: number;
@@ -32,6 +35,7 @@ export class Fireside implements Scene {
   /** The last frame's stage, to tell a tap on Aski from a poke at the fire. */
   #lastAski: { readonly lobes: readonly (readonly [number, number, number])[] } | null = null;
   #lastStage: { readonly W: number; readonly H: number } | null = null;
+  #hearth: readonly [number, number] = [0.5, 0.8];
 
   constructor(colours: FireColours, seed: number, past: number) {
     this.#colours = colours;
@@ -77,11 +81,17 @@ export class Fireside implements Scene {
     this.#events = sends(this.#events, t, words);
   }
 
+  /** The fire's foot, as shares of the stage: its heat spreads from there. */
+  heart(): readonly [number, number] {
+    return this.#hearth;
+  }
+
   readonly uniforms: Scene["uniforms"] = (gl, program, t, grid) => {
     const at = (name: string) => gl.getUniformLocation(program, name);
     const f = fireFrame(t, grid, this.#events, { seed: this.#seed, past: this.#past });
     const F = f.fireside;
     this.#lastStage = F;
+    this.#hearth = [F.fire[0] / F.W, (F.fire[1] - F.flame * 0.25) / F.H];
     this.#lastAski = f.aski;
     const { ink, living } = this.#colours;
     gl.uniform3fv(at("uInk"), unit(ink));

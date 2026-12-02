@@ -120,7 +120,8 @@ export function firesideOf(stage: FireStage): Fireside {
   const W = stage.cols,
     H = stage.rows * stage.aspect;
   const u = Math.min(H * 1.15, W / 1.65);
-  const ground = H * 0.86;
+  // High enough that the stones and the lit ground end in clear air above the headline (`stage.ts`).
+  const ground = H * 0.78;
   const fx = W / 2;
   const logR = u * 0.028;
   const ring = { rx: u * 0.27, ry: u * 0.06 };
@@ -509,6 +510,8 @@ export interface FireFrame {
 
 /** How long a send's words take to become a star: past it, all of them have reached it. */
 export const SETTLED = SEND.catches + SEND.spread + SEND.settles;
+/** When the whole line of sent words has caught, in seconds after the send. */
+export const CAUGHT = SEND.catches + SEND.spread;
 
 export function fireFrame(
   t: number,

@@ -188,14 +188,14 @@ void cell(ivec2 at, out int code, out vec4 colour) {
     }
   }
 
-  // The ground: a line lit near the fire that fades to nothing in the dark, a few blades, the
-  // ashes' glow inside the stones.
+  // The ground: a line lit near the fire that fades to nothing in the dark, a few blades just
+  // under it and no farther, the ashes' glow inside the stones.
   float below = p.y - uGround;
   if (abs(below) < uAspect * 0.5) {
     float n = noise(vec2(p.x * 0.45, uSeed));
     code = n > 0.72 ? ${ch(",")} : n > 0.62 ? ${ch(".")} : ${ch("_")};
     colour = vec4(mix(uInk, flameColour(), 0.55 * min(light, 1.0)), inked(0.04 + 0.42 * light));
-  } else if (below > 0.0 && seed < 0.09 + 0.25 * light) {
+  } else if (below > 0.0 && below < uU * 0.07 && seed < 0.09 + 0.25 * light) {
     code = seed < 0.03 ? ${ch("'")} : seed < 0.06 ? ${ch(",")} : ${ch(".")};
     colour = vec4(mix(uInk, flameColour(), 0.6 * min(light, 1.0)), inked(0.03 + 0.3 * light));
   }
