@@ -33,6 +33,7 @@ import { statusOfShell, type CellStatus } from "./status";
 
 export { isElectron } from "../../env";
 
+export { SidebarHostPressureWarning } from "../../components/sidebar/SidebarHostPressureWarning";
 export { SidebarUpdatePill } from "../../components/sidebar/SidebarUpdatePill";
 export { formatDuration };
 
