@@ -61,6 +61,7 @@ import {
   isElectron,
   openAddProject,
   openSearch,
+  SidebarHostPressureWarning,
   SidebarUpdatePill,
   useRailProjects,
   useShortcutLabel,
@@ -361,6 +362,10 @@ export function Cells() {
           standings={cells === null ? NO_STANDINGS : standingsOf(cells, shelves.asleep)}
           environmentId={environmentId}
         />
+        {/* T3's memory and overload warning; low disk is the Machines capsule's. */}
+        <div data-cells-load="">
+          <SidebarHostPressureWarning />
+        </div>
         <UpdateBanner />
         <div data-cells-foot="">
           {/* Beside the banner the pill would say the same updates twice. */}

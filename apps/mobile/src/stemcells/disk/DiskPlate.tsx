@@ -1,5 +1,5 @@
 import * as Haptics from "expo-haptics";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { View, type ViewStyle } from "react-native";
 import Animated from "react-native-reanimated";
 import { useResolveClassNames } from "uniwind";
@@ -53,6 +53,8 @@ export function DiskFoot() {
   // Where T3's own notice stands, over the stages' pill (`line/UndoLine.tsx`).
   const { style } = useOverKeyboard(usePillFoot());
   const machines = useConnected();
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The cards leave with the home (a search shows T3's own): give their room back, or T3's notice stands over cards that are gone.
+  useEffect(() => () => setFootRoom(0), []);
   return (
     <Animated.View
       className="absolute inset-x-0"

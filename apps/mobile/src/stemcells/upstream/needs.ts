@@ -18,7 +18,6 @@ import {
   type EnvironmentId,
 } from "@t3tools/contracts";
 
-import { useThreadUndoNotice } from "../../features/home/thread-undo-notice";
 import { requestThreadMessageJump } from "../../features/threads/threadMessageJump";
 import { scopedThreadKey } from "../../lib/scopedEntities";
 import { uuidv4 } from "../../lib/uuid";
@@ -32,20 +31,11 @@ import { askMachine } from "./machines";
 export { Toast } from "../../components/ui/Toast";
 export * as Dialog from "../../components/ui/Dialog";
 export { dismissThreadUndoNotice } from "../../features/home/thread-undo-notice";
+// T3's undo notice as its own slot reads it: none for a Sleep or a Snooze.
+export { useThreadUndoNotice as useShownThreadUndoNotice } from "./substitutes/thread-undo-notice";
 export { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 export { relativeTime } from "../../lib/time";
 export { useDeviceType } from "../../native/native-layout-metrics";
-
-/**
- * T3's undo notice, but none for a Sleep or a Snooze: those act at
- * once, and their notice lapses unseen.
- */
-export function useShownThreadUndoNotice() {
-  const notice = useThreadUndoNotice();
-  return notice === null || notice.action === "Settled" || notice.action === "Snoozed"
-    ? null
-    : notice;
-}
 
 export type CommandOutcome = { readonly ok: true } | { readonly ok: false; readonly why: string };
 
