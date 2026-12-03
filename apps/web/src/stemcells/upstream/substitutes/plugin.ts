@@ -71,6 +71,8 @@ export const SUBSTITUTES: Readonly<Record<string, string>> = {
   "apps/web/src/components/sidebar/DesktopUpdateStatusIcon.tsx": "DesktopUpdateStatusIcon.tsx",
   // Picking an update track sets it for Stemcells' own source; npm is never asked about T3's.
   "apps/web/src/components/settings/UpdateTrackSwitchDialog.tsx": "UpdateTrackSwitchDialog.tsx",
+  // npm is never asked about T3's release, by the track switch or Update Everything.
+  "apps/web/src/state/npmRelease.ts": "npmRelease.ts",
   // A new chat never starts on Aski's provider instance, nor in its no-project.
   "apps/web/src/lib/chatThreadActions.ts": "chatThreadActions.ts",
   // A send from the new Cell past the last tab waits for its project file's workspace default.
@@ -164,6 +166,8 @@ export const UPSTREAM_TESTS_OF_UPSTREAM: ReadonlyArray<string> = [
   "apps/web/src/components/GitHubStarPrompt.test.ts",
   // The settle and snooze undo our substitute lets go as each lands.
   "apps/web/src/hooks/useThreadActions.undo.test.ts",
+  // The npm lookup our substitute never makes.
+  "apps/web/src/state/npmRelease.test.ts",
 ];
 
 /**

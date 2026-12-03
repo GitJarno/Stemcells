@@ -27,7 +27,7 @@ export function useLowDrive(picked: ReadonlyArray<string>): "soon" | "now" | nul
         environmentId,
         snapshot === undefined
           ? undefined
-          : snapshot?.diskFreeBytes === undefined || snapshot.diskTotalBytes === undefined
+          : snapshot?.diskFreeBytes == null || snapshot.diskTotalBytes == null
             ? null
             : {
                 free: snapshot.diskFreeBytes,

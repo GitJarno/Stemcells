@@ -3,12 +3,20 @@
 // Asleep's rows are, its light behind it. T3's row hands control here
 // (`features/threads/thread-list-v2-items.tsx`).
 
-import { type ReactNode, use, useEffect } from "react";
+import {
+  cloneElement,
+  type ComponentProps,
+  type ReactElement,
+  type ReactNode,
+  use,
+  useEffect,
+} from "react";
 import { Pressable, View, type ViewStyle } from "react-native";
 import { useAnimatedRef, useReducedMotion } from "react-native-reanimated";
 import { useResolveClassNames } from "uniwind";
 
 import { AskiFigure } from "../aski/AskiFigure";
+import { type Failure, useFailureWords } from "../disk/FailureWords";
 import { useIsAskiChat } from "../aski/useAskiChat";
 import { formingFrom } from "../cell/forming";
 import { bodyLift, cellNameOf, clockSeconds } from "../cell/kit";
@@ -98,27 +106,21 @@ function Figure(props: { readonly thread: EnvironmentThreadShell; readonly point
 
 const LIFTED: ViewStyle = { opacity: 0 };
 
-/** A card's marks: its machine and pull request in its bottom right, its project before its title. */
+/** What a card's marks read of T3's row content (`ThreadRowItemContent`): its machine and pull request. */
 export interface CardMarks {
-  readonly machine: EnvironmentMachineKind | null;
-  readonly machineLabel: string | null;
+  readonly environmentLabel: string | null;
+  readonly environmentMachine?: EnvironmentMachineKind | undefined;
   readonly pr: ThreadPrPresentation | null;
-  readonly prLabel: string | null;
-  readonly onOpenPullRequests: () => void;
-  readonly project: EnvironmentProject | null;
+  readonly pullRequestAction?: { readonly label: string; readonly onPress: () => void } | null;
 }
+
+/** The machine a card marks: only one the row names. */
+const machineOf = (marks: CardMarks) =>
+  marks.environmentLabel ? (marks.environmentMachine ?? null) : null;
 
 /** Whether T3's list draws its shelves' headers: not on the home's tabs, which are the shelves. */
 export function useShelfHeadersShown(): boolean {
   return use(HomeStageContext) === null;
-}
-
-/**
- * Whether a card says nothing at its top right: one on Awake, whose light says how its Cell is
- * and whose own time says since when (`AwakeRow`), so T3's "Working 5m" would say it twice.
- */
-export function useSaysNothing(_status: string): boolean {
-  return awakeRows(use(HomeStageContext));
 }
 
 /**
@@ -135,7 +137,8 @@ export function CellBesideRow(props: {
   const awake = awakeRows(use(HomeStageContext));
   if (awake) return <AwakeRow thread={props.thread}>{props.children}</AwakeRow>;
   if (props.sidebar) return props.children;
-  const { machine, pr } = props.marks;
+  const { pr, pullRequestAction } = props.marks;
+  const machine = machineOf(props.marks);
   return (
     <View className="flex-row items-stretch gap-3">
       <View className="w-[52px] items-center">
@@ -154,7 +157,7 @@ export function CellBesideRow(props: {
         <View className="absolute bottom-0.5 right-0 flex-row items-center gap-1.5">
           {machine ? (
             <SymbolView
-              accessibilityLabel={props.marks.machineLabel ?? undefined}
+              accessibilityLabel={props.marks.environmentLabel ?? undefined}
               name={ENVIRONMENT_MACHINE_SYMBOLS[machine]}
               size={MARK}
               tintColorClassName="accent-icon-muted"
@@ -164,9 +167,9 @@ export function CellBesideRow(props: {
           {pr ? (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={props.marks.prLabel ?? undefined}
+              accessibilityLabel={pullRequestAction?.label}
               hitSlop={10}
-              onPress={props.marks.onOpenPullRequests}
+              onPress={pullRequestAction?.onPress}
               // The row's long-press menu must not also open the pull request on release.
               onLongPress={() => undefined}
               style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
@@ -305,42 +308,125 @@ function tintOf(pr: ThreadPrPresentation) {
 
 /** The width the marks take: each mark is a fixed size, so the title knows it before layout. */
 function marksWidth(marks: CardMarks) {
-  const widths = [marks.machine ? MARK : 0, marks.pr ? MARK : 0].filter((width) => width > 0);
+  const widths = [machineOf(marks) ? MARK : 0, marks.pr ? MARK : 0].filter((width) => width > 0);
   return widths.reduce((sum, width) => sum + width, 0) + MARK_GAP * Math.max(widths.length - 1, 0);
 }
 
-const NOTHING: ViewStyle = {};
-const HIDDEN: ViewStyle = { display: "none" };
+/** What T3's row lines (`ThreadRowLines`) are handed, as far as a card beside a Cell reads them. */
+interface RowLines {
+  readonly content: CardMarks & {
+    readonly title: string;
+    readonly titleClassName: string;
+    readonly timeLabel: string;
+    readonly metrics: {
+      readonly titleLineHeight: number;
+      readonly onTitleTextLayout?: ComponentProps<typeof AppText>["onTextLayout"];
+    };
+    readonly tone: { readonly time: string };
+  };
+  readonly error?: { readonly text: string; readonly className: string } | null;
+  readonly status?: ReactNode;
+  readonly topTrailing?: ReactNode;
+  readonly belowTitle?: ReactNode;
+}
 
 /**
- * How T3's card lays out beside a Cell, two lines at most: its project's mark leads the title
- * (`lead`, its room in the text; `mark`, the mark over it), and the time keeps the width of the
- * marks under it, so the title's second line never runs beneath them. A failed chat's error takes the second line, and the title one. On Awake,
- * one line: the faint mark and the title, as Asleep's rows are.
+ * A card's lines: the row hands T3's (`ThreadRowLines`, as it draws them) to `lines`, which
+ * hands back ours beside a Cell (`CardLines`), and elsewhere T3's, a failure in the disk's words.
  */
-export function useCardLines(card: boolean, sidebar: boolean, error: boolean, marks: CardMarks) {
+export function useCardLines(props: {
+  readonly card: boolean;
+  readonly sidebar: boolean;
+  readonly thread: EnvironmentThreadShell;
+  readonly status: string;
+  readonly project: EnvironmentProject | null;
+}) {
   const awake = awakeRows(use(HomeStageContext));
-  const beside = card && (!sidebar || awake);
-  const { project } = marks;
-  if (!beside)
-    return { beside, titleLines: 2, trailing: NOTHING, meta: NOTHING, lead: null, mark: null };
-  const lead = project ? <TitleSpace /> : null;
-  if (awake) {
-    const mark = project ? <TitleMark project={project} faint /> : null;
-    // A failed Cell keeps its error under the title: the one thing a light can't say.
-    const meta = error ? { paddingLeft: 0, paddingRight: 0 } : HIDDEN;
-    return { beside, titleLines: 1, trailing: NOTHING, meta, lead, mark };
-  }
-  const width = marksWidth(marks);
-  return {
-    beside,
-    titleLines: error ? 1 : 2,
-    trailing: { minWidth: width, justifyContent: "flex-end" } satisfies ViewStyle,
-    // The project's mark leads the title's first line, so nothing stands in front of it to inset past.
-    meta: error ? { paddingLeft: 0, paddingRight: width + MARK_GAP } : HIDDEN,
-    lead,
-    mark: project ? <TitleMark project={project} /> : null,
+  const beside = props.card && (!props.sidebar || awake);
+  const { thread, project } = props;
+  const failure: Failure = {
+    failed: props.status === "failed",
+    environmentId: thread.environmentId,
+    runId: thread.latestRun?.runId ?? thread.id,
   };
+  return (upstream: ReactElement<RowLines>) =>
+    beside ? (
+      <CardLines {...upstream.props} awake={awake} project={project} failure={failure} />
+    ) : (
+      <FailureLines upstream={upstream} failure={failure} />
+    );
+}
+
+/** T3's row lines, a failure saying the disk's words while its machine is full. */
+function FailureLines(props: {
+  readonly upstream: ReactElement<RowLines>;
+  readonly failure: Failure;
+}) {
+  const { error } = props.upstream.props;
+  const words = useFailureWords(props.failure, error?.text ?? "");
+  return error
+    ? cloneElement(props.upstream, { error: { ...error, text: words } })
+    : props.upstream;
+}
+
+/**
+ * T3's card beside a Cell: its project's mark leads the title, the time keeps the marks' width so
+ * a second line never runs beneath them, and an error takes the second line. On Awake one line and
+ * nothing at its top right: its light and its own time say how it is (`AwakeRow`).
+ */
+function CardLines(
+  props: RowLines & {
+    readonly awake: boolean;
+    readonly project: EnvironmentProject | null;
+    readonly failure: Failure;
+  },
+) {
+  const { content, error, awake, project } = props;
+  const words = useFailureWords(props.failure, error?.text ?? "");
+  const width = marksWidth(content);
+  return (
+    <>
+      <View className="flex-row items-start gap-2">
+        <AppText
+          className={`flex-1 ${content.titleClassName}`}
+          numberOfLines={awake || error ? 1 : 2}
+          onTextLayout={content.metrics.onTitleTextLayout}
+        >
+          {project ? <TitleSpace /> : null}
+          {content.title}
+        </AppText>
+        {project ? <TitleMark project={project} faint={awake} /> : null}
+        <View
+          className="flex-row items-center gap-1.5"
+          style={[
+            { minHeight: content.metrics.titleLineHeight },
+            awake ? undefined : { minWidth: width, justifyContent: "flex-end" },
+          ]}
+        >
+          {props.topTrailing}
+          {awake
+            ? null
+            : (props.status ?? (
+                <AppText className={`text-xs tabular-nums ${content.tone.time}`}>
+                  {content.timeLabel}
+                </AppText>
+              ))}
+        </View>
+      </View>
+      {props.belowTitle ? <View className="mt-1">{props.belowTitle}</View> : null}
+      {error ? (
+        // The project's mark leads the title's first line, so nothing stands in front of it to inset past.
+        <View
+          className="mt-1 flex-row items-center gap-2"
+          style={{ paddingRight: awake ? 0 : width + MARK_GAP }}
+        >
+          <AppText className={`flex-1 text-xs ${error.className}`} numberOfLines={1}>
+            {words}
+          </AppText>
+        </View>
+      ) : null}
+    </>
+  );
 }
 
 /** A slim row's Cell, standing as tall as an awake row on the home's tabs; none in the iPad's and the Duo's sidebar, whose slim rows stay T3's. */

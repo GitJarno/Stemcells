@@ -21,6 +21,7 @@ import {
   type TurnTokenUsage,
 } from "@t3tools/contracts";
 import * as DateTime from "effect/DateTime";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 
@@ -30,7 +31,10 @@ import { spendByThread } from "../spend/spend.ts";
 import { costOf, readSpendRows, type Pricing } from "./spend.ts";
 
 const layerTest = Layer.mergeAll(
-  ProjectionStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemory)),
+  ProjectionStore.layer.pipe(
+    Layer.provide(NodeCrypto.layerDigest),
+    Layer.provideMerge(SqlitePersistence.layerMemory),
+  ),
   SqlitePersistence.layerMemory,
 );
 const instanceId = ProviderInstanceId.make("claudeAgent");

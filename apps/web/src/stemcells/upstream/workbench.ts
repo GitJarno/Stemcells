@@ -175,6 +175,8 @@ export function surfaceName(
       return thread.lineage.sideChat === true
         ? thread.title
         : formatSubagentDisplayTitle(thread.title);
+    case "workflow-run":
+      return surface.title;
     case "linked-thread":
       return linkedThreadTitle(surface, `${CELL.one} on ${surface.label}`);
     case "preview":

@@ -33,6 +33,8 @@ export const CELL_TOOL_LABELS: Readonly<Record<string, ToolLabels>> = {
   t3_thread_transfer: ["Use", "Using", "Used", "a Cell's transfers"],
   t3_thread_organize: ["Organize", "Organizing", "Organized", "a Cell"],
   t3_thread_update: ["Update", "Updating", "Updated", "a Cell's details"],
+  t3_thread_handoff: ["Ask", "Asking", "Asked", "to move this Cell to another environment"],
+  t3_thread_import: ["Import", "Importing", "Imported", "a Cell from another environment"],
   t3_worktree_handoff: ["Hand off", "Handing off", "Handed off", "this Cell to a git worktree"],
   t3_worktree_status: ["Get", "Getting", "Got", "this Cell's worktree status"],
 };

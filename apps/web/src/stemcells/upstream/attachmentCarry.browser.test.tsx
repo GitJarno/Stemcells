@@ -94,6 +94,7 @@ function Composer(props: { image: ComposerImageAttachment }) {
       onExpandImage={() => {}}
       onFileOpen={() => {}}
       onRemoveImage={() => {}}
+      onSaveImageEdit={async () => null}
       onRemoveFile={() => {}}
     />
   );

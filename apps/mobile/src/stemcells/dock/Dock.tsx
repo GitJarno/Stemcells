@@ -2,7 +2,7 @@
 // composer's top right edge, so it rises as the composer grows and with the keyboard. Right to
 // left: Aski's button where it floats, the jump to the end, then the pills, which fold to icon
 // and count when the row runs long (`geometry.ts`).
-import { Plural, T, useGT, Var } from "gt-react-native";
+import { part, Plural, plural, T, useGT, Var } from "gt-react-native";
 import { type ComponentProps, Fragment, type ReactNode, useRef, useState } from "react";
 import { type LayoutChangeEvent, Pressable, View } from "react-native";
 import Animated, {
@@ -259,7 +259,7 @@ function JumpToEnd(props: { readonly onPress: () => void; readonly cap: Cap }) {
   return (
     <Press
       cap={props.cap}
-      accessibilityLabel={gt("Scroll to end")}
+      accessibilityLabel={gt`Scroll to end`}
       onPressIn={() => {
         pressedIn.current = true;
         props.onPress();
@@ -342,21 +342,16 @@ function DevicesPill(props: {
           props.count
         ) : (
           <T>
-            <Plural
-              n={props.count}
-              singular="One device open"
-              other={
-                <>
-                  <Var>{props.count}</Var> devices open
-                </>
-              }
-            />
+            <Plural n={props.count} one="One device open">
+              <Var>{props.count}</Var> devices open
+            </Plural>
           </T>
         )
       }
-      accessibilityLabel={gt("{count, plural, =1 {View device} other {View {count} devices}}", {
-        count: props.count,
-      })}
+      accessibilityLabel={gt`${plural(
+        { count: props.count },
+        { one: part`View device`, other: part`View ${{ count: props.count }} devices` },
+      )}`}
       accessibilityHint={DOCK.devicesHint}
       onPress={props.onPress}
     />
@@ -381,22 +376,16 @@ function BrowserPill(props: {
           props.count
         ) : (
           <T>
-            <Plural
-              n={props.count}
-              singular="One tab open"
-              other={
-                <>
-                  <Var>{props.count}</Var> tabs open
-                </>
-              }
-            />
+            <Plural n={props.count} one="One tab open">
+              <Var>{props.count}</Var> tabs open
+            </Plural>
           </T>
         )
       }
-      accessibilityLabel={gt(
-        "{count, plural, =1 {View browser} other {View {count} browser tabs}}",
+      accessibilityLabel={gt`${plural(
         { count: props.count },
-      )}
+        { one: part`View browser`, other: part`View ${{ count: props.count }} browser tabs` },
+      )}`}
       accessibilityHint={DOCK.browserHint}
       // Beside the chat where the screen has a column for it, as the browser's own button.
       onPress={() => {
@@ -434,15 +423,9 @@ function QueuePill(props: {
     <CountPill
       cap={props.cap}
       icon="list.number"
-      label={
-        props.fold
-          ? props.count
-          : gt("{count, plural, other {{count} queued}}", { count: props.count })
-      }
-      accessibilityLabel={gt("{count, plural, other {Open queue, {count} messages}}", {
-        count: props.count,
-      })}
-      accessibilityHint={gt("Opens queued messages to send now, edit, or remove")}
+      label={props.fold ? props.count : gt`${{ count: props.count }} queued`}
+      accessibilityLabel={gt`Open queue, ${{ count: props.count }} messages`}
+      accessibilityHint={gt`Opens queued messages to send now, edit, or remove`}
       onPress={props.onPress}
     />
   );
@@ -467,7 +450,7 @@ function StatusPill(props: {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={extension.label}
-        accessibilityHint={gt("Shows the full Pi status")}
+        accessibilityHint={gt`Shows the full Pi status`}
         onPress={extension.onPress}
         hitSlop={{ top: cap.slop, bottom: cap.slop }}
         className="shrink flex-row items-center px-3 active:opacity-70"

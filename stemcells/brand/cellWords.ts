@@ -29,7 +29,7 @@ export interface KeptThread {
 
 export const KEPT_THREADS: ReadonlyArray<KeptThread> = [
   {
-    words: "Thread ID: `{feedbackId}`",
+    words: "Feedback sent to OpenAI.\n\nThread ID: `",
     why: "the id OpenAI's feedback form asks for, which Codex calls its thread's",
   },
 ];
@@ -169,7 +169,7 @@ export function cellMessage(message: string): string {
   return applied(message, matchesIn(message, icuText(message)));
 }
 
-/** Plain text (a `<T>`'s) with Cell for thread. */
+/** Plain text (a message's run of text, or a `<T>`'s) with Cell for thread. */
 export function cellPlain(text: string): string {
   return applied(text, matchesIn(text));
 }
@@ -183,17 +183,22 @@ interface Piece {
 }
 
 export interface SourceMessage {
-  /** ICU (`gt`, `msg`), or a `<T>`'s text, whose runs are each plain text. */
-  readonly icu: boolean;
+  /** Its runs of plain text, each read alone: a template's strings, a branch's, a `<T>`'s text. */
   readonly pieces: ReadonlyArray<Piece>;
 }
 
-const MESSAGE_CALLS = new Set(["gt", "msg"]);
+/** A tagged template with one of these tags, or with `gt({ … })` or `msg({ … })`, is a message. */
+const MESSAGE_TAGS = new Set(["gt", "msg", "part"]);
+const OPTIONS_TAGS = new Set(["gt", "msg"]);
+const MSG = new Set(["msg"]);
+/** A message's choice of branches: a string branch is its text. */
+const CHOICES = new Set(["plural", "select", "ordinal"]);
 /** GT's variables inside a `<T>`: what they hold isn't the message's text. */
-const VARIABLES = new Set(["Var", "Num", "Currency", "DateTime", "RelativeTime", "Derive"]);
+const VARIABLES = new Set(["Var", "N", "Num", "Currency", "DateTime", "RelativeTime", "Derive"]);
 const CONTROL_PROPS: Readonly<Record<string, ReadonlySet<string>>> = {
-  Plural: new Set(["n", "locales"]),
-  Branch: new Set(["branch"]),
+  Plural: new Set(["n"]),
+  Ordinal: new Set(["n"]),
+  Select: new Set(["value"]),
 };
 /** What GT's `<T>` translates of an element's props (`HTML_CONTENT_PROPS`). */
 const CONTENT_PROPS = new Set([
@@ -213,6 +218,26 @@ type Node = { readonly type: string; readonly start: number; readonly end: numbe
 
 const isNode = (value: unknown): value is Node =>
   typeof value === "object" && value !== null && typeof (value as Node).type === "string";
+
+/** GT's name for a name in a file: what it imports as another (`part as gtPart`), or itself. */
+type GtName = (local: string) => string;
+
+function gtNames(program: Node): GtName {
+  const names = new Map<string, string>();
+  for (const statement of program.body as unknown[]) {
+    if (!isNode(statement) || statement.type !== "ImportDeclaration") continue;
+    if (!/^(?:gt-|@generaltranslation\/)/.test(String((statement.source as Node).value))) continue;
+    for (const specifier of statement.specifiers as unknown[]) {
+      if (!isNode(specifier) || specifier.type !== "ImportSpecifier") continue;
+      const imported = specifier.imported as Node;
+      names.set(String((specifier.local as Node).name), String(imported.name ?? imported.value));
+    }
+  }
+  return (local) => names.get(local) ?? local;
+}
+
+const isNamed = (gtName: GtName, node: unknown, names: ReadonlySet<string>): boolean =>
+  isNode(node) && node.type === "Identifier" && names.has(gtName(String(node.name)));
 
 /** Where each character of a JS string's value starts in `code`, its raw text running from `start`. */
 function stringOffsets(code: string, start: number, end: number): number[] {
@@ -242,6 +267,17 @@ function stringOffsets(code: string, start: number, end: number): number[] {
   return offsets;
 }
 
+/** A template's string as a piece; null where its raw text isn't where oxc's span says. */
+function quasiPiece(code: string, quasi: unknown): Piece | null {
+  if (!isNode(quasi)) return null;
+  const { raw, cooked } = quasi.value as { raw: string; cooked?: string | null };
+  // oxc's span holds the string's delimiters: a backtick or a `}` before it.
+  const start = quasi.start + 1;
+  if (typeof cooked !== "string" || code.slice(start, start + raw.length) !== raw) return null;
+  const offsets = stringOffsets(code, start, start + raw.length);
+  return offsets.length === cooked.length ? { value: cooked, offsets } : null;
+}
+
 /** A string literal or a template with no expressions, as a piece; null for anything else. */
 function stringPiece(code: string, node: unknown): Piece | null {
   if (!isNode(node)) return null;
@@ -250,25 +286,27 @@ function stringPiece(code: string, node: unknown): Piece | null {
     return offsets.length === node.value.length ? { value: node.value, offsets } : null;
   }
   if (node.type === "TemplateLiteral" && (node.expressions as unknown[]).length === 0) {
-    const [quasi] = node.quasis as Node[];
-    const cooked = (quasi?.value as { cooked?: string } | undefined)?.cooked;
-    if (quasi === undefined || typeof cooked !== "string") return null;
-    // The template's span holds its backticks.
-    const offsets = stringOffsets(code, node.start + 1, node.end - 1);
-    return offsets.length === cooked.length ? { value: cooked, offsets } : null;
+    return quasiPiece(code, (node.quasis as unknown[])[0]);
   }
   return null;
 }
 
-/** A call's message: one string, or strings joined by `+`. */
-function callPieces(code: string, node: unknown): Piece[] | null {
-  if (isNode(node) && node.type === "BinaryExpression" && node.operator === "+") {
-    const left = callPieces(code, node.left);
-    const right = callPieces(code, node.right);
-    return left === null || right === null ? null : [...left, ...right];
-  }
-  const piece = stringPiece(code, node);
-  return piece === null ? null : [piece];
+/** A tagged template's text: its strings, and each string branch of a choice in its holes. */
+function templatePieces(code: string, template: Node, gtName: GtName): Piece[] {
+  const branches = (template.expressions as unknown[]).flatMap((hole) => {
+    if (!isNode(hole) || hole.type !== "CallExpression" || !isNamed(gtName, hole.callee, CHOICES)) {
+      return [];
+    }
+    const options = (hole.arguments as unknown[])[1];
+    if (!isNode(options) || options.type !== "ObjectExpression") return [];
+    return (options.properties as unknown[]).map((property) =>
+      isNode(property) && property.type === "Property" ? stringPiece(code, property.value) : null,
+    );
+  });
+  return [
+    ...(template.quasis as unknown[]).map((quasi) => quasiPiece(code, quasi)),
+    ...branches,
+  ].filter((piece) => piece !== null);
 }
 
 const range = (start: number, length: number) => Array.from({ length }, (_, at) => start + at);
@@ -285,7 +323,7 @@ const elementName = (element: Node): string => {
 };
 
 /** The text runs of a `<T>`'s children, as GT's `<T>` reads them. */
-function jsxPieces(code: string, children: ReadonlyArray<unknown>): Piece[] {
+function jsxPieces(code: string, children: ReadonlyArray<unknown>, gtName: GtName): Piece[] {
   const pieces: Piece[] = [];
   for (const child of children) {
     if (!isNode(child)) continue;
@@ -299,12 +337,12 @@ function jsxPieces(code: string, children: ReadonlyArray<unknown>): Piece[] {
       const piece = stringPiece(code, expression);
       if (piece !== null) pieces.push(piece);
       else if (isNode(expression) && /^JSX(?:Element|Fragment)$/.test(expression.type)) {
-        pieces.push(...jsxPieces(code, [expression]));
+        pieces.push(...jsxPieces(code, [expression], gtName));
       }
     } else if (child.type === "JSXFragment") {
-      pieces.push(...jsxPieces(code, child.children as unknown[]));
+      pieces.push(...jsxPieces(code, child.children as unknown[], gtName));
     } else if (child.type === "JSXElement") {
-      const name = elementName(child);
+      const name = gtName(elementName(child));
       if (name === "T" || VARIABLES.has(name)) continue;
       const control = CONTROL_PROPS[name];
       for (const attribute of (child.openingElement as Node).attributes as unknown[]) {
@@ -319,9 +357,11 @@ function jsxPieces(code: string, children: ReadonlyArray<unknown>): Piece[] {
             ? stringPiece(code, value.expression)
             : null);
         if (piece !== null) pieces.push(piece);
-        else if (control !== undefined && isNode(value)) pieces.push(...jsxPieces(code, [value]));
+        else if (control !== undefined && isNode(value)) {
+          pieces.push(...jsxPieces(code, [value], gtName));
+        }
       }
-      pieces.push(...jsxPieces(code, child.children as unknown[]));
+      pieces.push(...jsxPieces(code, child.children as unknown[], gtName));
     }
   }
   return pieces;
@@ -340,7 +380,7 @@ const LANG: Readonly<Record<string, "js" | "jsx" | "ts" | "tsx">> = {
 
 /** Whether `code` may hold a message that says thread: the cheap test before a parse. */
 const MAY_SAY_THREAD = (code: string) =>
-  /\b[Tt]hreads?\b/.test(code) && /\b(?:gt|msg)\(|<T[\s>]/.test(code);
+  /\b[Tt]hreads?\b/.test(code) && /\b(?:gt|msg|part)\s*[(`]|<T[\s>]|from "gt-/.test(code);
 
 /** Every message in `code` from `file` (a path; its extension says how to parse it). */
 export function messagesIn(file: string, code: string): SourceMessage[] {
@@ -348,6 +388,7 @@ export function messagesIn(file: string, code: string): SourceMessage[] {
   if (lang === undefined) return [];
   const parsed = parseSync(file, code, { lang });
   if (parsed.errors.length > 0) return [];
+  const gtName = gtNames(parsed.program as unknown as Node);
   const found: SourceMessage[] = [];
   const visit = (node: unknown): void => {
     if (Array.isArray(node)) {
@@ -355,14 +396,20 @@ export function messagesIn(file: string, code: string): SourceMessage[] {
       return;
     }
     if (!isNode(node)) return;
-    if (node.type === "CallExpression") {
-      const callee = node.callee as Node;
-      if (callee.type === "Identifier" && MESSAGE_CALLS.has(String(callee.name))) {
-        const pieces = callPieces(code, (node.arguments as unknown[])[0]);
-        if (pieces !== null) found.push({ icu: true, pieces });
+    if (node.type === "TaggedTemplateExpression") {
+      const tag = node.tag as Node;
+      if (
+        isNamed(gtName, tag, MESSAGE_TAGS) ||
+        (tag.type === "CallExpression" && isNamed(gtName, tag.callee, OPTIONS_TAGS))
+      ) {
+        found.push({ pieces: templatePieces(code, node.quasi as Node, gtName) });
       }
-    } else if (node.type === "JSXElement" && elementName(node) === "T") {
-      found.push({ icu: false, pieces: jsxPieces(code, node.children as unknown[]) });
+    } else if (node.type === "CallExpression" && isNamed(gtName, node.callee, MSG)) {
+      // `msg("…")` is a message too; `gt("…")` isn't (it takes options).
+      const piece = stringPiece(code, (node.arguments as unknown[])[0]);
+      if (piece !== null) found.push({ pieces: [piece] });
+    } else if (node.type === "JSXElement" && gtName(elementName(node)) === "T") {
+      found.push({ pieces: jsxPieces(code, node.children as unknown[], gtName) });
     }
     for (const [key, value] of Object.entries(node)) {
       if (key !== "type" && typeof value === "object") visit(value);
@@ -379,21 +426,18 @@ export interface CellEdit {
   readonly text: string;
 }
 
-/** The renames in one message: an ICU message's text is read whole, a `<T>`'s run by run. */
+/** The renames in one message, run by run. */
 function messageEdits(code: string, message: SourceMessage): CellEdit[] {
-  const runs = message.icu ? [message.pieces] : message.pieces.map((piece) => [piece]);
-  return runs.flatMap((pieces) => {
-    const text = pieces.map((piece) => piece.value).join("");
-    const offsets = pieces.flatMap((piece) => piece.offsets);
-    return matchesIn(text, message.icu ? icuText(text) : undefined).flatMap((match) => {
+  return message.pieces.flatMap(({ value, offsets }) =>
+    matchesIn(value).flatMap((match) => {
       const start = offsets[match.at]!;
       const end = offsets[match.at + match.length - 1]! + 1;
-      // A word written with an escape, or across two strings, stays: the guard names it.
-      return code.slice(start, end) === text.slice(match.at, match.at + match.length)
+      // A word written with an escape stays: the guard names it.
+      return code.slice(start, end) === value.slice(match.at, match.at + match.length)
         ? [{ start, end, text: match.to }]
         : [];
-    });
-  });
+    }),
+  );
 }
 
 /** Each thread word to rename in the messages of `code` from `file`. */
@@ -405,13 +449,9 @@ export function cellEdits(file: string, code: string): CellEdit[] {
 /** Each run of message text in `code` that says a thread word the rule renames: the guard reads a build's. */
 export function threadsLeft(file: string, code: string): string[] {
   if (!MAY_SAY_THREAD(code)) return [];
-  return messagesIn(file, code).flatMap((message) => {
-    const runs = message.icu ? [message.pieces] : message.pieces.map((piece) => [piece]);
-    return runs.flatMap((pieces) => {
-      const text = pieces.map((piece) => piece.value).join("");
-      return matchesIn(text, message.icu ? icuText(text) : undefined).length > 0 ? [text] : [];
-    });
-  });
+  return messagesIn(file, code).flatMap((message) =>
+    message.pieces.flatMap(({ value }) => (saysThread(value) ? [value] : [])),
+  );
 }
 
 // Other locales: a catalog keys each translation by GT's hash of the English source, which the
@@ -425,20 +465,49 @@ type Json =
   | ReadonlyArray<Json>
   | { readonly [key: string]: Json };
 
+const isRecord = (value: Json): value is { readonly [key: string]: Json } =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+const CHOICE_KINDS = new Set(["plural", "selectordinal", "select"]);
+
+/**
+ * GT's message tree (en.json's form of a `gt` or `msg` message) with Cell for thread in its text:
+ * a string, or text, `#` (0) and placeholders ([name, kind, branches or a tag's children, …]).
+ */
+function cellTree(tree: Json): Json {
+  if (typeof tree === "string") return cellPlain(tree);
+  if (!Array.isArray(tree)) return tree;
+  return tree.map((node: Json) => {
+    if (typeof node === "string") return cellPlain(node);
+    if (!Array.isArray(node)) return node;
+    const [name, kind, held, ...rest] = node as ReadonlyArray<Json>;
+    if (
+      typeof kind === "string" &&
+      CHOICE_KINDS.has(kind) &&
+      held !== undefined &&
+      isRecord(held)
+    ) {
+      const branches = Object.entries(held).map(([key, branch]) => [key, cellTree(branch)]);
+      return [name!, kind, Object.fromEntries(branches), ...rest];
+    }
+    if (kind === "tag" && held !== undefined) return [name!, kind, cellTree(held), ...rest];
+    return node;
+  });
+}
+
 /** GT's JSX value (en.json's form of a `<T>`) with Cell for thread in its text. */
 function cellJsx(value: Json): Json {
   if (typeof value === "string") return cellPlain(value);
   if (Array.isArray(value)) return value.map(cellJsx);
-  if (value === null || typeof value !== "object") return value;
-  const object = value as { readonly [key: string]: Json };
-  // A variable ({ i, k, v }) has no text.
-  if ("k" in object && "v" in object) return value;
+  if (!isRecord(value)) return value;
+  // A variable ({ i, k?, v }) has no text.
+  if (typeof value.v === "string") return value;
   return Object.fromEntries(
-    Object.entries(object).map(([key, entry]) => {
+    Object.entries(value).map(([key, entry]) => {
       if (key === "c") return [key, cellJsx(entry)];
-      if (key !== "d" || entry === null || typeof entry !== "object") return [key, entry];
-      const data = Object.entries(entry as { readonly [key: string]: Json }).map(([prop, held]) => {
-        if (prop === "b" && held !== null && typeof held === "object") {
+      if (key !== "d" || !isRecord(entry)) return [key, entry];
+      const data = Object.entries(entry).map(([prop, held]) => {
+        if (prop === "b" && isRecord(held)) {
           return [
             prop,
             Object.fromEntries(
@@ -453,40 +522,35 @@ function cellJsx(value: Json): Json {
   );
 }
 
-type Format = "ICU" | "JSX";
+type Format = "MESSAGE_TREE" | "JSX";
 
-interface GtHash {
-  readonly hashSource: (input: Record<string, unknown>) => string;
-  readonly indexVars: (message: string) => string;
+/** The formats a catalog value may be in: a tree's array holds a placeholder or `#`, a `<T>`'s an element. */
+function formatsOf(value: Json): Format[] {
+  if (typeof value === "string") return ["MESSAGE_TREE", "JSX"];
+  return Array.isArray(value) && value.some((node: Json) => Array.isArray(node) || node === 0)
+    ? ["MESSAGE_TREE"]
+    : ["JSX"];
 }
 
-let gt: GtHash | undefined;
+let hashContent: ((content: Json, options: Record<string, string>) => string) | undefined;
 
-/**
- * GT's own hash of a message, as its runtime keys a lookup (`hashMessage` in `gt-i18n`). Not that
- * function itself: T3's patch caches it by the message as a string, so every JSX message of one
- * shape (`[object Object],…`) shares the first one's hash.
- */
+/** GT's own key for a message, as its runtime looks one up (`hashContent` in `gt-i18n`). */
 function hashMessage(message: Json, format: Format, context: string | undefined): string {
-  if (gt === undefined) {
-    const gtI18n = NodeModule.createRequire(
-      NodePath.join(ROOT, "packages/client-runtime/package.json"),
-    ).resolve("gt-i18n/internal");
-    const load = NodeModule.createRequire(gtI18n);
-    gt = { ...load("generaltranslation/id"), ...load("generaltranslation/internal") } as GtHash;
-  }
-  return gt.hashSource({
-    source: format === "ICU" ? gt.indexVars(message as string) : message,
-    ...(context === undefined ? {} : { context }),
-    dataFormat: format,
+  hashContent ??= (
+    NodeModule.createRequire(NodePath.join(ROOT, "packages/client-runtime/package.json"))(
+      "gt-i18n/internal",
+    ) as { readonly hashContent: NonNullable<typeof hashContent> }
+  ).hashContent;
+  return hashContent(message, {
+    $format: format,
+    ...(context === undefined ? {} : { $context: context }),
   });
 }
 
 /** What the builds make of an English message: the app's name, and Cell for thread. */
 function rewritten(value: Json, format: Format): Json {
   const named = withStemcellsName(value);
-  if (typeof named === "string") return format === "ICU" ? cellMessage(named) : cellPlain(named);
-  return cellJsx(named);
+  return format === "MESSAGE_TREE" ? cellTree(named) : cellJsx(named);
 }
 
 /** Every `$context` and `context` the sources give a message: a key's hash may hold one. */
@@ -547,7 +611,7 @@ export function rekeyedMessages(root: string, app: string): Rekeyed {
   const faults: string[] = [];
   let contexts: ReadonlyArray<string> | undefined;
   for (const [key, value] of Object.entries(english)) {
-    const formats: Format[] = typeof value === "string" ? ["ICU", "JSX"] : ["JSX"];
+    const formats = formatsOf(value);
     if (
       formats.every((format) => JSON.stringify(rewritten(value, format)) === JSON.stringify(value))
     ) {

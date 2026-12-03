@@ -169,7 +169,10 @@ this one, and starts a cleanup Cell on the machine it frees. The web client
 reaches another environment only through its WebSocket, so the figure rides
 on upstream's `server.getHostResources`, which every environment already
 answers (local, SSH, tunnel), rather than an HTTP route of ours a remote
-browser can't authenticate. The fields are optional both ways: an older
+browser can't authenticate. Upstream's snapshot now carries the free and
+total bytes itself (the fullest of its state and worktrees volumes, null
+when unread), so ours reads its figures and adds only the fields below. The
+fields are optional both ways: an older
 server leaves them out and the row says so; an older client ignores them.
 An SSH environment runs upstream's released server, so its row says the
 free space is unknown.
@@ -895,8 +898,10 @@ Nothing tells a third party what the person reads or which build they run.
 - **The update track** (Settings, About) sets the track of Stemcells' own
   source through the desktop bridge. Upstream's switch moves every machine
   to T3's npm release on that track and asks npm which it is; the web's
-  `UpdateTrackSwitchDialog` substitute only saves the track
-  (`privacy/noTelemetry.test.ts`).
+  `UpdateTrackSwitchDialog` substitute only saves the track. Upstream's
+  Update Everything also asks npm for T3's newest release before it moves
+  the servers; the web's `npmRelease` substitute answers every such lookup
+  without asking (`privacy/noTelemetry.test.ts`).
 - **The command line** has no `t3 update`.
 - **Phone builds** check no over-the-air update source unless the build sets
   `T3CODE_MOBILE_UPDATES_ENABLED=1`.

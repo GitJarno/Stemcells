@@ -45,7 +45,7 @@ export function GuestMessageAttachments(props: {
                   <button
                     type="button"
                     className="block size-full cursor-zoom-in"
-                    aria-label={gt("Preview {name}", { name: label(image) })}
+                    aria-label={gt`Preview ${{ name: label(image) }}`}
                     onClick={() => props.onOpenImage(image)}
                   >
                     {/* Isolate the thumbnail raster from nearby activity repaints in Chromium. */}
@@ -91,7 +91,7 @@ export function GuestMessageAttachments(props: {
           <button
             key={file.id}
             type="button"
-            aria-label={gt("Preview {name}", { name: file.name })}
+            aria-label={gt`Preview ${{ name: file.name }}`}
             onClick={() => props.onOpenFile?.(file)}
             className={cn(FILE_ROW, "cursor-pointer hover:underline")}
           >

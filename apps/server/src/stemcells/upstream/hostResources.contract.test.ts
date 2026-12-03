@@ -15,15 +15,16 @@ import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerConfig from "../../config.ts";
 import * as HostResources from "../../resourceTelemetry/HostResources.ts";
+import * as NativeTelemetryClient from "../../resourceTelemetry/NativeTelemetryClient.ts";
 import { writeHiddenAt } from "../disk/notice.ts";
 import { writeWarnBelow } from "../disk/warn.ts";
 import * as UpstreamBattery from "./battery.ts";
 import * as UpstreamDiskWarn from "./diskWarn.ts";
 
-// Contract: every environment's `server.getHostResources` carries its home volume's free and
-// total bytes, how little free space warns the person once they chose, and the free space they
-// hid the disk's notice at while that stands (seams.md, Disk on every machine). A server that
-// can't read the volume, or predates the fields, still answers.
+// Contract: every environment's `server.getHostResources` carries upstream's free and total bytes
+// of the volume its state lives on, how little free space warns the person once they chose, and
+// the free space they hid the disk's notice at while that stands (seams.md, Disk on every
+// machine). A server that predates the fields still answers.
 
 const decodeSnapshot = Schema.decodeUnknownSync(HostResourcesSnapshot);
 
@@ -56,22 +57,28 @@ const noProcFs = Layer.effect(
   ),
 ).pipe(Layer.provide(NodeServices.layer));
 
-const host = (home: string) =>
-  Layer.mergeAll(
-    NodeServices.layer,
-    // Its cgroup reads before the sample's sleep must not wait on the disk, or the clock moves first.
-    noProcFs,
-    // Linux reads memory from a file, so no vm_stat runs.
-    Layer.succeed(HostProcess.Platform, "linux"),
-    Layer.succeed(HostProcess.HomeDirectory, home),
-  );
+/** The server around `HostResources`, as upstream's own tests give it: no native monitor. */
+const server = Layer.mergeAll(
+  NodeServices.layer,
+  NativeTelemetryClient.layerTest(),
+  ServerConfig.layerTest(process.cwd(), { prefix: "stemcells-host-resources-" }).pipe(
+    Layer.provide(NodeServices.layer),
+  ),
+);
 
-const readWithHome = (home: string) =>
-  sample.pipe(Effect.provide(HostResources.layer.pipe(Layer.provide(host(home)))));
+const host = Layer.mergeAll(
+  server,
+  // Its cgroup reads before the sample's sleep must not wait on the disk, or the clock moves first.
+  noProcFs,
+  // Linux reads memory from a file, so no vm_stat runs.
+  Layer.succeed(HostProcess.Platform, "linux"),
+);
 
-it.effect("host resources carry the home volume's free and total bytes", () =>
+it.effect("host resources carry the state volume's free and total bytes", () =>
   Effect.gen(function* () {
-    const snapshot = yield* readWithHome(process.cwd());
+    const snapshot = yield* sample.pipe(
+      Effect.provide(HostResources.layer.pipe(Layer.provide(host))),
+    );
     assert.isAbove(snapshot.diskTotalBytes ?? 0, 0);
     assert.isAtLeast(snapshot.diskFreeBytes ?? -1, 0);
     assert.isAtMost(snapshot.diskFreeBytes ?? 0, snapshot.diskTotalBytes ?? 0);
@@ -85,33 +92,20 @@ it.effect("host resources carry how little free space warns the person, once the
     // Past the snapshot's five seconds in its cache.
     yield* TestClock.adjust("6 seconds");
     assert.strictEqual((yield* sample).diskWarnBelowBytes, 10_000_000_000);
-  }).pipe(
-    Effect.provide(
-      HostResources.layer.pipe(
-        Layer.provideMerge(
-          Layer.mergeAll(
-            host(process.cwd()),
-            ServerConfig.layerTest(process.cwd(), { prefix: "stemcells-disk-warn-" }).pipe(
-              Layer.provide(NodeServices.layer),
-            ),
-          ),
-        ),
-      ),
-    ),
-  ),
+  }).pipe(Effect.provide(HostResources.layer.pipe(Layer.provideMerge(host)))),
 );
 
 it.effect("host resources carry the notice's hide while it stands, and forget it once calm", () =>
   Effect.gen(function* () {
     const fields = yield* UpstreamDiskWarn.hostResourcesWarnField;
     yield* writeHiddenAt(yield* UpstreamDiskWarn.diskNoticeFile, 8_000_000_000);
-    assert.deepStrictEqual(yield* fields({ diskFreeBytes: 6_000_000_000 }), {
+    assert.deepStrictEqual(yield* fields({ free: 6_000_000_000 }), {
       diskHiddenAtBytes: 8_000_000_000,
     });
-    assert.deepStrictEqual(yield* fields({}), {});
-    assert.deepStrictEqual(yield* fields({ diskFreeBytes: 30_000_000_000 }), {});
+    assert.deepStrictEqual(yield* fields(null), {});
+    assert.deepStrictEqual(yield* fields({ free: 30_000_000_000 }), {});
     // The next time the disk runs low, the notice shows.
-    assert.deepStrictEqual(yield* fields({ diskFreeBytes: 6_000_000_000 }), {});
+    assert.deepStrictEqual(yield* fields({ free: 6_000_000_000 }), {});
   }).pipe(
     Effect.provide(
       Layer.mergeAll(
@@ -124,19 +118,11 @@ it.effect("host resources carry the notice's hide while it stands, and forget it
   ),
 );
 
-it.effect("host resources answer without them when the volume can't be read", () =>
-  Effect.gen(function* () {
-    const snapshot = yield* readWithHome("/no/such/home/for/stemcells");
-    assert.isUndefined(snapshot.diskFreeBytes);
-    assert.isUndefined(snapshot.diskTotalBytes);
-    assert.isAbove(snapshot.totalMemoryBytes, 0);
-  }),
-);
-
 const pmsetHandle = (pmset: string) =>
   ChildProcessSpawner.makeHandle({
     pid: ChildProcessSpawner.ProcessId(1),
     exitCode: Effect.succeed(ChildProcessSpawner.ExitCode(0)),
+    exitStatus: Effect.succeed({ _tag: "Exited", code: ChildProcessSpawner.ExitCode(0) }),
     isRunning: Effect.succeed(false),
     kill: () => Effect.void,
     unref: Effect.succeed(Effect.void),
@@ -153,7 +139,6 @@ const mac = (answer: () => string | null) =>
   Layer.mergeAll(
     NodeServices.layer,
     Layer.succeed(HostProcess.Platform, "darwin"),
-    Layer.succeed(HostProcess.HomeDirectory, process.cwd()),
     Layer.succeed(
       ChildProcessSpawner.ChildProcessSpawner,
       ChildProcessSpawner.make(() =>
@@ -170,7 +155,18 @@ const ON_BATTERY =
 
 it.effect("host resources carry a Mac's battery, and leave it out on a machine with none", () => {
   const read = (pmset: string) =>
-    sample.pipe(Effect.provide(HostResources.layer.pipe(Layer.provide(mac(() => pmset)))));
+    sample.pipe(
+      Effect.provide(
+        HostResources.layer.pipe(
+          Layer.provide(
+            Layer.merge(
+              server,
+              mac(() => pmset),
+            ),
+          ),
+        ),
+      ),
+    );
   return Effect.gen(function* () {
     const laptop = yield* read(ON_BATTERY);
     assert.deepStrictEqual(laptop.battery, { percent: 64, power: "battery", minutesLeft: 190 });
