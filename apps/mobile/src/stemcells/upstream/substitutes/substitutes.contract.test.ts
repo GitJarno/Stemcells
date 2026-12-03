@@ -610,6 +610,19 @@ const CASES: Readonly<Record<string, Case>> = {
       ],
     },
   },
+  "apps/mobile/src/features/threads/NewTaskRouteScreen.tsx": {
+    exports: view(
+      "apps/mobile/src/features/threads/NewTaskRouteScreen.tsx",
+      "NewTaskRouteScreen.tsx",
+    ),
+    importers: {
+      // The new chat's project list, a screen of the stack.
+      "apps/mobile/src/Stack.tsx": [
+        "./features/threads/NewTaskRouteScreen",
+        ["NewTaskRouteScreen"],
+      ],
+    },
+  },
   "apps/mobile/src/native/SelectableMarkdownText.tsx": {
     exports: view(
       "apps/mobile/src/native/SelectableMarkdownText.tsx",
@@ -928,6 +941,9 @@ describe("the phone's substitutes for upstream modules", () => {
     >();
     expectTypeOf<typeof import("./ThreadDetailScreen")>().toEqualTypeOf<
       typeof import("../../../features/threads/ThreadDetailScreen")
+    >();
+    expectTypeOf<typeof import("./NewTaskRouteScreen")>().toEqualTypeOf<
+      typeof import("../../../features/threads/NewTaskRouteScreen")
     >();
     expectTypeOf<typeof import("./SelectableMarkdownText")>().toEqualTypeOf<
       typeof import("../../../native/SelectableMarkdownText")

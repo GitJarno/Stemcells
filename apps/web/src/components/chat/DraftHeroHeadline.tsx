@@ -44,6 +44,7 @@ import {
 import { Tooltip, TooltipPopup, TooltipScrollDismissArea, TooltipTrigger } from "../ui/tooltip";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { CasualButton } from "../../stemcells/casual/CasualButton";
+import { ProjectSignal } from "../../stemcells/project/ProjectSignal";
 import { InlineButton } from "../ui/button";
 import { DraftProjectName } from "./DraftProjectName";
 import { DraftHeroProjectHeading } from "./DraftHeroProjectHeading";
@@ -285,6 +286,7 @@ export function DraftHeroHeadline({
                 >
                   <DraftProjectName value={item.label} />
                 </SharedTooltipTrigger>
+                {entry ? <ProjectSignal refs={entry.group.memberProjectRefs} /> : null}
                 {entry && canPinProjectGroup(entry.group) ? (
                   <ProjectPinButton
                     name={entry.group.displayName}

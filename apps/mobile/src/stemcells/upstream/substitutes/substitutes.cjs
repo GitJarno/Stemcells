@@ -86,6 +86,8 @@ const SUBSTITUTES = {
   // A message's picture and video chips read "Image 1", "Video 2", as on the Mac.
   "apps/mobile/src/lib/enrichedLinkPresentation.ts": "enrichedLinkPresentation.ts",
   "apps/mobile/src/features/threads/ThreadDetailScreen.tsx": "ThreadDetailScreen.tsx",
+  // A new chat's project list says how each project was last used, read once for the list.
+  "apps/mobile/src/features/threads/NewTaskRouteScreen.tsx": "NewTaskRouteScreen.tsx",
   "apps/mobile/src/native/SelectableMarkdownText.tsx": "SelectableMarkdownText.tsx",
   // Copy Cell copies the Cell's name and its own link, never one through
   // T3's hosted app, in Cell words (`stemcells/words/copyCell.ts`).

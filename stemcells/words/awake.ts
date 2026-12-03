@@ -66,3 +66,6 @@ export const EMPTY_WORDS = {
 
 /** A timed sleep's row, in place of its time: when it wakes. */
 export const wakesWords = (when: string) => `Wakes ${when}`;
+
+/** How many of a project's Cells are awake, where a new Cell's project is chosen: "2 awake". */
+export const awakeCount = (count: number) => `${count} awake`;
