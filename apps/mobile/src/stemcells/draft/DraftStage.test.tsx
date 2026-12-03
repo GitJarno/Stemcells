@@ -1,66 +1,68 @@
-import {
-  act,
-  type CSSProperties,
-  type ReactNode,
-  type Ref,
-  useImperativeHandle,
-  useRef,
-} from "react";
+import { act, type CSSProperties, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
 type Layout = (event: { nativeEvent: { layout: { height: number } } }) => void;
-type Box = { children?: ReactNode; style?: CSSProperties; onLayout?: Layout };
+type Style = CSSProperties & { transform?: ReadonlyArray<{ translateY?: number }> };
+type Box = { children?: ReactNode; style?: Style | ReadonlyArray<Style>; onLayout?: Layout };
 
 // The folded Duo's window: no bar up top (its bar is the rail), so upstream's too-short rule stays
 // off with the keyboard up.
 const WINDOW = { width: 466, height: 678 };
 const HERO = 200;
+const COMPOSER = 134;
+const KEYBOARD = 290;
 
 // Each view's onLayout, by its element: a test lays the stage out as UIKit would, after a commit.
 const layouts = new Map<Element, Layout>();
+/**
+ * The keyboard as each side sees it: `frame` is where it stands on screen this frame, the height
+ * the composer rides on the UI thread; `heard` is what React last heard of it.
+ */
+const keyboard = { frame: 0, heard: 0 };
+
+const flat = (style: Box["style"]): Style =>
+  Array.isArray(style) ? Object.assign({}, ...style) : ((style as Style | undefined) ?? {});
+const Box = ({ children, style, onLayout }: Box) => (
+  <div
+    data-style={JSON.stringify(flat(style))}
+    ref={(element) => {
+      if (element && onLayout) layouts.set(element, onLayout);
+    }}
+  >
+    {children}
+  </div>
+);
 
 vi.mock("react-native", () => ({
   Platform: { OS: "ios" },
   useWindowDimensions: () => WINDOW,
-  View: ({ children, style, onLayout }: Box) => (
-    <div
-      data-style={JSON.stringify(style ?? {})}
-      ref={(element) => {
-        if (element && onLayout) layouts.set(element, onLayout);
-      }}
-    >
-      {children}
-    </div>
-  ),
+  View: Box,
+}));
+// Each render reads the frame it is drawn on, as the UI thread does.
+vi.mock("react-native-reanimated", () => ({
+  default: { View: Box },
+  useAnimatedStyle: (style: () => Style) => style(),
+}));
+vi.mock("react-native-keyboard-controller", () => ({
+  useReanimatedKeyboardAnimation: () => ({ height: { value: -keyboard.frame } }),
+  useKeyboardState: <T,>(select: (state: { height: number }) => T) =>
+    select({ height: keyboard.heard }),
 }));
 vi.mock("../upstream/draft", () => ({
   NativeScrollEdgeEffectsContext: ({ children }: { children?: ReactNode }) => children,
-  // A scroll view whose offset the stage sets, kept on its element.
-  ScreenScrollView: (props: { children?: ReactNode; ref?: Ref<unknown> }) => {
-    const element = useRef<HTMLDivElement>(null);
-    useImperativeHandle(props.ref, () => ({
-      scrollTo: ({ y }: { y: number }) => {
-        if (element.current) element.current.dataset.scrollY = String(y);
-      },
-    }));
-    return (
-      <div ref={element} data-scroll="">
-        {props.children}
-      </div>
-    );
-  },
+  ScreenScrollView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("../aski/AskiStanding", () => ({
   AskiStanding: (props: { height: number }) => <div data-scene="" data-height={props.height} />,
 }));
 
-const { DraftStage } = await import("./DraftStage");
+const { DraftStage, heroRise } = await import("./DraftStage");
 
-const styleOf = (element: Element): CSSProperties & Record<string, number | string> =>
+const styleOf = (element: Element): Style & Record<string, unknown> =>
   JSON.parse((element as HTMLElement).dataset.style ?? "{}");
 
-/** Where an element's top stands on the screen: views in flow stack, absolute ones sit at their top, a scroll view's offset lifts what it holds. */
+/** Where an element's top stands on the screen: views in flow stack, absolute ones sit at their top, a translation moves what it holds. */
 function topOf(element: Element, host: Element): number {
   let y = 0;
   for (let node: Element | null = element; node && node !== host; node = node.parentElement) {
@@ -72,8 +74,7 @@ function topOf(element: Element, host: Element): number {
           y += Number((before as HTMLElement).dataset.height ?? styleOf(before).height ?? 0);
       y += Number(style.marginTop ?? 0);
     }
-    const parent = node.parentElement as HTMLElement | null;
-    if (parent?.hasAttribute("data-scroll")) y -= Number(parent.dataset.scrollY ?? 0);
+    y += Number(style.transform?.[0]?.translateY ?? 0);
   }
   return y;
 }
@@ -82,7 +83,7 @@ function staged() {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  const show = (bottomInset: number, short: boolean) =>
+  const show = (bottomInset: number, short = false) =>
     act(() =>
       root.render(
         <DraftStage bottomInset={bottomInset} short={short}>
@@ -112,8 +113,12 @@ function staged() {
   return { show, layOut, scene, optionsFoot };
 }
 
+/** The keyboard standing `frame` high, and React having heard `heard`. */
+const keyboardAt = (frame: number, heard = frame) => Object.assign(keyboard, { frame, heard });
+
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  keyboardAt(0);
 });
 afterEach(() => {
   layouts.clear();
@@ -122,23 +127,58 @@ afterEach(() => {
 
 it("holds the scene where it stands as the keyboard comes and goes, the options riding over it", () => {
   const stage = staged();
-  const composer = 134;
-  const keyboard = 290;
   const steps = [
-    { inset: composer, short: false },
-    { inset: composer + keyboard, short: false },
-    { inset: composer + keyboard + 60, short: true },
-    { inset: composer, short: false },
+    { composer: COMPOSER, keyboard: 0, short: false },
+    { composer: COMPOSER, keyboard: KEYBOARD, short: false },
+    { composer: COMPOSER + 60, keyboard: KEYBOARD, short: true },
+    { composer: COMPOSER, keyboard: 0, short: false },
   ];
-  stage.show(composer, false);
+  stage.show(COMPOSER);
   stage.layOut();
   for (const step of steps) {
-    stage.show(step.inset, step.short);
+    keyboardAt(step.keyboard);
+    stage.show(step.composer + step.keyboard, step.short);
     // The frame between a change and UIKit's layout of it, too: the scene never leaves.
     expect(stage.scene()).toBe(0);
     stage.layOut();
     expect(stage.scene()).toBe(0);
     const foot = stage.optionsFoot();
-    if (foot !== null) expect(foot).toBeLessThanOrEqual(WINDOW.height - step.inset);
+    if (foot !== null)
+      expect(foot).toBeLessThanOrEqual(WINDOW.height - step.composer - step.keyboard);
   }
+});
+
+it("moves the options on the keyboard's own frames, never ahead of it or after it", () => {
+  const stage = staged();
+  const frames = [0, 60, 150, 240, KEYBOARD];
+  stage.show(COMPOSER);
+  stage.layOut();
+  // Where the options stand with the keyboard at each frame and at rest there.
+  const settled = frames.map((frame) => {
+    keyboardAt(frame);
+    stage.show(COMPOSER + frame);
+    return stage.optionsFoot();
+  });
+  expect(settled[0]).toBeGreaterThan(settled.at(-1)!);
+
+  // Going up, React hears the keyboard's whole height as it starts.
+  for (const [index, frame] of frames.entries()) {
+    keyboardAt(frame, KEYBOARD);
+    stage.show(COMPOSER + KEYBOARD);
+    expect(stage.optionsFoot()).toBe(settled[index]);
+  }
+  // Going down, React hears it only once it is gone.
+  for (const [index, frame] of [...frames.entries()].reverse()) {
+    keyboardAt(frame, KEYBOARD);
+    stage.show(COMPOSER + KEYBOARD);
+    expect(stage.optionsFoot()).toBe(settled[index]);
+  }
+});
+
+it("rises only as far as the room asks, and never past the scene's top", () => {
+  const stage = { headline: 275, hero: HERO, whole: WINDOW.height };
+  expect(heroRise({ ...stage, inset: COMPOSER })).toBe(0);
+  expect(heroRise({ ...stage, inset: COMPOSER + KEYBOARD })).toBe(237);
+  expect(heroRise({ ...stage, inset: WINDOW.height })).toBe(275);
+  expect(heroRise({ ...stage, whole: 0, inset: COMPOSER + KEYBOARD })).toBe(0);
 });
