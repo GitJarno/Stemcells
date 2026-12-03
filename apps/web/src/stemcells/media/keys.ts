@@ -29,7 +29,7 @@ export interface KeyPress {
   readonly metaKey: boolean;
   readonly ctrlKey: boolean;
   readonly altKey: boolean;
-  /** The key is on a control the viewer shows (its close button): Enter presses it. */
+  /** The key is on a control the viewer shows (Close, Draw): Enter and Space press it. */
   readonly onControl?: boolean;
 }
 
@@ -46,6 +46,7 @@ export function viewerKey(press: KeyPress, showing: "image" | "video"): ViewerKe
       return "next";
     case " ":
       // Quick Look's Space: it looks, then puts away. A video's is play.
+      if (press.onControl) return "pass";
       return showing === "video" ? "play" : "close";
     case "Enter":
       return press.onControl ? "pass" : showing === "image" ? "zoom-toggle" : "hold";
