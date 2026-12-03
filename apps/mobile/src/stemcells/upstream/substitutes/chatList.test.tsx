@@ -8,6 +8,7 @@ type Handed = Record<string, unknown> & {
   readonly onContentSizeChange: (width: number, height: number) => void;
   readonly onReady: () => void;
   readonly refScrollView: (node: unknown) => void;
+  readonly ref: (node: unknown) => void;
 };
 const handed: Array<Handed> = [];
 vi.mock("@legendapp/list/keyboard", () => ({
@@ -84,6 +85,48 @@ it("a chat that outgrows its screen holds its rows and keeps the spacer, as upst
   expect(last()).toMatchObject({ maintainVisibleContentPosition: true, anchoredEndSpace: SPACER });
   list.measure(800, 650);
   expect(last().maintainVisibleContentPosition).toBe(false);
+});
+
+/** A list as LegendList's ref hands it, following its end until told otherwise. */
+function followingList() {
+  const end = { following: true, notify: () => {} };
+  const list = {
+    getState: () => ({
+      isFollowingEnd: end.following,
+      listen: (_signal: string, notify: () => void) => {
+        end.notify = notify;
+        return () => {};
+      },
+    }),
+  };
+  const scrollBack = () =>
+    act(() => {
+      end.following = false;
+      end.notify();
+    });
+  return { list, scrollBack };
+}
+
+it("a tall chat holds no rows in place while it follows its end, and holds them once scrolled back", () => {
+  const own = vi.fn();
+  const chat = shown({ ref: own, maintainScrollAtEnd: { animated: false } });
+  chat.measure(800, 1500);
+  expect(last().maintainVisibleContentPosition).toBe(true);
+  const { list, scrollBack } = followingList();
+  act(() => last().ref(list));
+  expect(own).toHaveBeenCalledWith(list);
+  expect(last().maintainVisibleContentPosition).toBe(false);
+  // The spacer is upstream's, as before.
+  expect(last()).toMatchObject({ anchoredEndSpace: SPACER });
+  scrollBack();
+  expect(last().maintainVisibleContentPosition).toBe(true);
+});
+
+it("a chat that isn't following its end, as while it jumps to a message, holds its rows", () => {
+  const chat = shown({ maintainScrollAtEnd: false });
+  chat.measure(800, 1500);
+  act(() => last().ref(followingList().list));
+  expect(last().maintainVisibleContentPosition).toBe(true);
 });
 
 it("the feed hands its scroll view on to upstream's own ref, the same ref every render", () => {

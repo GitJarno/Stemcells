@@ -808,14 +808,16 @@ const PACKAGE_CASES: Readonly<
     importer: "apps/mobile/src/features/threads/ThreadFeed.tsx",
     calls: [],
     // The chat's feed is this list, asked to hold a short chat at its end and its rows in place,
-    // with a spacer under a sent message; keyed by its chat as the send's ghosts key it
-    // (`send/feedScroll.ts`), and ready once it shows its rows (`send/feedScrollRef.ts`).
+    // with a spacer under a sent message and its ref handed back for the feed's own use; keyed by
+    // its chat as the send's ghosts key it (`send/feedScroll.ts`), and ready once it shows its
+    // rows (`send/feedScrollRef.ts`).
     says: [
       "<KeyboardAwareLegendList",
       "alignItemsAtEnd\n",
       "maintainVisibleContentPosition\n",
       "{...(anchoredEndSpace ? { anchoredEndSpace } : {})}",
       "maintainScrollAtEnd={",
+      "ref={attachList}",
       "dataKey={feedThreadKey}",
       "onReady={() => {",
       "const feedThreadKey = scopedThreadKey(props.environmentId, props.threadId);",
