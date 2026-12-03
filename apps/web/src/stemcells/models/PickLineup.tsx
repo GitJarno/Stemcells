@@ -1,11 +1,11 @@
 // The pick's Model section: one line per agent, its mark in the gutter and its models by family as
-// one track (`PickTrack.tsx`); the effort column and footer T3 hands the picker stack under it as
-// the Effort and Access sections. It takes T3's model list's place and props, so the trigger,
-// popup, keyboard shortcuts and model writes stay T3's.
+// one track (`PickTrack.tsx`), under a line of the starred models; the effort column and footer T3
+// hands the picker stack under it as the Effort and Access sections. It takes T3's model list's
+// place and props, so the trigger, popup, keyboard shortcuts, model writes and favorites stay T3's.
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMessages } from "gt-react";
-import { SearchIcon } from "lucide-react";
+import { SearchIcon, StarIcon } from "lucide-react";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -19,6 +19,7 @@ import {
   useState,
 } from "react";
 
+import { PICK_FAVORITES } from "../../../../../stemcells/words/pick.ts";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
   compareSemverVersions,
@@ -46,9 +47,12 @@ import {
   resolveShortcutCommand,
   SharedTooltipTrigger,
   shouldShowInstanceBadge,
+  useEnvironmentModelPreferences,
   useProviderWorkspaceSnapshotRefresh,
+  useToggleEnvironmentModelFavorite,
 } from "../upstream/modelPick";
 import {
+  Button,
   cn,
   Menu,
   MenuGroup,
@@ -58,7 +62,14 @@ import {
   MenuTrigger,
 } from "../upstream/ui";
 import { EffortTuner } from "./EffortTuner";
-import { everyVersion, lineup, type LineupEntry, selectedIn } from "./lineup";
+import {
+  everyVersion,
+  type FavoriteEntry,
+  favoritesLine,
+  lineup,
+  type LineupEntry,
+  selectedIn,
+} from "./lineup";
 import { conciseModelName } from "./names";
 import { PickSection } from "./PickSection";
 import { PickLevels, PickSlots } from "./pickSlots";
@@ -108,6 +119,10 @@ interface Line {
   readonly update: string | null;
 }
 
+/** A model the Favorites line can hold, with the agent it runs on. */
+type Starred = ModelEsque & { readonly entry: ProviderInstanceEntry };
+type Favorite = FavoriteEntry<Starred>;
+
 /** A segment of an agent's track, drawn as T3's segmented toggles are, so every row reads alike. */
 const SEGMENT =
   "relative flex h-6 min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground outline-none transition-colors hover:bg-background/55 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50 aria-pressed:bg-background aria-pressed:text-foreground aria-pressed:shadow-xs/10 dark:hover:bg-input/32 dark:aria-pressed:bg-input/72";
@@ -120,6 +135,8 @@ export function PickLineup(props: PickLineupProps) {
   const navigate = useNavigate();
   const slots = use(PickSlots);
   const serverKeybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const { favorites } = useEnvironmentModelPreferences(props.environmentId);
+  const toggleFavorite = useToggleEnvironmentModelFavorite(props.environmentId);
   const [query, setQuery] = useState("");
   const linesRef = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells T3's global shortcuts the picker is open, as its list does
@@ -152,6 +169,10 @@ export function PickLineup(props: PickLineupProps) {
     (entry.driverKind === props.lockedProvider &&
       (!props.lockedContinuationGroupKey ||
         entry.continuationGroupKey === props.lockedContinuationGroupKey));
+  const lockOf = (entry: ProviderInstanceEntry) =>
+    matchesLock(entry)
+      ? null
+      : `${entry.displayName} is unavailable in this Cell. Start a new Cell to switch agents.`;
   const offered = (entry: ProviderInstanceEntry, option: ModelEsque) => {
     if (entry.driverKind === "antigravity" && option.slug === ANTIGRAVITY_DEFAULT_MODEL)
       return false;
@@ -211,9 +232,7 @@ export function PickLineup(props: PickLineupProps) {
         !entry.installed ||
         entry.snapshot.auth.status === "unauthenticated" ||
         !options.some((option) => !option.isUnavailable));
-    const locked = matchesLock(entry)
-      ? null
-      : `${entry.displayName} is unavailable in this Cell. Start a new Cell to switch agents.`;
+    const locked = lockOf(entry);
     const badge = shouldShowInstanceBadge(entry, props.instanceEntries);
     // An agent that runs models on several backends lines each up apart, as T3's list headed them.
     const backends = entry.snapshot.subProviders ?? [];
@@ -266,6 +285,21 @@ export function PickLineup(props: PickLineupProps) {
   const captionOf = (line: Line) =>
     line.backend?.name ??
     ((kinds.get(line.entry.driverKind)?.size ?? 0) > 1 ? line.entry.displayName : null);
+
+  // The starred models stand first, from what the agents' lines offer; a search lists them all.
+  const catalog = visible.flatMap((entry) =>
+    modelsOf(entry).map((model) => ({
+      key: pickKey(entry.instanceId, model.slug),
+      agent: entry.displayName,
+      model: { ...model, entry },
+    })),
+  );
+  const starred = new Set(favorites.map((favorite) => pickKey(favorite.provider, favorite.model)));
+  const favoriteChips = searching ? [] : favoritesLine(starred, catalog);
+  const litModel =
+    props.environmentId === null
+      ? undefined
+      : catalog.find((each) => each.key === pickKey(props.activeInstanceId, activeSlug));
 
   const pick = (instanceId: ProviderInstanceId, slug: string, additive: boolean) => {
     if (props.getModelDisabledReason?.(instanceId, slug)) return;
@@ -424,12 +458,40 @@ export function PickLineup(props: PickLineupProps) {
           }}
         />
       </div>
-      <PickSection title="Model" gutter>
+      <PickSection
+        title="Model"
+        gutter
+        accessory={
+          litModel ? (
+            <StarButton
+              model={conciseModelName(litModel.model.name)}
+              starred={starred.has(litModel.key)}
+              onToggle={() =>
+                void toggleFavorite(litModel.model.entry.instanceId, litModel.model.slug)
+              }
+            />
+          ) : null
+        }
+      >
         <div
           ref={linesRef}
           className="flex max-h-72 min-h-0 flex-col gap-1.5 overflow-y-auto overscroll-contain"
           onKeyDown={moveAmongChips}
         >
+          {favoriteChips.length > 0 ? (
+            <FavoritesLine
+              chips={favoriteChips}
+              lit={(chip) => picked.has(chip.key)}
+              disabledReason={(chip) =>
+                lockOf(chip.model.entry) ??
+                props.getModelDisabledReason?.(chip.model.entry.instanceId, chip.model.slug) ??
+                null
+              }
+              onPick={(chip, event) =>
+                pick(chip.model.entry.instanceId, chip.model.slug, event.shiftKey)
+              }
+            />
+          ) : null}
           {lines.map((line) => (
             <PickLine
               key={line.key}
@@ -476,12 +538,14 @@ export function PickLineup(props: PickLineupProps) {
   );
 }
 
-/** The families a folded track holds back, in a menu under its round "+N". */
-function MoreModels(props: {
-  readonly rest: readonly LineupEntry<ModelEsque>[];
-  readonly agent: string;
-  readonly disabledReason: (slug: string) => string | null;
-  readonly onPick: (slug: string, event: MouseEvent) => void;
+/** The models a folded track holds back, in a menu under its round "+N". */
+function MoreModels<Chip extends { readonly key: string; readonly label: string }>(props: {
+  readonly rest: readonly Chip[];
+  /** Over the menu: the agent's name, or the line's. */
+  readonly title: string;
+  readonly label: string;
+  readonly disabled: (chip: Chip) => boolean;
+  readonly onPick: (chip: Chip, event: MouseEvent) => void;
 }) {
   return (
     <Menu>
@@ -492,7 +556,7 @@ function MoreModels(props: {
             // The arrows reach it as they do the segments.
             data-pick-model
             tabIndex={-1}
-            aria-label={`${props.rest.length} more ${props.agent} models`}
+            aria-label={props.label}
             className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-full bg-input/40 text-muted-foreground text-xs tabular-nums outline-none transition-colors hover:bg-input/70 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-popup-open:bg-input/70 data-popup-open:text-foreground"
           />
         }
@@ -501,12 +565,12 @@ function MoreModels(props: {
       </MenuTrigger>
       <MenuPopup align="end">
         <MenuGroup>
-          <MenuGroupLabel>{props.agent}</MenuGroupLabel>
+          <MenuGroupLabel>{props.title}</MenuGroupLabel>
           {props.rest.map((chip) => (
             <MenuItem
               key={chip.key}
-              disabled={props.disabledReason(chip.model.slug) !== null}
-              onClick={(event) => props.onPick(chip.model.slug, event)}
+              disabled={props.disabled(chip)}
+              onClick={(event) => props.onPick(chip, event)}
             >
               {chip.label}
             </MenuItem>
@@ -528,6 +592,158 @@ function updateNote(models: ReadonlyArray<{ readonly minVersion: string }> | und
   return `Update to ${newest} for its newest models.`;
 }
 
+/** Where a line's mark hangs; a line whose agent no pick runs waits a step back. */
+function Gutter(props: { readonly quiet: boolean; readonly children: ReactNode }) {
+  return (
+    <span
+      className={cn(
+        "flex w-5 shrink-0 justify-center transition-opacity",
+        props.quiet && "opacity-45",
+      )}
+    >
+      {props.children}
+    </span>
+  );
+}
+
+/** Every name in a segment's type, for the track to measure unseen. */
+function trackWords(
+  chips: readonly { readonly key: string; readonly label: string; readonly model: ModelEsque }[],
+) {
+  return chips.map((chip) => (
+    <span key={chip.key} className="flex items-center gap-1.5 whitespace-nowrap px-2 text-xs">
+      {chip.label}
+      {chip.model.badge === "new" ? <span className="size-1.5" /> : null}
+    </span>
+  ));
+}
+
+/** A model on a track, lit while picked; a model that can't be picked says why on hover. */
+function Segment(props: {
+  readonly label: string;
+  /** The model and its agent, as a screen reader names it: "Opus, Claude". */
+  readonly name: string;
+  readonly model: ModelEsque;
+  readonly lit: boolean;
+  readonly tabStop: boolean;
+  /** Equal segments; a search's hits keep their own widths. */
+  readonly grow: boolean;
+  readonly disabledReason: string | null;
+  readonly onPick: (event: MouseEvent) => void;
+}) {
+  const unavailable = props.model.isUnavailable === true;
+  const button = (
+    <button
+      type="button"
+      data-pick-model
+      aria-pressed={props.lit}
+      aria-label={`${props.name}${unavailable ? ", unavailable" : ""}`}
+      tabIndex={props.tabStop ? 0 : -1}
+      disabled={props.disabledReason !== null}
+      className={cn(
+        SEGMENT,
+        props.grow && "flex-1",
+        unavailable && "line-through decoration-muted-foreground/60",
+      )}
+      onClick={props.onPick}
+    >
+      <span data-pick-word className="truncate">
+        {props.label}
+      </span>
+      {props.model.badge === "new" ? (
+        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-update" />
+      ) : null}
+    </button>
+  );
+  return props.disabledReason === null ? (
+    button
+  ) : (
+    <SharedTooltipTrigger
+      render={<span className={cn("flex min-w-0", props.grow && "flex-1")} />}
+      label={props.disabledReason}
+    >
+      {button}
+    </SharedTooltipTrigger>
+  );
+}
+
+/** Stars the lit model, or unstars it; filled while it's a favorite. */
+function StarButton(props: {
+  readonly model: string;
+  readonly starred: boolean;
+  readonly onToggle: () => void;
+}) {
+  const label = props.starred
+    ? PICK_FAVORITES.unstar(props.model)
+    : PICK_FAVORITES.star(props.model);
+  return (
+    <SharedTooltipTrigger
+      render={
+        <Button size="icon-xs" variant="ghost-muted" aria-label={label} onClick={props.onToggle}>
+          <StarIcon
+            aria-hidden="true"
+            className={cn("size-3.5", props.starred && "fill-current text-foreground")}
+          />
+        </Button>
+      }
+      label={label}
+    />
+  );
+}
+
+/** The starred models, first: a star where an agent's mark hangs, each named with its agent. */
+function FavoritesLine(props: {
+  readonly chips: readonly Favorite[];
+  readonly lit: (chip: Favorite) => boolean;
+  readonly disabledReason: (chip: Favorite) => string | null;
+  readonly onPick: (chip: Favorite, event: MouseEvent) => void;
+}) {
+  const fold = usePickFold(props.chips, props.chips.findIndex(props.lit), false);
+  return (
+    <div
+      data-pick-line
+      role="group"
+      aria-label={PICK_FAVORITES.line}
+      className="flex items-center gap-2"
+    >
+      <Gutter quiet={!props.chips.some(props.lit)}>
+        <StarIcon aria-hidden="true" className="size-3.5 fill-current text-foreground" />
+      </Gutter>
+      <PickTrack
+        rowRef={fold.rowRef}
+        wordsRef={fold.wordsRef}
+        wrap={false}
+        words={trackWords(props.chips)}
+        more={
+          fold.rest.length > 0 ? (
+            <MoreModels
+              rest={fold.rest}
+              title={PICK_FAVORITES.line}
+              label={PICK_FAVORITES.more(fold.rest.length)}
+              disabled={(chip) => props.disabledReason(chip) !== null}
+              onPick={props.onPick}
+            />
+          ) : null
+        }
+      >
+        {fold.shown.map((chip) => (
+          <Segment
+            key={chip.key}
+            label={chip.label}
+            name={`${chip.name}, ${chip.agent}`}
+            model={chip.model}
+            lit={props.lit(chip)}
+            tabStop={false}
+            grow
+            disabledReason={props.disabledReason(chip)}
+            onPick={(event) => props.onPick(chip, event)}
+          />
+        ))}
+      </PickTrack>
+    </div>
+  );
+}
+
 /** One agent's line: its mark in the gutter, its families as one track; notes start at the track. */
 function PickLine(props: {
   readonly line: Line;
@@ -546,45 +762,6 @@ function PickLine(props: {
   const { line } = props;
   const note = "ps-7 text-muted-foreground text-xs leading-snug";
   const fold = usePickFold(line.chips, line.chips.findIndex(props.lit), props.searching);
-  const segment = (chip: LineupEntry<ModelEsque>) => {
-    const reason = props.disabledReason(chip.model.slug);
-    const unavailable = chip.model.isUnavailable === true;
-    const button = (
-      <button
-        key={chip.key}
-        type="button"
-        data-pick-model
-        aria-pressed={props.lit(chip)}
-        aria-label={`${chip.label}, ${line.entry.displayName}${unavailable ? ", unavailable" : ""}`}
-        tabIndex={chip === props.tabStop ? 0 : -1}
-        disabled={reason !== null}
-        className={cn(
-          SEGMENT,
-          !props.searching && "flex-1",
-          unavailable && "line-through decoration-muted-foreground/60",
-        )}
-        onClick={(event) => props.onPick(chip.model.slug, event)}
-      >
-        <span data-pick-word className="truncate">
-          {chip.label}
-        </span>
-        {chip.model.badge === "new" ? (
-          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-update" />
-        ) : null}
-      </button>
-    );
-    return reason === null ? (
-      button
-    ) : (
-      <SharedTooltipTrigger
-        key={chip.key}
-        render={<span className={cn("flex min-w-0", !props.searching && "flex-1")} />}
-        label={reason}
-      >
-        {button}
-      </SharedTooltipTrigger>
-    );
-  };
   return (
     <div
       data-pick-line
@@ -596,12 +773,7 @@ function PickLine(props: {
     >
       {props.caption ? <span className={note}>{props.caption}</span> : null}
       <div className="flex items-center gap-2">
-        <span
-          className={cn(
-            "flex w-5 shrink-0 justify-center transition-opacity",
-            props.quiet && "opacity-45",
-          )}
-        >
+        <Gutter quiet={props.quiet}>
           <ProviderInstanceIcon
             driverKind={line.entry.driverKind}
             displayName={line.entry.displayName}
@@ -614,34 +786,39 @@ function PickLine(props: {
             indicatorBackground="var(--popover)"
             badgeClassName="right-[-0.125rem] bottom-[-0.125rem] h-3 min-w-3 px-0.5 text-5xs"
           />
-        </span>
+        </Gutter>
         {line.chips.length > 0 ? (
           // A search's hits keep their own widths and wrap.
           <PickTrack
             rowRef={fold.rowRef}
             wordsRef={fold.wordsRef}
             wrap={props.searching}
-            words={line.chips.map((chip) => (
-              <span
-                key={chip.key}
-                className="flex items-center gap-1.5 whitespace-nowrap px-2 text-xs"
-              >
-                {chip.label}
-                {chip.model.badge === "new" ? <span className="size-1.5" /> : null}
-              </span>
-            ))}
+            words={trackWords(line.chips)}
             more={
               fold.rest.length > 0 ? (
                 <MoreModels
                   rest={fold.rest}
-                  agent={line.entry.displayName}
-                  disabledReason={props.disabledReason}
-                  onPick={props.onPick}
+                  title={line.entry.displayName}
+                  label={`${fold.rest.length} more ${line.entry.displayName} models`}
+                  disabled={(chip) => props.disabledReason(chip.model.slug) !== null}
+                  onPick={(chip, event) => props.onPick(chip.model.slug, event)}
                 />
               ) : null
             }
           >
-            {fold.shown.map(segment)}
+            {fold.shown.map((chip) => (
+              <Segment
+                key={chip.key}
+                label={chip.label}
+                name={`${chip.label}, ${line.entry.displayName}`}
+                model={chip.model}
+                lit={props.lit(chip)}
+                tabStop={chip === props.tabStop}
+                grow={!props.searching}
+                disabledReason={props.disabledReason(chip.model.slug)}
+                onPick={(event) => props.onPick(chip.model.slug, event)}
+              />
+            ))}
           </PickTrack>
         ) : (
           <span className="min-h-7 flex-1 content-center text-muted-foreground text-xs">
