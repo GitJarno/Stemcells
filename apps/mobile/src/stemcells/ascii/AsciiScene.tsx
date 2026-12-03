@@ -23,7 +23,6 @@ import { toneTokenOf } from "../glow/kit";
 import { ENTER } from "../home/listMotion";
 import { CODE_FONT, NEEDS_YOU, TONES } from "../tokens";
 import { useChatsIn, useNewTaskFlow } from "../upstream/pond";
-import { pondTakesWith } from "./pond";
 import { PAGE_SCRIPT } from "./page.generated";
 
 /** The scenes' type: small, so their characters read as texture and their figures as drawings. */
@@ -64,7 +63,6 @@ export function AsciiScene(props: { readonly height: number; readonly onFailed: 
   const view = useRef<WebView<object>>(null);
   const [width, setWidth] = useState(0);
   const [ready, setReady] = useState(false);
-  const pending = useRef<(() => void) | null>(null);
   // The page is made once: what changes after is said to it, so a scene is never reloaded.
   const [page] = useState(() => pageOf({ ink, living, tone, reduced, font: FONT, scene, past }));
 
@@ -80,13 +78,6 @@ export function AsciiScene(props: { readonly height: number; readonly onFailed: 
   });
   // The colours as one value, so the page hears of a change in them and not of each render.
   const colours = JSON.stringify({ ink, living, tone });
-  const play = useEffectEvent(
-    (words: string) =>
-      new Promise<void>((resolve) => {
-        pending.current = resolve;
-        say({ type: "send", words, tone });
-      }),
-  );
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tells the page when it is out of sight, so it draws nothing.
   useEffect(() => {
@@ -118,12 +109,6 @@ export function AsciiScene(props: { readonly height: number; readonly onFailed: 
   useEffect(() => {
     if (ready) say({ type: "scene", name: scene, past });
   }, [ready, scene, past]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- While the scene is in sight and moving, a send plays in it (`pond.ts`).
-  useEffect(() => {
-    if (!ready || held || reduced) return;
-    pondTakesWith((words) => play(words));
-    return () => pondTakesWith(null);
-  }, [ready, held, reduced]);
 
   const hear = (event: WebViewMessageEvent) => {
     let message: FromPage;
@@ -135,10 +120,6 @@ export function AsciiScene(props: { readonly height: number; readonly onFailed: 
     if (message.type === "ready") setReady(true);
     else if (message.type === "failed") props.onFailed();
     else if (message.type === "touched") void Haptics.selectionAsync();
-    else if (message.type === "taken") {
-      pending.current?.();
-      pending.current = null;
-    }
   };
 
   // Clear until its first frame, then in as anything new comes in. (An entering animation would

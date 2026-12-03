@@ -131,7 +131,7 @@ The chat is where these meet, on both surfaces.
   should move.
 - An ask at the chat's end enters and leaves on the same primitives
   (`line/ChatAsk.tsx`).
-- From a new chat, sent words let the scene go, on both surfaces. They fall
+- From a new chat on the Mac, sent words let the scene go. They fall
   into the pond, gather into a koi of the first word in the agent's colour,
   and the wave they make washes the pond away from where they landed; by the
   fire they rise into a line over it, catch from the middle out, and its heat
@@ -140,10 +140,12 @@ The chat is where these meet, on both surfaces.
   one front from one heart, never a scatter (`ascii/exits.ts`), and a scene
   comes in the same way, from its heart outwards. The scene says the screen
   may move on once the front has crossed it, 1.4 s after Send at most
-  (`TAKEN`, `ascii/protocol.ts`). The phone's draft waits for that
-  (`ascii/pond.ts`); on the Mac the chat takes the hero's place at once and
+  (`TAKEN`, `ascii/protocol.ts`); the chat takes the hero's place at once and
   the scene finishes leaving over it (`ascii/AsciiScene.tsx`, `leaves`). Out
   of sight, held, or under Reduce Motion, nothing waits and nothing moves.
+  - The phone's draft hands over to its chat the moment the message is
+    queued, while the chat still draws it from the queue. A draft that waits
+    for its scene opens its chat after the queue has drained, on nothing.
 - The scene answers and never asks: a tap, a finger resting on it, a flick,
   and a few words as they are written (each `scene.ts`, spells). None is
   announced and none is needed, so the scene never teaches or labels them.
