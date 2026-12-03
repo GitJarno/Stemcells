@@ -46,6 +46,10 @@ export { observeResize } from "../../lib/observeResize";
 export { modelPickerJumpIndexFromCommand, resolveShortcutCommand } from "../../keybindings";
 export { primaryServerKeybindingsAtom } from "../../state/server";
 export {
+  useEnvironmentModelPreferences,
+  useToggleEnvironmentModelFavorite,
+} from "../../hooks/useSettings";
+export {
   RuntimeModeLimitsTargetContext,
   useProviderRuntimeModeLimits,
 } from "../../state/runtimeModeLimits";
