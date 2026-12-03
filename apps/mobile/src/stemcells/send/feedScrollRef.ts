@@ -1,6 +1,7 @@
 // The feed's list hands its scroll view in by its chat (`upstream/substitutes/
-// legendapp-list-keyboard.tsx`), for the send's ghosts to ride its scroll (`feedScroll.ts`).
-// Apart from it, so the list's substitute loads no Reanimated.
+// legendapp-list-keyboard.tsx`), for the send's ghosts to ride its scroll (`feedScroll.ts`), and
+// says once it draws its rows: a new view keeps them hidden until it has placed them, and the
+// ghosts land only on a message that shows. Apart from it, so the substitute loads no Reanimated.
 import type { Ref } from "react";
 
 /** RN's ScrollView, as far as this needs it. */
@@ -9,6 +10,7 @@ export interface ScrollInstance {
 }
 
 const scrolls = new Map<string, ScrollInstance>();
+const drawn = new Set<string>();
 const listeners = new Set<() => void>();
 const refs = new Map<string, { own: Ref<unknown> | undefined; ref: (node: unknown) => void }>();
 
@@ -29,6 +31,7 @@ export function feedScrollRef<T>(key: unknown, own: Ref<T> | undefined): Ref<T> 
     own: own as Ref<unknown> | undefined,
     ref: (node: unknown) => {
       handOn(entry.own, node);
+      drawn.delete(key);
       if (node === null) scrolls.delete(key);
       else scrolls.set(key, node as ScrollInstance);
       listeners.forEach((listener) => listener());
@@ -37,6 +40,18 @@ export function feedScrollRef<T>(key: unknown, own: Ref<T> | undefined): Ref<T> 
   refs.set(key, entry);
   return entry.ref;
 }
+
+/** The list's `onReady` for the feed of `key`: says its rows are drawn, and hands on to `own`. */
+export function feedReady(key: unknown, own: (() => void) | undefined): (() => void) | undefined {
+  if (typeof key !== "string") return own;
+  return () => {
+    own?.();
+    drawn.add(key);
+    listeners.forEach((listener) => listener());
+  };
+}
+
+export const feedDrawn = (key: string): boolean => drawn.has(key);
 
 export function subscribeFeedScrolls(listener: () => void): () => void {
   listeners.add(listener);

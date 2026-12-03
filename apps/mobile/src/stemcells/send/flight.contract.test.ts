@@ -24,6 +24,11 @@ describe("the shapes the send flies between", () => {
     );
   });
 
+  it("enters the person's message, and so lands its send, only within 3 s of its making", () => {
+    expect(feed).toContain("const FRESH_ENTRY_WINDOW_MS = 3_000;");
+    expect(feed).toContain("const enterAnimated = isFreshTimestamp(message.createdAt);");
+  });
+
   it("lays the tray's tiles 72 square, 10 apart, 14 in and 8 down", () => {
     expect(strip).toContain("const size = props.imageSize ?? 72;");
     expect(strip).toContain('<View className="flex-row gap-2.5">');

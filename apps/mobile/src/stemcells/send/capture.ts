@@ -20,6 +20,8 @@ export interface Launched {
 export function launchFromComposer(input: {
   readonly threadKey: string;
   readonly draftKey: string;
+  /** Sent from a new chat, whose composer becomes its chat's as the draft hands over. */
+  readonly opensChat: boolean;
   readonly look: TypedLook;
 }): Launched | null {
   if (!hasLayer(input.threadKey)) return null;
@@ -40,9 +42,11 @@ export function launchFromComposer(input: {
       : [],
   );
   if (text === "" && pictures.length === 0) return null;
+  const fields = input.opensChat ? [input.draftKey, input.threadKey] : [input.draftKey];
   const { id } = launch({
     threadKey: input.threadKey,
     draftKey: input.draftKey,
+    fields,
     text,
     look: text === "" ? null : input.look,
     pictures,
@@ -92,13 +96,13 @@ export function launchFromComposer(input: {
     };
   })();
   const cancel = () => {
-    hideField(input.draftKey, id, false);
+    hideField(fields, id, false);
     endLaunch(id);
   };
   // The field hides only once the ghost stands on it, and before the send clears it: no frame
   // shows the words gone, or the placeholder under them.
   const ready = untilStood(id, STAND).then((stood) => {
-    if (stood) hideField(input.draftKey, id, true);
+    if (stood) hideField(fields, id, true);
     else cancel();
   });
   return { ready, cancel };

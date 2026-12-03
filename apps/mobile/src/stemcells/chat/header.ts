@@ -11,11 +11,37 @@ import type { AppBarMenu } from "../upstream/threads";
 /**
  * The chat whose header a bar draws, from `ThreadHeader`'s substitute to `AppBar`'s: `titled`
  * when the Cell stands beside its name there (`CellTitle`), not in a draft or a chat not yet known.
+ * A draft's bar holds the same title view, empty until it's sent: the chat it hands over to fills
+ * it in place, where a view swapped in would stand unseen until UIKit had placed it.
  */
 export const ChatHeaderContext = createContext<{
   readonly threadId: string;
   readonly titled: boolean;
+  readonly draft: boolean;
 } | null>(null);
+
+/**
+ * The message a chat is drawn from before the server has its shell: its first, queued with its
+ * creation, then delivered (upstream's `selectThreadCreationDetail`, by thread id alone).
+ */
+export function launchOf<
+  Message extends { readonly threadId: string; readonly creation?: unknown },
+>(
+  threadId: string,
+  queued: Readonly<Record<string, ReadonlyArray<Message> | undefined>>,
+  outcomes: Readonly<Record<string, { readonly message: Message } | undefined>>,
+): Message | null {
+  for (const queue of Object.values(queued)) {
+    const first = queue?.find(
+      (message) => message.threadId === threadId && message.creation !== undefined,
+    );
+    if (first !== undefined) return first;
+  }
+  for (const outcome of Object.values(outcomes)) {
+    if (outcome?.message.threadId === threadId) return outcome.message;
+  }
+  return null;
+}
 
 /**
  * Each chat's title row, handed from its bar, which stands in the column, to its title, which the

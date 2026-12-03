@@ -5,20 +5,19 @@ import * as Upstream from "../../../features/threads/ThreadHeader";
 import { useIsAskiChat } from "../../aski/useAskiChat";
 import { cellNameOf } from "../../cell/kit";
 import { ChatHeaderContext } from "../../chat/header";
-import { useThreadShellsSelected } from "../cells";
+import { useChatShell } from "../cells";
 
 export * from "../../../features/threads/ThreadHeader";
 
 export function ThreadHeader(props: Parameters<typeof Upstream.ThreadHeader>[0]) {
   const threadId = String(props.gitControls.threadId);
-  const known = useThreadShellsSelected((threads) =>
-    threads.some((thread) => thread.id === threadId),
-  );
+  // A new chat is known from its first frame: drawn from its first message until the server has it.
+  const known = useChatShell(threadId) !== undefined;
   const aski = useIsAskiChat(threadId);
   const draft = props.draft === true;
   const title = draft ? "" : !known ? props.title : aski ? "Aski" : cellNameOf(threadId);
   return (
-    <ChatHeaderContext value={{ threadId, titled: known && !draft }}>
+    <ChatHeaderContext value={{ threadId, titled: known && !draft, draft }}>
       <Upstream.ThreadHeader {...props} title={title} />
     </ChatHeaderContext>
   );

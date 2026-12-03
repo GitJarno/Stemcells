@@ -60,6 +60,13 @@ describe("keepWarm", () => {
     expect(again).toBe(first);
   });
 
+  it("shows the chat a draft became, never the draft, while the chat reads its messages", () => {
+    const sent = turns(chat("a", { feed: [] }, true));
+    const opened = keepWarm(sent, chat("a", { feed: [], ready: false }), 3);
+    expect(opened[0]?.props.ready).toBe(false);
+    expect(opened[0]?.passing).toBe(false);
+  });
+
   it("shows what a chat had while its messages are read again", () => {
     const shown = turns(chat("a", { feed: ["a", "reply"] }), chat("b"));
     const back = keepWarm(shown, chat("a", { feed: [], ready: false }), 3);

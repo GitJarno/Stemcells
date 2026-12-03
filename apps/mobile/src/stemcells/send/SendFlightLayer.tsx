@@ -28,6 +28,7 @@ import {
 } from "../line/kit";
 import { useComposerDraft } from "../upstream/sendFlight";
 import { feedLag, type FeedScroll, useFeedScroll } from "./feedScroll";
+import { feedDrawn, subscribeFeedScrolls } from "./feedScrollRef";
 import { endLaunch, holdLayer, type Launch, launchesNow, stood, subscribeLaunch } from "./launch";
 import { hideField } from "./probes";
 import { type Clock, FLIGHT_CLOCK, FLIGHT_FROM, forgetTargets, useTargets } from "./targets";
@@ -68,6 +69,9 @@ function without<T>(record: Readonly<Record<string, T>>, key: string): Record<st
 /** How long the ghosts wait in the air for where their message lands before they give up (ms). */
 const TAKEOFF_WAIT = 300;
 
+/** How long landed ghosts wait for a new feed to draw its rows before they go anyway (ms). */
+const DRAWN_WAIT = 1500;
+
 /**
  * How UIKit draws a scroll it was told to animate: the place jumps at once, the screen gets there
  * over this long (ms), easing out on a quarter sine (measured). A row moving further than `JUMP`
@@ -95,6 +99,7 @@ function amend(key: string, change: Partial<Clock>) {
 export function SendFlightLayer(props: { readonly threadKey: string }) {
   const launches = useSyncExternalStore(subscribeLaunch, launchesNow);
   const feed = useFeedScroll(props.threadKey);
+  const drawn = useSyncExternalStore(subscribeFeedScrolls, () => feedDrawn(props.threadKey));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tells the composer this chat draws sends' ghosts while it is on screen.
   useEffect(() => holdLayer(props.threadKey), [props.threadKey]);
   return (
@@ -102,14 +107,18 @@ export function SendFlightLayer(props: { readonly threadKey: string }) {
       {launches
         .filter((made) => made.threadKey === props.threadKey)
         .map((made) => (
-          <Flight key={made.id} launch={made} feed={feed} />
+          <Flight key={made.id} launch={made} feed={feed} drawn={drawn} />
         ))}
     </>
   );
 }
 
-function Flight(props: { readonly launch: Launch; readonly feed: FeedScroll }) {
-  const { launch, feed } = props;
+function Flight(props: {
+  readonly launch: Launch;
+  readonly feed: FeedScroll;
+  readonly drawn: boolean;
+}) {
+  const { launch, feed, drawn } = props;
   const root = useAnimatedRef<View>();
   const targets = useTargets(launch.id);
   const fillColor = useResolveClassNames("bg-user-bubble").backgroundColor;
@@ -129,7 +138,7 @@ function Flight(props: { readonly launch: Launch; readonly feed: FeedScroll }) {
   // The composer clears a moment after Send; a send no message takes leaves where it stands.
   const draft = useComposerDraft(launch.draftKey);
   const cleared = draft.text.trim() === "" && draft.attachments.length === 0;
-  const { draftKey, id } = launch;
+  const { fields, id } = launch;
   const key = String(id);
   const words = targets.words;
   const tiles = targets.pictures;
@@ -145,10 +154,13 @@ function Flight(props: { readonly launch: Launch; readonly feed: FeedScroll }) {
   const slide = useSharedValue({ x: 0, y: 0, at: 0 });
   const fieldBack = useSharedValue(false);
   const finished = useSharedValue(false);
-  const showField = () => hideField(draftKey, id, false);
+  const shows = useSharedValue(drawn);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hands the feed's drawing its rows to the flight's frames on the UI thread.
+  useEffect(() => shows.set(drawn), [shows, drawn]);
+  const showField = () => hideField(fields, id, false);
   const onStood = () => stood(id);
   const done = () => {
-    hideField(draftKey, id, false);
+    hideField(fields, id, false);
     endLaunch(id);
     forgetTargets(id);
     runOnUI(() => {
@@ -161,7 +173,7 @@ function Flight(props: { readonly launch: Launch; readonly feed: FeedScroll }) {
   // A flight outlives its view being drawn again (its clock is global); a chat left mid-flight
   // gives its field back, and the flight ends when the chat shows again.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Gives the composer's field back when this view goes.
-  useEffect(() => () => hideField(draftKey, id, false), [draftKey, id]);
+  useEffect(() => () => hideField(fields, id, false), [fields, id]);
 
   useFrameCallback((info) => {
     "worklet";
@@ -312,10 +324,16 @@ function Flight(props: { readonly launch: Launch; readonly feed: FeedScroll }) {
       amend(key, { picturesThen: starts });
     }
 
-    // The ghosts land once their flight is over and the screen has stopped sliding under them:
-    // the message shows under them on Change, then they go.
+    // The ghosts land once their flight is over, the screen has stopped sliding under them and
+    // the feed draws its rows: the message shows under them on Change, then they go.
     let landedAt = clock.landedAt;
-    if (landedAt === 0 && ms >= hold && lag.x === 0 && lag.y === 0) {
+    if (
+      landedAt === 0 &&
+      ms >= hold &&
+      lag.x === 0 &&
+      lag.y === 0 &&
+      (shows.value || ms - hold > DRAWN_WAIT)
+    ) {
       landedAt = now;
       amend(key, { landedAt });
     }

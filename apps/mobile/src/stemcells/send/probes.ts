@@ -75,15 +75,19 @@ const hiders = new Map<string, ReadonlySet<number>>();
 const hiddenListeners = new Set<() => void>();
 
 /** While a send's ghost stands on the field, the field (and its placeholder) waits under it. */
-export function hideField(draftKey: string, launchId: number, hide: boolean): void {
-  const was = hiders.get(draftKey) ?? new Set<number>();
-  if (was.has(launchId) === hide) return;
-  const now = new Set(was);
-  if (hide) now.add(launchId);
-  else now.delete(launchId);
-  if (now.size === 0) hiders.delete(draftKey);
-  else hiders.set(draftKey, now);
-  hiddenListeners.forEach((listener) => listener());
+export function hideField(draftKeys: ReadonlyArray<string>, launchId: number, hide: boolean): void {
+  let changed = false;
+  for (const draftKey of draftKeys) {
+    const was = hiders.get(draftKey) ?? new Set<number>();
+    if (was.has(launchId) === hide) continue;
+    const now = new Set(was);
+    if (hide) now.add(launchId);
+    else now.delete(launchId);
+    if (now.size === 0) hiders.delete(draftKey);
+    else hiders.set(draftKey, now);
+    changed = true;
+  }
+  if (changed) hiddenListeners.forEach((listener) => listener());
 }
 
 export function useFieldHidden(draftKey: string | undefined): boolean {

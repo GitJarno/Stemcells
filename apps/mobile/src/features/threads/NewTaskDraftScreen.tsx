@@ -5,7 +5,6 @@ import { DraftStage } from "../../stemcells/draft/DraftStage";
 import { useWordsPlace } from "../../stemcells/words/useWordsPlace";
 import { CasualOffer } from "../../stemcells/casual/CasualOffer";
 import { DraftOptions, withDraftWorkspace } from "../../stemcells/draft/DraftOptions";
-import { pondTakes } from "../../stemcells/ascii/pond";
 import { DraftThreadHeader } from "./DraftThreadHeader";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
@@ -702,7 +701,9 @@ export function NewTaskDraftScreen(props: {
       return null;
     }
 
-    const message = flow.buildPendingTaskMessage(creationMetadata, {
+    // Stemcells: the message carries the time it was sent, not the time the draft opened.
+    const sentAt = { ...creationMetadata, createdAt: new Date().toISOString() };
+    const message = flow.buildPendingTaskMessage(sentAt, {
       currentCheckoutBranch: queuesInsteadOfStarting ? null : flow.currentCheckoutBranchName,
     });
     if (!message) {
@@ -710,10 +711,7 @@ export function NewTaskDraftScreen(props: {
     }
     // Persist locally before clearing or leaving the draft; server setup runs on the thread.
     flow.setSubmitting(true);
-    // Stemcells: the words fall into the pond as the message saves; the draft leaves once both are done.
-    const taken = pondTakes(flow.prompt);
     const queued = await settlePromise(() => enqueueThreadOutboxMessage(message));
-    if (!AsyncResult.isFailure(queued)) await taken;
     flow.setSubmitting(false);
     if (AsyncResult.isFailure(queued)) {
       const error = squashAtomCommandFailure(queued);

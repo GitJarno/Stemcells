@@ -1,0 +1,110 @@
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
+
+// What our list hands the package's, each render: the list's native side can't load in Node.
+type Handed = Record<string, unknown> & {
+  readonly onLayout: (event: { nativeEvent: { layout: { height: number } } }) => void;
+  readonly onContentSizeChange: (width: number, height: number) => void;
+  readonly onReady: () => void;
+  readonly refScrollView: (node: unknown) => void;
+};
+const handed: Array<Handed> = [];
+vi.mock("@legendapp/list/keyboard", () => ({
+  KeyboardAwareLegendList: (props: Handed) => {
+    handed.push(props);
+    return null;
+  },
+  useKeyboardChatComposerInset: () => null,
+  useKeyboardScrollToEnd: () => null,
+}));
+
+const { KeyboardAwareLegendList } = await import("./legendapp-list-keyboard");
+const { feedDrawn } = await import("../../send/feedScrollRef");
+
+const KEY = "env-1:thread-1";
+const SPACER = { anchorIndex: 0, anchorOffset: 16 };
+const last = () => handed.at(-1)!;
+
+function shown(props: Record<string, unknown> = {}) {
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  const render = () =>
+    act(() =>
+      root.render(
+        // oxlint-disable-next-line t3code/require-registered-list-scroll -- the package's list is a stub here; only the props handed to it count.
+        <KeyboardAwareLegendList
+          dataKey={KEY}
+          data={[]}
+          renderItem={() => null}
+          alignItemsAtEnd
+          maintainVisibleContentPosition
+          anchoredEndSpace={SPACER}
+          contentInset={{ top: 100 }}
+          {...props}
+        />,
+      ),
+    );
+  render();
+  /** The list `viewport` tall, holding content `content` tall, as UIKit reports them. */
+  const measure = (viewport: number, content: number) =>
+    act(() => {
+      last().onLayout({ nativeEvent: { layout: { height: viewport } } });
+      last().onContentSizeChange(400, content);
+    });
+  return { render, measure };
+}
+
+beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  handed.length = 0;
+});
+afterEach(() => document.body.replaceChildren());
+
+it("a chat lays out from its top: its list never holds a short chat at its end", () => {
+  shown();
+  expect(last().alignItemsAtEnd).toBe(false);
+});
+
+it("a chat that fits its screen holds no rows in place and has no spacer under its message", () => {
+  const list = shown();
+  // Until it has measured, upstream's own.
+  expect(last()).toMatchObject({ maintainVisibleContentPosition: true, anchoredEndSpace: SPACER });
+  list.measure(800, 300);
+  expect(last().maintainVisibleContentPosition).toBe(false);
+  expect(last()).not.toHaveProperty("anchoredEndSpace");
+});
+
+it("a chat that outgrows its screen holds its rows and keeps the spacer, as upstream's does", () => {
+  const list = shown();
+  list.measure(800, 300);
+  // The top inset is room the content doesn't have.
+  list.measure(800, 750);
+  expect(last()).toMatchObject({ maintainVisibleContentPosition: true, anchoredEndSpace: SPACER });
+  list.measure(800, 650);
+  expect(last().maintainVisibleContentPosition).toBe(false);
+});
+
+it("the feed hands its scroll view on to upstream's own ref, the same ref every render", () => {
+  const own = vi.fn();
+  const list = shown({ refScrollView: own });
+  const ref = last().refScrollView;
+  list.render();
+  expect(last().refScrollView).toBe(ref);
+  const scrollView = { getInnerViewRef: () => null };
+  act(() => ref(scrollView));
+  expect(own).toHaveBeenCalledWith(scrollView);
+});
+
+it("says its rows are drawn once the list is ready, until a new view mounts", () => {
+  const ready = vi.fn();
+  shown({ onReady: ready });
+  act(() => last().refScrollView({ getInnerViewRef: () => null }));
+  expect(feedDrawn(KEY)).toBe(false);
+  act(() => last().onReady());
+  expect(ready).toHaveBeenCalledOnce();
+  expect(feedDrawn(KEY)).toBe(true);
+  act(() => last().refScrollView({ getInnerViewRef: () => null }));
+  expect(feedDrawn(KEY)).toBe(false);
+});

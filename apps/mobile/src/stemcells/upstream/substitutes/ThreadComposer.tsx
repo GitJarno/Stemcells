@@ -88,12 +88,12 @@ export const ThreadComposer: typeof Upstream.ThreadComposer = (props) => {
   const fontFamily = useAppearancePreferences().fontFamilies.regular;
   const draftKey = props.draftKey ?? `${props.environmentId}:${thread.id}`;
   const fly = () =>
-    // A new chat's send is the pond's and the fire's (`ascii/`), not a flight.
-    reduced || props.isDraft
+    reduced
       ? null
       : launchFromComposer({
           threadKey: `${props.environmentId}:${thread.id}`,
           draftKey,
+          opensChat: props.isDraft === true,
           look: { fontSize: type.fontSize, lineHeight: type.lineHeight, fontFamily },
         });
   const sendMessage: typeof props.onSendMessage = !plans

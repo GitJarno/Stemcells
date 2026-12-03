@@ -98,9 +98,14 @@ The chat is where these meet, on both surfaces.
   Duo, the full-screen chat. Once its content is taller than the screen it
   follows its end: content grows downward until it reaches the composer,
   and from then on the view follows it, with no switch between the two.
-  - The phone: upstream's feed asks its list to hold a short chat at its end;
-    a substitute turns that off for every chat
-    (`upstream/substitutes/legendapp-list-keyboard.tsx`).
+  - The phone: upstream's feed asks its list to hold a short chat at its end,
+    and a substitute turns that off for every chat
+    (`upstream/substitutes/legendapp-list-keyboard.tsx`). While a chat fits
+    its screen, the substitute also leaves out the spacer upstream pins a sent
+    message to the top with, and the list's holding of its rows in place: the
+    spacer is padding React lays a commit after the rows it measures, and the
+    holding moved a short chat a frame and back as a reply's rows measured
+    in. A chat taller than its screen keeps both, as upstream's.
   - The Mac: the timeline has always laid out from its top.
 - The send flies (`motion/sendFlight.ts`). What the person typed stands
   where it was typed from the tap, so the field never blinks, while the
@@ -124,14 +129,16 @@ The chat is where these meet, on both surfaces.
     a row measures where JS last committed its list's scroll, frames behind
     while the keyboard scrolls the feed, so the ghosts read the scroll from
     the list's own events (`send/feedScroll.ts`), and slide through a jump on
-    UIKit's curve for the scroll it animates.
+    UIKit's curve for the scroll it animates. A new feed keeps its rows hidden
+    until it has placed them, so the ghosts land only once it says it shows
+    them (`send/feedScrollRef.ts`).
 - Each reply enters as it arrives: the phone's feed hands its entrances to
   `Stemcells.entering`, which returns the enter.
 - Rows that stream in under the message add below it; nothing above them
   should move.
 - An ask at the chat's end enters and leaves on the same primitives
   (`line/ChatAsk.tsx`).
-- From a new chat, sent words let the scene go, on both surfaces. They fall
+- From a new chat on the Mac, sent words let the scene go. They fall
   into the pond, gather into a koi of the first word in the agent's colour,
   and the wave they make washes the pond away from where they landed; by the
   fire they rise into a line over it, catch from the middle out, and its heat
@@ -140,10 +147,17 @@ The chat is where these meet, on both surfaces.
   one front from one heart, never a scatter (`ascii/exits.ts`), and a scene
   comes in the same way, from its heart outwards. The scene says the screen
   may move on once the front has crossed it, 1.4 s after Send at most
-  (`TAKEN`, `ascii/protocol.ts`). The phone's draft waits for that
-  (`ascii/pond.ts`); on the Mac the chat takes the hero's place at once and
+  (`TAKEN`, `ascii/protocol.ts`); the chat takes the hero's place at once and
   the scene finishes leaving over it (`ascii/AsciiScene.tsx`, `leaves`). Out
   of sight, held, or under Reduce Motion, nothing waits and nothing moves.
+  - The phone's draft hands over to its chat the moment the message is
+    queued, while the chat still draws it from the queue (a draft that waits
+    for its scene opens its chat after the queue has drained, on nothing),
+    and its send flies as in any chat. Its stage goes on Leave as Send is
+    pressed, while the words stand at the composer, so the chat takes over
+    from a clear screen; a send that makes no message brings it back. The message carries the time it was
+    sent, not the time the draft opened: the feed enters only a message made
+    in the last 3 s, and only an entering message takes a send.
 - The scene answers and never asks: a tap, a finger resting on it, a flick,
   and a few words as they are written (each `scene.ts`, spells). None is
   announced and none is needed, so the scene never teaches or labels them.
