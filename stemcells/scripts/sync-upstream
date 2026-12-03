@@ -566,6 +566,14 @@ open_pr() {
   if [ -n "${SYNC_GATES_PASSED:-}" ]; then
     printf '\n### Gates\n\nPassed on the merged tree: %s.\n' "$SYNC_GATES_PASSED" >> "$body"
   fi
+  # GitHub refuses a body over 65,536 characters, which a big sync's commit
+  # list passes; it then points at the range instead.
+  if [ "$(wc -c < "$body")" -gt 64000 ]; then
+    awk -v range="$(git rev-parse --short=9 "$(git merge-base origin/main upstream/main)")..$(git rev-parse --short=9 "$target")" '
+      /^<details><summary>Every commit/ { print "Too many to list here: `git log --no-merges " range "`."; skip = 1; next }
+      skip { if ($0 == "</details>") skip = 0; next }
+      { print }' "$body" > "$body.short" && mv "$body.short" "$body"
+  fi
   # Upstream changes its workflow files often, and pushing one takes a
   # credential allowed to: on a Mac, gh's; in the nightly, the token it's given.
   local push=(git)
