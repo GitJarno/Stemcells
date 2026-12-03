@@ -24,6 +24,7 @@ import {
   TurnItemId,
   type ModelSelection,
 } from "@t3tools/contracts";
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { it as effectIt } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -432,7 +433,12 @@ describe("upstream's projection, as a run's brief reads it in one read", () => {
         files: [{ path: "theme.css", kind: "modified", additions: 7, deletions: 1 }],
       });
     }).pipe(
-      Effect.provide(ProjectionStore.layer.pipe(Layer.provideMerge(SqlitePersistence.layerMemory))),
+      Effect.provide(
+        ProjectionStore.layer.pipe(
+          Layer.provide(NodeCrypto.layerDigest),
+          Layer.provideMerge(SqlitePersistence.layerMemory),
+        ),
+      ),
     ),
   );
 });

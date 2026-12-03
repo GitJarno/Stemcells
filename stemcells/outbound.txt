@@ -54,6 +54,12 @@ host git.cafe the sign-in command shown for a git.cafe repository, for the perso
 host schemas.openxmlformats.org Office XML namespaces the document preview matches
 host www.idpf.org the EPUB package namespace the document preview matches
 host purl.oclc.org the strict Office XML relationships namespace the document text reader matches
+host openoffice.org OpenDocument namespaces the document preview and text reader match
+host www.daisy.org the DAISY talking-book namespace the EPUB preview matches
+host purl.org the Dublin Core namespace the EPUB preview matches
+host ns.adobe.com Adobe's EPUB page-map namespace the EPUB preview matches
+host html.spec.whatwg.org a comment citing the HTML parsing spec
+host id.atlassian.com Jira's API-token page, a help link the person opens while adding their own Jira site
 host json-schema.org the $schema id of t3.json
 host agent-plugins.org the $schema prefix an Antigravity plugin manifest is matched against; a string compared, never fetched
 host www.apple.com the plist DTD id in a generated plist
@@ -95,8 +101,6 @@ host www.ecosia.org a search engine the person picks
 host www.google.com a search engine the person picks; upstream's favicon url is substituted away (No favicon fetched, seams.md)
 host github.githubassets.com GitHub's icon in upstream's favicon module, substituted away (No favicon fetched, seams.md)
 host challenges.cloudflare.com sign-in pages' Turnstile, allowed in the desktop's page policy
-host teams.cloud.microsoft Teams pages the person opens in the desktop browser get a browser's User-Agent (BrowserSession.ts); nothing else asks it
-host teams.microsoft.com the same, Teams' older address
 
 # Source control, through the person's own CLIs and tokens.
 host github.com repository links, clone urls and the person's GitHub
@@ -116,8 +120,6 @@ host auth.openai.com Codex sign-in
 host releases.openai.com Codex's own release channel: a native Codex install's newest version for the update notice, as `codex update` reads it; the person's provider, never T3
 host accounts.google.com Antigravity sign-in
 host antigravity-cli-auto-updater-974169037036.us-central1.run.app Antigravity's own release channel (Google's, never T3): the CLI's newest version and where to download it, for a person who uses or installs Antigravity
-host accounts.x.ai Grok sign-in
-host auth.x.ai Grok sign-in
 host cli-chat-proxy.grok.com Grok usage limits
 host api.meta.ai Muse's release channel
 host api2.cursor.sh Cursor usage limits

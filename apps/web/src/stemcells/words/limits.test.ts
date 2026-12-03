@@ -20,6 +20,7 @@ const window = (
     remainingPercent,
     usedPercent: 100 - remainingPercent,
     pace,
+    paceRemainingPercent: null,
     resets: resets.map((at) => ({ at, member: {} as never, restoresPercent: 100 })),
   }) as PoolWindow;
 

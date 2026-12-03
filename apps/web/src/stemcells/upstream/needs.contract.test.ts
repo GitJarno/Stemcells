@@ -25,7 +25,10 @@ describe("the column's contracts with upstream", () => {
       ["accept", "Approve"],
     ])
       expect(approvalActions).toMatch(
-        new RegExp(`\\{\\s*decision: "${decision}",\\s*label: msg\\("${label}"[,)]`),
+        // `msg("…")`, or with a translator's context, `msg({ context })\`…\``.
+        new RegExp(
+          `\\{\\s*decision: "${decision}",\\s*label: msg(?:\\("${label}"\\)|\\(\\{[^}]*\\}\\)\`${label}\`)`,
+        ),
       );
   });
 
@@ -42,7 +45,7 @@ describe("the column's contracts with upstream", () => {
     // A held Cell moved to another account (`accounts/move.ts`) starts with that guard and the
     // account in one dispatch.
     expect(commands).toMatch(
-      /requestedMode === "start"[\s\S]{0,700}manualContinuationOfRunId: input\.manualContinuationOfRunId[\s\S]{0,500}modelSelection: input\.modelSelection/,
+      /requestedMode === "start"[\s\S]{0,700}manualContinuationOfRunId: input\.manualContinuationOfRunId[\s\S]{0,700}modelSelection: input\.modelSelection/,
     );
   });
 

@@ -91,7 +91,9 @@ export function addToDraft(
   const target = draftOf(cell);
   return [
     ...(pictures.length > 0 ? store.addImages(target, [...pictures]) : []),
-    ...(files.length > 0 ? store.addFiles(target, [...files], { appendReference: true }) : []),
+    ...(files.length > 0
+      ? store.addFiles(target, [...files], { appendReference: true }).addedIds
+      : []),
   ];
 }
 

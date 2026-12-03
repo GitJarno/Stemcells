@@ -34,6 +34,7 @@ import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ProjectFaviconResolver from "../../project/ProjectFaviconResolver.ts";
 import * as T3ProjectFileLoader from "../../project/T3ProjectFileLoader.ts";
 import * as ManagedPolicy from "../../policy/ManagedPolicy.ts";
+import * as BuiltInDrivers from "../../sourceControl/builtInDrivers.ts";
 import * as WorkspacePaths from "../../workspace/WorkspacePaths.ts";
 import * as AttachmentsHttp from "../attachments/http.ts";
 
@@ -88,6 +89,8 @@ export function makeImportRoute(input: {
     ),
     NativeAppIconResolver.layer.pipe(Layer.provide(layerConfig)),
     WorkspacePreviewRevisions.layer,
+    // No source-control media here: no host's driver is on.
+    Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
   );
 
   const routesWith = (limits: AttachmentsHttp.Limits) =>

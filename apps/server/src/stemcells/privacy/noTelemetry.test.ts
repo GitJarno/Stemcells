@@ -82,12 +82,11 @@ describe("no Stemcells build reports on the person", () => {
     const privacyRow = "apps/web/src/components/settings/SettingsPanels.tsx";
     // Upstream's managed-policy line says them too, and only that row reads it.
     const policyLine = "apps/web/src/state/managedPolicy.ts";
-    expect(filesMatching(words, /anonymous usage data/i)).toEqual([privacyRow, policyLine]);
+    const claim = /(?:anonymous|pseudonymous|product) usage data/i;
+    expect(filesMatching(words, claim)).toEqual([privacyRow, policyLine]);
     expect(filesMatching(web, /\bmanagedTelemetryOffMessage\(/)).toEqual([privacyRow, policyLine]);
     const panels = NodeFS.readFileSync(NodePath.join(repoRoot, privacyRow), "utf8");
-    const rows = panels
-      .split(/(?=<SettingsRow\b)/)
-      .filter((row) => /anonymous usage data/i.test(row));
+    const rows = panels.split(/(?=<SettingsRow\b)/).filter((row) => claim.test(row));
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatch(/^<SettingsRow\s*\{\.\.\.setting\("privacy-policy"\)\}/);
   });
@@ -286,20 +285,19 @@ describe("no Stemcells build tells a third party what the person reads", () => {
   });
 
   it("asks npm about no T3 release", () => {
-    // Upstream's track switch asks the server for T3's npm release; the web's build hands its
-    // importer our substitute, which only saves the track (`substitutes.contract.test.ts`).
-    const switchDialog = "apps/web/src/components/settings/UpdateTrackSwitchDialog.tsx";
+    // Upstream asks the server for T3's npm release (the track switch, Update Everything); the
+    // web's build hands every importer our substitute, which never asks (`substitutes.contract.test.ts`).
     expect(read("apps/web/src/stemcells/upstream/substitutes/plugin.ts")).toContain(
-      `"${switchDialog}": "UpdateTrackSwitchDialog.tsx"`,
+      `"apps/web/src/state/npmRelease.ts": "npmRelease.ts"`,
+    );
+    expect(read("apps/web/src/stemcells/upstream/substitutes/npmRelease.ts")).not.toMatch(
+      /serverEnvironment|\.npmRelease\(/,
     );
     const web = code.filter(
-      (file) =>
-        file.startsWith("apps/web/src/") &&
-        file !== "apps/web/src/state/npmRelease.ts" &&
-        file !== switchDialog,
+      (file) => file.startsWith("apps/web/src/") && file !== "apps/web/src/state/npmRelease.ts",
     );
-    expect(
-      filesMatching(web, /\b(?:useNpmReleasePublished|npmReleasePublishedAtom|npmReleaseAtom)\(/),
-    ).toEqual([]);
+    expect(filesMatching(web, /\b(?:useNpmReleasePublished|npmReleasePublishedAtom)\(/)).toEqual(
+      [],
+    );
   });
 });

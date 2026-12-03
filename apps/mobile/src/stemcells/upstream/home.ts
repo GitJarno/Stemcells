@@ -23,9 +23,11 @@ export { SegmentedControl } from "../../components/ui/SegmentedControl";
 export { useContentTopInset } from "../../components/ui/useBarInset";
 export { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 export {
+  useWorkspaceTabControls,
   useWorkspaceTabs,
   WorkspaceTabsContext,
 } from "../../features/layout/workspace/WorkspaceTabsContext";
+export type { WorkspaceTabsState } from "../../features/layout/workspace/workspace-tabs-state";
 export { useOlderSettledShelf } from "../../state/olderSettledShelf";
 export type { OlderSettledScope } from "@t3tools/client-runtime/state/threads";
 export { Toolbar } from "../../components/ui/Toolbar";

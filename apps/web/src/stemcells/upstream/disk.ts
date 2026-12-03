@@ -240,7 +240,7 @@ export function useMachineDisk(
   if (result._tag === "Initial") return undefined;
   // A failed refresh keeps the last figure.
   const snapshot = Option.getOrNull(AsyncResult.value(result));
-  return snapshot?.diskFreeBytes === undefined || snapshot.diskTotalBytes === undefined
+  return snapshot?.diskFreeBytes == null || snapshot.diskTotalBytes == null
     ? null
     : {
         free: snapshot.diskFreeBytes,

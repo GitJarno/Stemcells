@@ -105,7 +105,7 @@ export function StillImage(props: {
     ? {
         role: "button" as const,
         tabIndex: 0,
-        "aria-label": name ? gt("Preview {name}", { name }) : gt("Preview image"),
+        "aria-label": name ? gt`Preview ${{ name }}` : gt`Preview image`,
         onClick: expand,
         onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
           if (event.key === "Enter" || event.key === " ") expand(event);
@@ -124,7 +124,7 @@ export function StillImage(props: {
         {...(failed
           ? { role: "alert" as const }
           : shown === null
-            ? { role: "status" as const, "aria-label": gt("Loading image") }
+            ? { role: "status" as const, "aria-label": gt`Loading image` }
             : {})}
       >
         {failed ? (
@@ -133,7 +133,7 @@ export function StillImage(props: {
             className="flex size-full items-center justify-center gap-1.5 p-2 text-center text-xs text-muted-foreground"
           >
             <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
-            {[gt("Image unavailable"), props.unavailableDetail].filter(Boolean).join(" · ")}
+            {[gt`Image unavailable`, props.unavailableDetail].filter(Boolean).join(" · ")}
           </span>
         ) : src !== null ? (
           <img

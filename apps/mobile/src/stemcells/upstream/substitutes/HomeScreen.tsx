@@ -2,7 +2,8 @@
 // list handed each segment's Cells, a list per segment. In the iOS workspace our picks narrow it
 // (`home/scope.tsx`) and T3's own pick stays unset. Where it has no header (Android, outside the
 // workspace) and searching, T3's, its hits ending above the Duo's search field.
-import { type ReactNode } from "react";
+import { Atom } from "effect/reactivity";
+import { type ReactNode, useMemo } from "react";
 import { Platform } from "react-native";
 
 import * as Upstream from "../../../features/home/HomeScreen";
@@ -16,8 +17,10 @@ import { useKeepReading, useReadings } from "../../line/readings";
 import {
   type OlderSettledScope,
   useOlderSettledShelf,
+  useWorkspaceTabControls,
   useWorkspaceTabs,
   WorkspaceTabsContext,
+  type WorkspaceTabsState,
 } from "../home";
 import { useOverSearch } from "../overSearch";
 import { buildHomeProjectScopes } from "../threads";
@@ -112,7 +115,7 @@ export function HomeScreen(props: Props) {
  * (`homeFoot.ts`, `hits`).
  */
 function AboveSearch(props: { readonly children: ReactNode }) {
-  const workspace = useWorkspaceTabs();
+  const workspace = useWorkspaceTabControls();
   const { hits } = useOverSearch();
   const value =
     workspace === null
@@ -127,22 +130,30 @@ function AboveSearch(props: { readonly children: ReactNode }) {
  * each segment opens at its top; the offset still follows the list for T3's search.
  */
 function FromTheTop(props: { readonly children: ReactNode }) {
-  const workspace = useWorkspaceTabs();
-  if (workspace === null) return props.children;
-  const { state } = workspace;
-  const threads = { ...state.tabs.threads, scrollOffset: 0 };
+  const workspace = useWorkspaceTabControls();
+  const base = workspace?.stateAtom;
+  const stateAtom = useMemo(() => (base === undefined ? undefined : threadsAtTop(base)), [base]);
+  if (workspace === null || stateAtom === undefined) return props.children;
   return (
     <WorkspaceTabsContext
       value={{
         ...workspace,
         getScrollOffset: (tab) => (tab === "threads" ? 0 : workspace.getScrollOffset(tab)),
-        state: { ...state, tabs: { ...state.tabs, threads } },
+        stateAtom,
       }}
     >
       {props.children}
     </WorkspaceTabsContext>
   );
 }
+
+/** The workspace's tab state with its Threads tab scrolled to the top. */
+const threadsAtTop = (base: Atom.Atom<WorkspaceTabsState>) =>
+  Atom.make((get) => {
+    const state = get(base);
+    const threads = { ...state.tabs.threads, scrollOffset: 0 };
+    return { ...state, tabs: { ...state.tabs, threads } };
+  });
 
 /** What the picks narrow the home to, from the machines and projects that still exist. */
 function scopeOf(picks: Picks, props: Props) {

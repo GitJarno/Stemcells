@@ -25,6 +25,11 @@ import select from "../../components/ui/select.tsx?raw";
 import sheet from "../../components/ui/sheet.tsx?raw";
 import threadShell from "../../../../../packages/client-runtime/src/state/threadShell.ts?raw";
 import { RESIZABLE_WIDTH_PROPERTY } from "../../hooks/useResizableWidth";
+import {
+  __resetClientSettingsPersistenceForTests,
+  __setClientSettingsForTests,
+  getClientSettings,
+} from "../../hooks/useSettings";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
 import {
   browserMiniPlayerSource,
@@ -46,6 +51,7 @@ const thread: CellRef = { environmentId: "env-look", threadId: "thread-look", dr
 const asDraft: CellRef = { ...thread, draftId: "draft-look" };
 
 beforeEach(() => {
+  __resetClientSettingsPersistenceForTests();
   resetPreviewStateForTests();
   usePreviewMiniPlayerStore.setState({ byThreadKey: {} });
   useRightPanelStore.setState({
@@ -82,9 +88,9 @@ describe("Look's contracts with upstream's right panel", () => {
   });
 
   it("closing floats a browser or device as upstream's own close does, and nothing else", () => {
-    // Every close upstream's chat makes floats what the panel showed.
+    // Every close upstream's chat makes floats what the panel showed, as Auto-show says.
     expect(rightPanelActions).toMatch(
-      /const closePreviewPanel = \(\) => \{[\s\S]*?floatBrowserSurface\(\s*activeThreadRef,\s*activeRightPanelSurface\.resourceId,\s*activePreviewState,\s*\)[\s\S]*?\{ kind: "device", \.\.\.activeRightPanelSurface\.target \}[\s\S]*?setMaximized\(activeThreadRef, false\)/,
+      /const closePreviewPanel = \(\) => \{[\s\S]*?const source = panelSurfaceMiniPlayerSource\(activeRightPanelSurface\);\s*if \(source\) \{\s*floatPanelSurfaceOnClose\(activeThreadRef, source, \{\s*autoShowFloatingPreview: getClientSettings\(\)\.browserAutoShowFloatingPreview,\s*previewState: activePreviewState,[\s\S]*?setMaximized\(activeThreadRef, false\)/,
     );
     const ref = threadRefOf(thread);
     const floating = () =>
@@ -110,8 +116,19 @@ describe("Look's contracts with upstream's right panel", () => {
     expect(panel(thread).isOpen).toBe(false);
     expect(floating()).toBeNull();
 
+    // With Auto-show floating preview off, a close floats nothing.
+    __setClientSettingsForTests({
+      ...getClientSettings(),
+      browserAutoShowFloatingPreview: false,
+    });
     useRightPanelStore.getState().openBrowser(ref, "tab-garden");
     browse({ _tag: "Loading", url: "http://localhost:5173/", title: "" });
+    closeCellPanel(thread);
+    expect(panel(thread).isOpen).toBe(false);
+    expect(floating()).toBeNull();
+
+    __setClientSettingsForTests({ ...getClientSettings(), browserAutoShowFloatingPreview: true });
+    useRightPanelStore.getState().openBrowser(ref, "tab-garden");
     closeCellPanel(thread);
     expect(panel(thread).isOpen).toBe(false);
     expect(floating()?.source).toEqual(browserMiniPlayerSource("tab-garden"));
@@ -265,9 +282,7 @@ describe("the DOM Look's stylesheet and Esc read", () => {
 
   it("a browser's page takes the keys: the desktop's in a webview, the server's in a field", () => {
     expect(hostedBrowser).toContain("<webview");
-    expect(serverBrowser).toMatch(
-      /<textarea\s+ref=\{inputRef\}\s+aria-label=\{gt\("Browser page"\)\}/,
-    );
+    expect(serverBrowser).toMatch(/<textarea\s+ref=\{inputRef\}\s+aria-label=\{gt`Browser page`\}/);
   });
 
   it("the composer stops an Esc it uses, so the key never reaches the window", () => {

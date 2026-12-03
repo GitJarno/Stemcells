@@ -51,7 +51,7 @@ export function useMachinesGlance(): {
   });
   let drive: DiskPressure = "calm";
   for (const { snapshot } of snapshots) {
-    if (snapshot?.diskFreeBytes === undefined) continue;
+    if (snapshot?.diskFreeBytes == null) continue;
     const pressure = diskPressure(snapshot.diskFreeBytes, snapshot.diskWarnBelowBytes);
     if (WORSE[pressure] > WORSE[drive]) drive = pressure;
   }

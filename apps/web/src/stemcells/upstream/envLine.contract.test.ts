@@ -100,8 +100,9 @@ describe("a Cell's env on its ledge", () => {
 
   it("is needed because upstream's view assumes git until it hears", () => {
     expect(chatView).toContain(
-      "const isGitRepo = liveIsGitRepo ?? recallCheckoutIsRepo(environmentId, gitStatusCwd) ?? true;",
+      "const knownIsGitRepo = liveIsGitRepo ?? recallCheckoutIsRepo(environmentId, gitStatusCwd);",
     );
+    expect(chatView).toContain("const isGitRepo = knownIsGitRepo ?? true;");
     // `checkout.ts` asks the same checkout the same question.
     expect(chatView).toContain("const gitStatusCwd = activeThread?.worktreePath ?? gitCwd;");
     expect(chatView).toMatch(
@@ -159,8 +160,10 @@ describe("a Cell's env on its ledge", () => {
 
   it("names the branch as upstream's picker does", () => {
     expect(branchSelector).toContain("serverThread?.branch ?? draftThread?.branch ?? null");
-    expect(branchSelector).toContain(
-      "branchStatusQuery.data?.refName ?? refs.find((refName) => refName.current)?.name ?? null",
+    // Git's own word once it says the checkout is a repository (none on a detached HEAD); until
+    // then `undefined`, which keeps the thread's branch. The ledge asks no branch list for it.
+    expect(branchSelector).toMatch(
+      /const currentGitBranch = branchStatusQuery\.data\?\.isRepo\s*\? branchStatusQuery\.data\.refName\s*: refs\.find\(\(refName\) => refName\.current\)\?\.name;/,
     );
     expect(branchSelector).toMatch(
       /resolveBranchToolbarValue\(\{\s*envMode: effectiveEnvMode,\s*activeWorktreePath,\s*activeThreadBranch,\s*currentGitBranch,\s*\}\)/,

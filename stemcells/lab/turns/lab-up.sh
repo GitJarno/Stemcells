@@ -9,7 +9,7 @@ python3 -I - "$LAB" "$REPO" "$NODE_BIN" <<'PY'
 import json, sys
 lab, repo, node = sys.argv[1:4]
 fake = f"{lab}/home/bin/fake"
-inst = {d: {"driver": d, "config": {"binaryPath": fake}} for d in ["codex","claudeAgent","cursor","grok","opencode","antigravity","pi","muse","fx","kiro"]}
+inst = {d: {"driver": d, "config": {"binaryPath": fake}} for d in ["codex","claudeAgent","cursor","opencode","antigravity","pi","muse","fx","kiro"]}
 inst["devReplay"] = {"displayName": "Replay (dev)", "driver": "acpRegistry", "config": {"source": "local", "commandPath": node, "commandArgs": [f"{repo}/apps/server/scripts/dev-replay-agent.ts"]}}
 for d in ("userdata", "dev"):
     json.dump({"providerInstances": inst}, open(f"{lab}/home/{d}/settings.json", "w"), indent=1)

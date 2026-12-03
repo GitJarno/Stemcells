@@ -14,6 +14,7 @@ const quiet = {
   pendingSubagentRequest: null,
   runtime: null,
   blockedOnThreadWait: false,
+  pendingBackgroundTasks: [],
 } as const;
 
 describe("what a Cell's face is read from", () => {

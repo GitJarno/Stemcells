@@ -38,13 +38,17 @@ const readStore = Effect.fn("UsageHistory.readStore")(
 /**
  * The history's sources, in `collectDirs`' own shape. `live` is what this scan
  * read; a cached transcript counts as held on the terms the page keeps it by,
- * a write since the window opened and inside its retention.
+ * a write since the window opened and inside its retention. Only a provider
+ * the page reads (one the person allowed) gets its history.
  */
 export const usageHistory = Effect.fn("UsageHistory.sources")(function* (input: {
   readonly fileSystem: FileSystem.FileSystem;
   readonly path: Path.Path;
   readonly stateDir: string;
-  readonly live: ReadonlyArray<{ readonly files: ReadonlyArray<{ readonly path: string }> | null }>;
+  readonly live: ReadonlyArray<{
+    readonly provider: UsageProviderKind;
+    readonly files: ReadonlyArray<{ readonly path: string }> | null;
+  }>;
   readonly cache: ScanCache;
   readonly windowStartMs: number;
   readonly retentionCutoffMs: number;
@@ -81,21 +85,24 @@ export const usageHistory = Effect.fn("UsageHistory.sources")(function* (input: 
     if (paths.has(path.join(real, path.basename(file)))) paths.add(file);
   }
 
-  return [...unheldRecords(store, { paths, codexSessions })].map(
-    ([provider, files]): {
-      readonly provider: UsageProviderKind;
-      readonly dir: string;
-      readonly volumeId: string;
-      readonly files: ReadonlyArray<{
-        readonly path: string;
-        readonly records: readonly UsageRecord[];
-        readonly malformedRecords: readonly number[];
-      }>;
-    } => ({
-      provider,
-      dir,
-      volumeId: "stemcells-usage-history",
-      files: files.map((file) => ({ ...file, malformedRecords: [] })),
-    }),
-  );
+  const allowed = new Set(input.live.map((source) => source.provider));
+  return [...unheldRecords(store, { paths, codexSessions })]
+    .filter(([provider]) => allowed.has(provider))
+    .map(
+      ([provider, files]): {
+        readonly provider: UsageProviderKind;
+        readonly dir: string;
+        readonly volumeId: string;
+        readonly files: ReadonlyArray<{
+          readonly path: string;
+          readonly records: readonly UsageRecord[];
+          readonly malformedRecords: readonly number[];
+        }>;
+      } => ({
+        provider,
+        dir,
+        volumeId: "stemcells-usage-history",
+        files: files.map((file) => ({ ...file, malformedRecords: [] })),
+      }),
+    );
 });

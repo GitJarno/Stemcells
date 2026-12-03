@@ -46,6 +46,7 @@ function harness(hidden: ReadonlyArray<string> | null) {
       ]),
     }),
     snapshotAtom,
+    connectionPhaseAtom: () => Atom.make("connected" as const),
     hiddenThreadTagsAtom: () => Atom.make(hidden),
   });
   const registry = AtomRegistry.make();

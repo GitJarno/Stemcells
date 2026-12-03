@@ -6,7 +6,7 @@ import * as NodeFS from "node:fs";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { cellMessage } from "../../../../../stemcells/brand/cellWords.ts";
+import { cellPlain } from "../../../../../stemcells/brand/cellWords.ts";
 import { withStemcellsName } from "../../../../../stemcells/brand/upstreamName.ts";
 import { WORD_TABLE } from "../../../../../stemcells/brand/wordTable.ts";
 import { BINDINGS, controlOf } from "../../../../../stemcells/settings/controls.ts";
@@ -25,7 +25,7 @@ const upstream = withStemcellsName(settingsCatalog());
 const swaps = WORD_TABLE.filter(({ file }) => file.endsWith("/settings/settingsSearch.ts"));
 const shown = (title: string) => {
   const swap = swaps.find(({ words }) => words.includes(`"${title}"`));
-  return cellMessage(swap === undefined ? title : title.replace(swap.theirs, swap.ours));
+  return cellPlain(swap === undefined ? title : title.replace(swap.theirs, swap.ours));
 };
 const pages = upstream.pages.map((page) => ({ ...page, label: shown(page.label) }));
 const rows = upstream.rows.map((row) => ({ ...row, title: shown(row.title) }));

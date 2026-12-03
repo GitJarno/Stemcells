@@ -14,7 +14,7 @@ import {
   ServerSettings,
   type ServerProvider,
 } from "@t3tools/contracts";
-import { decodeMsg } from "gt-react";
+import { mFallback } from "gt-react";
 
 import type { SchemaAst } from "../../../../../stemcells/settings/controls.ts";
 import type { SettingsCatalog } from "../../../../../stemcells/settings/places.ts";
@@ -106,13 +106,13 @@ export function settingsCatalog(): SettingsCatalog {
   return {
     pages: Object.entries(SETTINGS_SECTION_LABELS).map(([path, label]) => ({
       path,
-      label: decodeMsg(label),
+      label: mFallback(label),
     })),
     rows: items
       .filter((item) => !NEVER_OFFERED_SETTINGS.has(item.id))
       .map((item) => ({
         id: item.id,
-        title: decodeMsg(item.title),
+        title: mFallback(item.title),
         page: item.to,
         ...(item.targetId === undefined || item.targetId === item.id
           ? {}

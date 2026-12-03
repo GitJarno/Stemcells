@@ -2,7 +2,7 @@
 // reply and scrolling with it, the reply being its context. A tap on a line shows the reply it came
 // from. An answer goes at once; one that fails says so here.
 
-import { createContext, type ReactElement, type ReactNode, use, useSyncExternalStore } from "react";
+import { createContext, use, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import Animated from "react-native-reanimated";
 
@@ -51,17 +51,8 @@ export interface AskChat {
 /** Set by the thread screen (`upstream/substitutes/ThreadDetailScreen.tsx`) for its feed's end. */
 export const AskChatContext = createContext<AskChat | null>(null);
 
-/** Upstream's feed footer with the chat's ask first in it (`upstream/seams/ThreadFeed.ts`). */
-export function withAskAtEnd(footer: ReactNode): ReactElement {
-  return (
-    <>
-      <AskAtEnd />
-      {footer}
-    </>
-  );
-}
-
-function AskAtEnd() {
+/** The chat's ask, first in upstream's feed footer (`upstream/seams/ThreadFeed.ts`). */
+export function AskAtEnd() {
   const chat = use(AskChatContext);
   const ask = useShownAsk(chat?.environmentId ?? null, chat?.threadId ?? "");
   return chat === null ? null : <ChatAsk ask={ask} {...chat} />;

@@ -16,6 +16,7 @@ const chat = (patch: Partial<Parameters<typeof inTab>[0]> = {}): Parameters<type
   latestRun: null,
   runtime: null,
   blockedOnThreadWait: false,
+  pendingBackgroundTasks: [],
   ...patch,
 });
 

@@ -66,7 +66,7 @@ describe("what a message carries, taken to the Cells beside the draft's", () => 
 
   it("the draft's own uploads go once its Cell has started, so the Cells beside take their own", () => {
     expect(composerSend).toMatch(
-      /turnStartSucceeded = true;[\s\S]{0,600}?if \(turnUsesAttachmentUploads\) \{\s*releaseDraftAttachments\(composerAttachmentsSnapshot\);/,
+      /turnStartSucceeded = true;[\s\S]{0,1200}?if \(turnUsesAttachmentUploads\) \{\s*releaseDraftAttachments\(composerAttachmentsSnapshot\);/,
     );
   });
 

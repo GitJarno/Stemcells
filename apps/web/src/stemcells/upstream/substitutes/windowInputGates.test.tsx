@@ -211,7 +211,7 @@ describe("a composer's global shortcuts", () => {
       /if \(hiddenThread\) return;\s*return registerCommands\(\s*\{ "composer\.stash": handleStashShortcut \}/,
     );
     expect(upstreamComposerStashSource).toContain(
-      "when: (event) => isInSideChatPane(event.target) === embedded,",
+      "when: (event) => isSideChatShortcutTarget(event.target) === embedded,",
     );
     expect(upstreamPendingInputSource).toContain(
       "const backgroundThread = use(BackgroundThreadContext);",

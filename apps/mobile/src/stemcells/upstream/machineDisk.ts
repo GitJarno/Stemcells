@@ -79,7 +79,7 @@ export function useMachineDisk(environmentIdText: string | null): DiskFigures | 
   const snapshot = Option.getOrNull(AsyncResult.value(result));
   return kept(
     environmentId,
-    snapshot?.diskFreeBytes === undefined || snapshot.diskTotalBytes === undefined
+    snapshot?.diskFreeBytes == null || snapshot.diskTotalBytes == null
       ? null
       : {
           free: snapshot.diskFreeBytes,

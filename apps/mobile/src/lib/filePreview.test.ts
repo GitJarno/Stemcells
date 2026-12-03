@@ -74,6 +74,7 @@ vi.mock("expo-audio", () => ({
   setIsAudioActiveAsync: audio.setActive,
 }));
 vi.mock("@react-navigation/native", () => ({
+  createNavigationContainerRef: () => ({ isReady: () => false }),
   useIsFocused: () => true,
   useNavigation: () => ({ navigate: audio.navigate }),
   useRoute: () => ({ name: "Thread", params: {} }),
@@ -189,6 +190,7 @@ vi.mock("../state/entities", () => ({
 }));
 vi.mock("../state/peerLinks", () => ({ useLinkedEnvironments: () => new Map() }));
 vi.mock("../features/threads/useOpenThreadLink", () => ({ useOpenThreadLink: () => vi.fn() }));
+vi.mock("../features/threads/HandoffRequestCard", () => ({ HandoffRequestCard: () => null }));
 vi.mock("../state/use-thread-selection", () => ({
   useThreadSelection: () => ({ selectedThread: null }),
 }));
@@ -327,7 +329,8 @@ vi.mock("../stemcells/upstream/seams/ThreadFeed", () => ({
   MailFold: () => null,
   MessageMedia: () => null,
   withoutMedia: (attachments: unknown) => attachments,
-  withAskAtEnd: (footer: ReactNode) => footer,
+  AskAtEnd: () => null,
+  footerAlwaysDrawn: false,
   entering: (upstream: unknown) => upstream,
 }));
 vi.mock("../features/threads/CollapsibleUserMessageBody", () => ({

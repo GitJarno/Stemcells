@@ -32,6 +32,7 @@ import * as ServerConfig from "../../config.ts";
 import * as Orchestrator from "../../orchestration-v2/Orchestrator.ts";
 import * as ProjectFaviconResolver from "../../project/ProjectFaviconResolver.ts";
 import * as T3ProjectFileLoader from "../../project/T3ProjectFileLoader.ts";
+import * as BuiltInDrivers from "../../sourceControl/builtInDrivers.ts";
 import * as WorkspacePaths from "../../workspace/WorkspacePaths.ts";
 import {
   pendingBytes,
@@ -109,6 +110,8 @@ const layerAssets = Layer.mergeAll(
   ),
   NativeAppIconResolver.layer.pipe(Layer.provide(layerConfig)),
   WorkspacePreviewRevisions.layer,
+  // No source-control media here: no host's driver is on.
+  Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
   AssetSigner.layer.pipe(
     Layer.provideMerge(ServerSecretStore.layer.pipe(Layer.provide(layerConfig))),
   ),

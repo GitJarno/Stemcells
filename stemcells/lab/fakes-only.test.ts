@@ -134,7 +134,7 @@ describe("a lab home", () => {
         ...allFake(),
         claudeAgent: { driver: "claudeAgent", config: { binaryPath: "claude" } },
         codex: { driver: "codex", config: { binaryPath: `${outside}/codex` } },
-        grok: { driver: "grok", config: { binaryPath: "<home>/bin/../../grok" } },
+        kiro: { driver: "kiro", config: { binaryPath: "<home>/bin/../../kiro-cli" } },
         pi: { driver: "pi", config: { binaryPath: "<home>/bin/pi" } },
       },
     });
@@ -144,7 +144,7 @@ describe("a lab home", () => {
       refused(lab)
         .map((stray) => stray.split(": ")[0])
         .toSorted(),
-    ).toEqual(["claudeAgent", "codex", "grok", "pi"]);
+    ).toEqual(["claudeAgent", "codex", "kiro", "pi"]);
   });
 
   it("is refused for a binary inside it that is no fake, as one the app downloads there", () => {

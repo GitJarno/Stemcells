@@ -13,7 +13,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   KEPT_THREADS,
-  cellMessage,
   cellPlain,
   messagesIn,
   rekeyedMessages,
@@ -25,39 +24,27 @@ import { isRenamedIn, REPO_ROOT, renameCatalog, transformSource } from "./nameTr
 import { asBuilt } from "../words/cells.ts";
 
 describe("Cell for thread in a message", () => {
-  it("renames the words a person reads, and never an argument, a key or an id", () => {
+  it("renames the words a person reads, and never an id or a path", () => {
     for (const [upstream, ours] of [
       ["Select a thread", "Select a Cell"],
       ["Threads", "Cells"],
       ["the thread's branch, the thread’s title", "the Cell's branch, the Cell’s title"],
       ["Start a T3 thread", "Start a Cell"],
       [
-        "{count, plural, one {# thread} other {# threads}}",
-        "{count, plural, one {# Cell} other {# Cells}}",
-      ],
-      ["{threads} in {thread, number}", "{threads} in {thread, number}"],
-      [
-        "{kind, select, thread {Open thread} other {Open {thread}}}",
-        "{kind, select, thread {Open Cell} other {Open {thread}}}",
-      ],
-      ["'{thread}' is quoted text, it''s a thread", "'{Cell}' is quoted text, it''s a Cell"],
-      [
         "Run thread.new or open /threads/1 on new-thread",
         "Run thread.new or open /threads/1 on new-thread",
       ],
       ["Threaded threadId subthread", "Threaded threadId subthread"],
+      // A message's text runs are plain text: braces there are text.
+      ["A thread {", "A Cell {"],
     ] as const) {
-      expect(cellMessage(upstream)).toBe(ours);
+      expect(cellPlain(upstream)).toBe(ours);
     }
-    // Not ICU (an unclosed brace): nothing is renamed, and the guard below names it.
-    expect(cellMessage("A thread {")).toBe("A thread {");
-    // A `<T>`'s text isn't ICU: braces there are text.
-    expect(cellPlain("A thread {")).toBe("A Cell {");
   });
 
   it("keeps the places KEPT_THREADS names", () => {
-    expect(cellMessage("Feedback sent to OpenAI.\n\nThread ID: `{feedbackId}`")).toBe(
-      "Feedback sent to OpenAI.\n\nThread ID: `{feedbackId}`",
+    expect(cellPlain("Feedback sent to OpenAI.\n\nThread ID: `")).toBe(
+      "Feedback sent to OpenAI.\n\nThread ID: `",
     );
   });
 
@@ -77,23 +64,29 @@ const FILE = "apps/web/src/components/Example.tsx";
 
 describe("a build's messages", () => {
   const code = [
-    'const a = gt("Select a thread", { $context: "a thread to open" });',
-    'const b = msg("{count, plural, one {# thread} other {# threads}}" + " in the thread\\u2019s list");',
+    'import { part as gtPart, plural as gtPlural } from "gt-react";',
+    'const a = gt({ context: "a thread to open" })`Select a thread`;',
+    'const b = msg`${plural({ threads }, { one: part`${n} thread`, other: "Many threads" })} in the thread\\u2019s list`;',
     'const c = <T>Open the thread <Var>{thread}</Var> <span title="Thread menu">here</span></T>;',
-    'const d = <T><Plural n={n} singular={<>One thread</>} plural="Two threads">No thread</Plural></T>;',
+    'const d = <T><Plural n={n} one={<>One thread</>}>No thread</Plural> <Select value={kind} thread="Two threads">A thread</Select></T>;',
     'const e = { kind: "thread", label: "Thread", aria: <span aria-label="Open thread" /> };',
-    "const f = gt(`Closed thread`);",
+    'const f = msg("Closed thread") + gt("thread");',
+    "const g = gt`${{ thread }} on ${{ threads: x }} thread, \\`thread\\``;",
+    'const h = msg`${gtPlural(n, { one: gtPart`${n} more thread`, other: "More threads" })}`;',
   ].join("\n");
 
   it("say Cell in each message's text, and leave the rest of the code as upstream wrote it", () => {
     expect(transformSource(FILE, code)?.code).toBe(
       [
-        'const a = gt("Select a Cell", { $context: "a thread to open" });',
-        'const b = msg("{count, plural, one {# Cell} other {# Cells}}" + " in the Cell\\u2019s list");',
+        'import { part as gtPart, plural as gtPlural } from "gt-react";',
+        'const a = gt({ context: "a thread to open" })`Select a Cell`;',
+        'const b = msg`${plural({ threads }, { one: part`${n} Cell`, other: "Many Cells" })} in the Cell\\u2019s list`;',
         'const c = <T>Open the Cell <Var>{thread}</Var> <span title="Cell menu">here</span></T>;',
-        'const d = <T><Plural n={n} singular={<>One Cell</>} plural="Two Cells">No Cell</Plural></T>;',
+        'const d = <T><Plural n={n} one={<>One Cell</>}>No Cell</Plural> <Select value={kind} thread="Two Cells">A Cell</Select></T>;',
         'const e = { kind: "thread", label: "Thread", aria: <span aria-label="Open thread" /> };',
-        "const f = gt(`Closed Cell`);",
+        'const f = msg("Closed Cell") + gt("thread");',
+        "const g = gt`${{ thread }} on ${{ threads: x }} Cell, \\`Cell\\``;",
+        'const h = msg`${gtPlural(n, { one: gtPart`${n} more Cell`, other: "More Cells" })}`;',
       ].join("\n"),
     );
   });
@@ -109,45 +102,46 @@ const WEB_DE = "apps/web/src/i18n/translations/de.json";
 const read = (file: string) =>
   JSON.parse(NodeFS.readFileSync(NodePath.join(REPO_ROOT, file), "utf8"));
 
-// The runtime's own lookup: `m()` keys a catalog by `hashMessage` (the desktop's `messages.ts`).
-const { hashMessage } = NodeModule.createRequire(
+// The runtime's own lookup: `gt`, `msg` and `<T>` key a catalog by `hashContent`.
+const { hashContent } = NodeModule.createRequire(
   NodePath.join(REPO_ROOT, "packages/client-runtime/package.json"),
 )("gt-i18n/internal") as {
-  hashMessage: (message: unknown, options: Record<string, unknown>) => string;
+  hashContent: (content: unknown, options: Record<string, unknown>) => string;
 };
-const { hashSource } = NodeModule.createRequire(
-  NodeModule.createRequire(
-    NodePath.join(REPO_ROOT, "packages/client-runtime/package.json"),
-  ).resolve("gt-i18n/internal"),
-)("generaltranslation/id") as { hashSource: (input: Record<string, unknown>) => string };
+
+/** The phone's `msg` for messages sent to threads, as a message tree, in `one` and `many`'s words. */
+const sentTo = (one: string, many: string) => {
+  const threads = [
+    "threads",
+    "plural",
+    { one: [["threads"], ` ${one}`], other: [["threads"], ` ${many}`] },
+  ];
+  const sent = (messages: string) => ["Sent ", ["messages"], ` ${messages} to `, threads];
+  return [["messages", "plural", { one: sent("message"), other: sent("messages") }]];
+};
 
 describe("another language", () => {
   it("finds a rewritten message's translation, as the runtime looks it up", () => {
-    for (const [file, source, context] of [
-      [PHONE_DE, "Select a thread", undefined],
-      [
-        PHONE_DE,
-        "{messages, plural, one {Sent {messages} message to {threads, plural, one {{threads} thread} other {{threads} threads}}} other {Sent {messages} messages to {threads, plural, one {{threads} thread} other {{threads} threads}}}}",
-        undefined,
-      ],
-      [WEB_DE, "Thread", "copy the thread contents"],
+    for (const [file, source, ours, context] of [
+      [PHONE_DE, "Select a thread", "Select a Cell", undefined],
+      [PHONE_DE, sentTo("thread", "threads"), sentTo("Cell", "Cells"), undefined],
+      [WEB_DE, "Thread", "Cell", "copy the thread contents"],
     ] as const) {
-      const options = { $format: "ICU", ...(context === undefined ? {} : { $context: context }) };
+      const options = {
+        $format: "MESSAGE_TREE",
+        ...(context === undefined ? {} : { $context: context }),
+      };
       const upstream = read(file);
-      const german = upstream[hashMessage(source, options)];
-      expect(german, source).toBeTypeOf("string");
+      const german = upstream[hashContent(source, options)];
+      expect(german, JSON.stringify(source)).toBeDefined();
       const built = JSON.parse(renameCatalog(file, JSON.stringify(upstream))!.code);
-      expect(built[hashMessage(cellMessage(source), options)]).toBe(german);
+      expect(built[hashContent(ours, options)]).toEqual(german);
     }
   });
 
   it("finds a rewritten `<T>`'s translation by the hash of its children", () => {
-    const children = [
-      "New thread in",
-      " ",
-      { t: "span", i: 1, c: { i: 2, k: "_gt_value_2", v: "v" } },
-    ];
-    const key = (value: unknown) => hashSource({ source: value, dataFormat: "JSX" });
+    const children = ["New thread in", " ", { t: "span", i: 1, c: { i: 2, v: "v" } }];
+    const key = (value: unknown) => hashContent(value, { $format: "JSX" });
     const upstream = read(WEB_DE);
     const built = JSON.parse(renameCatalog(WEB_DE, JSON.stringify(upstream))!.code);
     expect(upstream[key(children)]).toBeDefined();
@@ -170,10 +164,21 @@ function builtMessages(app: string): Array<{ readonly file: string; readonly tex
   );
 }
 
-/** A catalog value's text: the string, or a `<T>`'s runs. */
+/**
+ * A catalog value's runs of text: a message tree's (its strings, a choice's branches and a tag's
+ * children, never a placeholder's name or kind), or a `<T>`'s.
+ */
 function textsOf(value: unknown): string[] {
   if (typeof value === "string") return [value];
-  if (Array.isArray(value)) return value.flatMap(textsOf);
+  if (Array.isArray(value)) {
+    return value.flatMap((node: unknown) => {
+      if (!Array.isArray(node)) return textsOf(node);
+      const [, kind, held] = node as unknown[];
+      if (kind === "tag") return textsOf(held);
+      if (kind !== "plural" && kind !== "selectordinal" && kind !== "select") return [];
+      return Object.values(held as Record<string, unknown>).flatMap(textsOf);
+    });
+  }
   if (value === null || typeof value !== "object") return [];
   return Object.entries(value).flatMap(([key, held]) =>
     key === "c" || key === "d" || key === "b" ? textsOf(held) : [],
@@ -207,9 +212,7 @@ describe.each(["apps/web", "apps/mobile", "apps/desktop"])(
             const code = NodeFS.readFileSync(path, "utf8");
             if (!/\b[Tt]hreads?\b/.test(code)) return [];
             return messagesIn(path, code).flatMap((message) =>
-              message.icu
-                ? [message.pieces.map((piece) => piece.value).join("")]
-                : message.pieces.map((piece) => piece.value),
+              message.pieces.map((piece) => piece.value),
             );
           })
           .map(even),
@@ -217,7 +220,7 @@ describe.each(["apps/web", "apps/mobile", "apps/desktop"])(
       const english = read(`${app}/src/i18n/translations/en.json`) as Record<string, unknown>;
       const unseen = Object.values(english)
         .flatMap(textsOf)
-        .filter((text) => saysThread(text) && cellMessage(text) !== text)
+        .filter((text) => saysThread(text))
         .filter((text) => !scanned.some((seen) => seen.includes(even(text))));
       expect(unseen).toEqual([]);
       expect(rekeyedMessages(REPO_ROOT, app).faults).toEqual([]);

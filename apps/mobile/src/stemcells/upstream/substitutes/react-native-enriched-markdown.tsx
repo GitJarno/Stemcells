@@ -66,3 +66,5 @@ export const EnrichedMarkdownText: typeof PackageMarkdownText = (props) => {
     <PackageMarkdownText {...props} renderers={renderers} />
   );
 };
+
+export default EnrichedMarkdownText;

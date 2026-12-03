@@ -19,6 +19,7 @@ import * as DesktopEnvironment from "../../app/DesktopEnvironment.ts";
 import * as DesktopState from "../../app/DesktopState.ts";
 import * as DesktopBackendPool from "../../backend/DesktopBackendPool.ts";
 import * as ElectronApp from "../../electron/ElectronApp.ts";
+import * as ElectronPowerMonitor from "../../electron/ElectronPowerMonitor.ts";
 import * as ElectronWindow from "../../electron/ElectronWindow.ts";
 import * as DesktopSshEnvironment from "../../ssh/DesktopSshEnvironment.ts";
 import * as DesktopAppSettings from "../../settings/DesktopAppSettings.ts";
@@ -142,9 +143,14 @@ export function updatesLayer(input: {
     discoverHosts: () => Effect.die("unexpected"),
     resolveHost: () => Effect.die("unexpected"),
     ensureEnvironment: () => Effect.die("unexpected"),
+    finishTunnelClaim: () => Effect.die("unexpected"),
     disconnectEnvironment: () => Effect.die("unexpected"),
     closeAllTunnels: Effect.void,
   } satisfies DesktopSshEnvironment.DesktopSshEnvironment["Service"]);
+  // Upstream rechecks on the Mac's wake; the test never sleeps it.
+  const layerPowerMonitor = Layer.mock(ElectronPowerMonitor.ElectronPowerMonitor, {
+    onSimpleEvent: () => Effect.void,
+  });
   return DesktopUpdates.layer.pipe(
     Layer.provide(input.updater),
     Layer.provide(
@@ -155,6 +161,7 @@ export function updatesLayer(input: {
         layerSettings,
         layerBackend,
         layerSsh,
+        layerPowerMonitor,
         DesktopState.layer,
         layerConfig,
         layerEnvironment,

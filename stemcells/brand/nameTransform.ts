@@ -100,11 +100,6 @@ export const KEPT: ReadonlyArray<Kept> = [
     "so they need an agent running inside T3 Code.",
   ),
   ...keep(
-    /^apps\/server\/src\/orchestration-v2\/ContextHandoffService\.ts$/,
-    `${FOR_THE_MODEL}: the history handed to the next orchestrator`,
-    "from the previous T3 Code orchestrator.",
-  ),
-  ...keep(
     /^apps\/server\/src\/orchestration-v2\/(?:PullRequestWatchReactor|pullRequestWatch)\.ts$/,
     `${FOR_THE_MODEL}: the text that wakes it; a person sees the notice's summary`,
     ["T3 Code stopped watching pull request #", 2],
@@ -280,7 +275,7 @@ export const KEPT: ReadonlyArray<Kept> = [
   ...keep(
     /^apps\/web\/src\/components\/settings\/SettingsPanels\.tsx$/,
     `${T3S_OWN}: T3's account of the data it collects, on the privacy row Stemcells hides; Stemcells sends none`,
-    "the anonymous usage data T3 Code collects.",
+    "the pseudonymous product usage data T3 Code collects.",
   ),
   ...keep(
     /^apps\/desktop\/src\/app\/DesktopCliCommand\.ts$/,
