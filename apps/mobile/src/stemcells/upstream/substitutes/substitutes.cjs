@@ -56,8 +56,12 @@ const SUBSTITUTES = {
   // stage's shelves open.
   "apps/mobile/src/features/home/HomeScreen.tsx": "HomeScreen.tsx",
   "apps/mobile/src/features/home/ThreadListFilters.tsx": "ThreadListFilters.tsx",
-  // T3's undo notice stands over the stages' pill, which stands over the home's search.
+  // T3's undo notice, or else its machine-load pill, stands over the stages' pill and the disk's
+  // cards; a Sleep or a Snooze shows no undo, so the pill stays through them.
   "apps/mobile/src/features/home/ThreadUndoNotice.tsx": "ThreadUndoNotice.tsx",
+  "apps/mobile/src/features/home/thread-undo-notice.ts": "thread-undo-notice.ts",
+  // T3's machine-load pill warns of memory and overload; low disk is the home's disk cards'.
+  "packages/client-runtime/src/hostPressureDismissals.ts": "hostPressureDismissals.ts",
   // The header says Cells while the phone loads or syncs them.
   "apps/mobile/src/features/home/workspace-connection-status.ts": "workspace-connection-status.ts",
   // The home's title row goes up with the list in front, as iOS's large title does.

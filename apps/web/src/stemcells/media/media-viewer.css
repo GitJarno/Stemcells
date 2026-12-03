@@ -88,8 +88,29 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* For the keyboard and screen readers: unseen until focus reaches it. */
-[data-stemcells-media-close] {
+/* A picture the composer holds can be drawn on: its word ends the line. */
+[data-stemcells-media-draw] {
+  flex: none;
+  padding: 0 var(--sc-space-md);
+  border: 1px solid var(--sc-hairline);
+  border-radius: var(--sc-control-radius);
+  background: none;
+  font: inherit;
+  color: inherit;
+  pointer-events: auto;
+}
+
+/* The caption is unseen while the picture is zoomed, and lies under it. */
+[data-stemcells-media-figure][data-zoomed]
+  ~ [data-stemcells-media-caption]
+  [data-stemcells-media-draw] {
+  pointer-events: none;
+}
+
+/* Close is for the keyboard and screen readers: unseen until focus reaches it. Drawing's
+   Cancel stands in its place, seen. */
+[data-stemcells-media-close],
+[data-stemcells-draw-cancel] {
   position: absolute;
   top: calc(var(--native-titlebar-height, 0px) + var(--sc-space-xl));
   right: var(--sc-space-xl);
@@ -99,13 +120,49 @@
   background: #000;
   font-size: var(--sc-body);
   color: rgb(255 255 255 / var(--sc-chrome-ink));
+}
+
+[data-stemcells-media-close]:not(:focus-visible) {
   opacity: 0;
   pointer-events: none;
 }
 
-[data-stemcells-media-close]:focus-visible {
-  opacity: 1;
-  pointer-events: auto;
+:is([data-stemcells-media-draw], [data-stemcells-draw-cancel]):hover {
+  color: #fff;
+}
+
+:is(
+  [data-stemcells-media-close],
+  [data-stemcells-media-draw],
+  [data-stemcells-draw-cancel]
+):focus-visible {
   outline: 2px solid var(--ring, currentColor);
   outline-offset: 2px;
+}
+
+/* Drawing on the picture (DrawOnImage.tsx): upstream's tools over upstream's fitted picture, on
+   the viewer's dim, whose own picture stands aside meanwhile. */
+[data-stemcells-media][data-drawing]
+  :is([data-stemcells-media-figure], [data-stemcells-media-caption]) {
+  visibility: hidden;
+}
+
+[data-stemcells-draw] {
+  /* The widest upstream's fitted picture grows (ZoomableImage.tsx), as its own dialog sets it. */
+  --media-width: calc(92vw - 96px);
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-top: var(--native-titlebar-height, 0px);
+  outline: none;
+  -webkit-app-region: no-drag;
+}
+
+@media (width < 640px) {
+  [data-stemcells-draw] {
+    --media-width: 92vw;
+  }
 }

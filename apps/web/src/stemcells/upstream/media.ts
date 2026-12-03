@@ -35,6 +35,13 @@ import { isFileAttachment, isImageAttachment, isVideoAttachment } from "../../ty
 
 export { AttachmentImage } from "../../components/media/AttachmentImage";
 export { composerFloatingLayerProps } from "../../components/chat/composerEventScope";
+/** Upstream's drawing tools, which draw in the fitted picture `ZoomableImage` holds as its `overlay`. */
+export {
+  ImageAnnotationOverlay,
+  type EditedImage,
+  type ImageAnnotationTarget,
+} from "../../components/chat/ImageAnnotationOverlay";
+export { ZoomableImage } from "../../components/chat/ZoomableImage";
 /** Whether this chat's pane is the one that answers the window's keys (the focused pane). */
 export { useOwnsChatWindowInput } from "../../components/chat/chatWindowInput";
 export { scopedThreadKey } from "@t3tools/client-runtime/environment";

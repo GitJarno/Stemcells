@@ -4,10 +4,13 @@
 export {
   ACCESS_WORDS,
   everyVersion,
+  type FavoriteEntry,
+  favoritesLine,
   levelLabel,
   lineup,
   type LineupEntry,
   type LineupLevel,
+  type LineupModel,
   pickName,
   selectedIn,
 } from "../../../../web/src/stemcells/models/lineup.ts";

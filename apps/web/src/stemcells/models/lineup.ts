@@ -227,6 +227,50 @@ export function selectedIn<M extends LineupModel>(
   return null;
 }
 
+/** A model the pick offers, keyed as a favorite names it, with the name of the agent it runs on. */
+export interface Offered<M> {
+  readonly key: string;
+  readonly agent: string;
+  readonly model: M;
+}
+
+/** A chip on the Favorites line: a starred model, named with its agent ("Opus 5.5 · Claude"). */
+export interface FavoriteEntry<M> {
+  readonly key: string;
+  readonly label: string;
+  /** "Opus 5.5", and "Claude": a screen reader's name joins them as other chips' do. */
+  readonly name: string;
+  readonly agent: string;
+  readonly model: M;
+}
+
+/**
+ * The Favorites line: each starred model the pick offers, in the order it was starred, named with
+ * its agent, as no mark stands beside it. A favorite the catalog no longer offers stays off; with
+ * none offered the line is empty, and isn't drawn.
+ */
+export function favoritesLine<M extends LineupModel>(
+  favorites: Iterable<string>,
+  offered: Iterable<Offered<M>>,
+): FavoriteEntry<M>[] {
+  const byKey = new Map<string, Offered<M>>();
+  for (const each of offered) if (!byKey.has(each.key)) byKey.set(each.key, each);
+  const entries: FavoriteEntry<M>[] = [];
+  for (const key of new Set(favorites)) {
+    const found = byKey.get(key);
+    if (!found) continue;
+    const name = conciseModelName(found.model.name);
+    entries.push({
+      key,
+      label: `${name} · ${found.agent}`,
+      name,
+      agent: found.agent,
+      model: found.model,
+    });
+  }
+  return entries;
+}
+
 /** A level as a row of levels reads it: "Extra High" is XHigh, as model names write it. */
 export function levelLabel(label: string): string {
   return label === "Extra High" ? "XHigh" : label;

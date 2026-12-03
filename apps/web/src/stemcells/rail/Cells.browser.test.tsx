@@ -243,6 +243,7 @@ vi.mock("../upstream/rail", () => ({
   isElectron: false,
   openSearch: () => undefined,
   openAddProject: () => undefined,
+  SidebarHostPressureWarning: () => <div data-testid="upstream-load-warning" />,
   SidebarUpdatePill: () => <li data-testid="upstream-update-pill" />,
   useShortcutLabel: () => "⌘K",
   useRailProjects: () => [
@@ -706,6 +707,15 @@ describe("the column's word that Stemcells gets better", () => {
     await expect
       .element(screen.getByRole("button", { name: /gets better/ }))
       .not.toBeInTheDocument();
+  });
+});
+
+// The warning says when a machine is short on memory or overloaded; low disk is ours to say.
+describe("the column's foot", () => {
+  it("carries T3's machine-load warning, which says itself when a machine strains", async () => {
+    setup(upToDate);
+    await using screen = await render(<Column />);
+    await expect.element(screen.getByTestId("upstream-load-warning")).toBeInTheDocument();
   });
 });
 

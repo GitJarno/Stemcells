@@ -184,6 +184,16 @@ both Disk pages turn amber at one figure per machine. The phone's card has a
 cog to choose it, and the phone's Disk page and Settings › Disk on the Mac a
 row; each writes `POST /api/stemcells/disk/warn` on that machine's own server.
 
+T3's machine-load pill shows on both, for memory and overload only: at the
+foot of the Mac's Cells column and of the rail (there its glyph alone), and in
+the phone's bottom slot. Low disk is this notice's, which warns earlier, at the
+person's own figure, and can start a cleanup Cell, so one low disk is one
+notice: a substitute of `host-pressure-dismissals` on each client leaves `disk`
+out of the kinds the pill shows (`shownHostPressureKinds`). On the phone the
+slot stands over the disk's cards (`useFootRoom`), and a substitute of
+`thread-undo-notice` keeps a Sleep's or a Snooze's unseen undo out of it, so
+the pill stays through them.
+
 The phone's card swipes away until the disk has news, and the hide rides the same way
 (`diskHiddenAtBytes`, from `<state>/stemcells/disk-notice.json`, written by
 `POST /api/stemcells/disk/notice`), so every phone hides it and both Disk
@@ -271,8 +281,10 @@ Favorites, a legacy fold, an effort column, Permissions in a menu inside
 it; on the phone a full-screen list with Options under it, each pushing a page, and a Save. Ours is
 one surface of three sections, Model, Effort and Access, on one grid alike on both: agents' marks
 hang in a gutter, each agent's families are one segmented track, the effort another with its
-switches on its caption's line, Access a third. The rule that turns a catalogue into lines is
-`apps/web/src/stemcells/models/lineup.ts`, shared with the phone.
+switches on its caption's line, Access a third. T3's favorites, kept in the server's settings,
+stand first as a line of their own under a star, each named with its agent, and the Model
+caption's star stars the lit model, through T3's own toggle on both. The rule that turns a
+catalogue into lines is `apps/web/src/stemcells/models/lineup.ts`, shared with the phone.
 
 - **The Mac: substitutes, no seam.** `ModelPickerContent` draws the lines
   with its props (`PickLineup.tsx`); `ComposerModelEffort`'s column and
@@ -295,7 +307,7 @@ switches on its caption's line, Access a third. The rule that turns a catalogue 
 
 Upstream's tests of the list, the column and the footer menu pin their
 shapes; those cases are on `stemcells/upstream-skips.txt`, and
-`stemcells/upstream/modelPick.browser.test.tsx` pins ours.
+`stemcells/upstream/modelPick.browser.test.tsx` and `pickFavorites.browser.test.tsx` pin ours.
 
 To offer upstream: a compact mode of its picker that lists families and
 folds effort baked into names, with no tabs.
@@ -628,7 +640,8 @@ library's dependency (above); the rest are substitutes:
   (`line/ChatAsk.tsx`), sent as T3's own thread commands
   (`upstream/needs.ts`, which takes the web's `proposedPlan.ts` for a plan's
   build) the moment it's given; a substitute of `ThreadUndoNotice` stands
-  T3's notice over the pill, and shows none for a Sleep or a Snooze. The
+  T3's slot, its notice or else its machine-load pill, over the pill and the
+  disk's cards, and shows no notice for a Sleep or a Snooze. The
   list's header (`ThreadListFilters`, substituted) is its stage's top, the
   same room on each, under the header's sky (`home/Sky.tsx`); a substitute of
   `WorkspaceConnectionTitle` carries the header's title row up with the list

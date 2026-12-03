@@ -3,6 +3,7 @@ import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
+import * as UpstreamHostPressureDismissals from "@t3tools/client-runtime/host-pressure-dismissals";
 import * as UpstreamUpdateNotice from "@t3tools/client-runtime/providerUpdateRequiredModels";
 import * as UpstreamSubagentDisplay from "@t3tools/client-runtime/state/subagent-display";
 import * as UpstreamSubagentRuntime from "@t3tools/client-runtime/state/subagentRuntime";
@@ -98,6 +99,7 @@ import * as OurProviderModelPicker from "./ProviderModelPicker";
 import * as OurModelPickerContent from "./ModelPickerContent";
 import * as OurComposerModelEffort from "./ComposerModelEffort";
 import * as OurFavicon from "./favicon";
+import * as OurHostPressureDismissals from "./hostPressureDismissals";
 import * as OurStarPrompt from "./GitHubStarPrompt";
 import * as OurTimelineLogic from "./MessagesTimeline.logic";
 import {
@@ -677,6 +679,17 @@ const CASES: Readonly<Record<string, Case>> = {
       "packages/client-runtime/src/work-log/presentation.ts": [
         "@t3tools/client-runtime/t3ToolSummary",
         ["summarizeT3ToolCalls"],
+      ],
+    },
+  },
+  "packages/client-runtime/src/hostPressureDismissals.ts": {
+    upstream: UpstreamHostPressureDismissals,
+    substitute: OurHostPressureDismissals satisfies typeof UpstreamHostPressureDismissals,
+    importers: {
+      // The machine-load pill, in upstream's sidebar and in the Cells' column.
+      "apps/web/src/components/sidebar/SidebarHostPressureWarning.tsx": [
+        "@t3tools/client-runtime/host-pressure-dismissals",
+        ["shownHostPressureKinds"],
       ],
     },
   },
