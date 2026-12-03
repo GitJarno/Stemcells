@@ -20,7 +20,6 @@ import * as RenewalsHttp from "./renewals/http.ts";
 import * as PresenceHttp from "./presence/http.ts";
 import * as PushHttp from "./push/http.ts";
 import * as RecallHttp from "./recall/http.ts";
-import * as AgentFeedback from "./upstream/agentFeedback.ts";
 import * as AskiTools from "./upstream/askiTools.ts";
 import * as ClaudeSetup from "./upstream/claudeSetup.ts";
 import * as ReadScope from "./upstream/readScope.ts";
@@ -73,9 +72,6 @@ export const modelList = ModelList.bundledModelList;
 
 /** The triage service server.ts provides in place of upstream's: prepares nothing. */
 export const triage = Triage.noTriage;
-
-/** Upstream's settings service as server.ts provides it: Agent feedback always reads off. */
-export const noAgentFeedback = AgentFeedback.noAgentFeedback;
 
 /** The addresses server.ts gives clients: upstream's, and the Tailscale one while phones use it. */
 export const directEndpoints = DirectEndpoints.directEndpoints;
