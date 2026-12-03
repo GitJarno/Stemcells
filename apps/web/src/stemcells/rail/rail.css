@@ -102,6 +102,16 @@
   list-style: none;
 }
 
+/* T3's machine-load warning, at the rail's width its glyph alone: its words are its tooltip, and
+   its popover still says what strains and offers the hides. */
+[data-stemcells-rail-load]:empty {
+  display: none;
+}
+[data-stemcells-rail-load] [data-host-pressure] > span,
+[data-stemcells-rail-load] [data-host-pressure] ~ * {
+  display: none;
+}
+
 /* A glyph on a plate; lit when it is where you are, as a tab on the strip. */
 [data-stemcells-rail-plate] {
   position: relative;
