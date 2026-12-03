@@ -44,3 +44,28 @@ describe("upstream's menu", () => {
     expect(source).toContain("if (props.shouldOpenOnLongPress && isValidElement(children))");
   });
 });
+
+/**
+ * Contract: the capsule's Continue on another machine is offered, disabled while a turn runs and
+ * opened as upstream's row menu does `continue-elsewhere`. If this fails after a sync, gate and
+ * open it in `chat/CellMenu.tsx` the way the row now does.
+ */
+describe("upstream's Continue on another machine", () => {
+  const here = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
+  const row = NodeFS.readFileSync(
+    NodePath.resolve(here, "../../features/threads/thread-list-v2-items.tsx"),
+    "utf8",
+  );
+
+  it("is the row's gate, and opens the handoff sheet", () => {
+    expect(row).toContain(
+      "const canContinueElsewhere = props.canMoveThreads && threadCanStartHandoff(thread.handoff);",
+    );
+    expect(row).toMatch(
+      /id: "continue-elsewhere",[^}]*attributes: \{ disabled: !threadCanArchive\(thread\.runtime\) \}/,
+    );
+    expect(row).toMatch(
+      /"continue-elsewhere"\) \{\s*navigation\.navigate\("ThreadHandoff", \{\s*environmentId: thread\.environmentId,\s*threadId: thread\.id,\s*\}\);/,
+    );
+  });
+});

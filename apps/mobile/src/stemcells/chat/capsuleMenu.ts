@@ -1,6 +1,6 @@
 // What a Cell's capsule over its chat offers when pressed: first its stage (Sleep, or Wake, and
-// Snooze), the verbs a person reaches for when a Cell lands, then its name and its place on
-// the list. The home row's own actions run them (`CellMenu.tsx`).
+// Snooze), the verbs a person reaches for when a Cell lands, then its name, its place on the list
+// and its machine. The home row's own actions run them (`CellMenu.tsx`).
 
 import type { MenuAction } from "@react-native-menu/menu";
 
@@ -16,6 +16,10 @@ export interface CellMenuState {
   /** Its machine pins Cells, and whether this one is. */
   readonly pins: boolean;
   readonly pinned: boolean;
+  /** Its machine moves Cells to a linked one, and no move of it is waiting or under way. */
+  readonly moves: boolean;
+  /** A turn runs: its machine refuses a move until it ends. */
+  readonly running: boolean;
 }
 
 export interface CellSnoozePreset {
@@ -57,6 +61,13 @@ export function cellMenuActions(
         ? { id: "unpin", title: CELL_MENU_WORDS.unpin, image: "pin.slash" }
         : { id: "pin", title: CELL_MENU_WORDS.pin, image: "pin" },
     );
+  if (state.moves)
+    place.push({
+      id: "continue",
+      title: CELL_MENU_WORDS.continue,
+      image: "arrow.up.right",
+      attributes: { disabled: state.running },
+    });
   return [
     ...(stage.length === 0
       ? []

@@ -8,6 +8,8 @@ const awake: CellMenuState = {
   snoozable: true,
   pins: true,
   pinned: false,
+  moves: false,
+  running: false,
 };
 const presets = [{ id: "1h", label: "In an hour", whenLabel: "15:00" }];
 
@@ -42,10 +44,27 @@ it.each([
     ],
   ],
   [
+    "a Cell its machine can move continues on another machine",
+    { ...awake, moves: true },
+    [
+      ["sleep", expect.any(String)],
+      ["rename", "pin", "continue"],
+    ],
+  ],
+  [
     "a machine that neither sleeps, snoozes nor pins its Cells leaves renaming",
     { ...awake, sleeps: false, snoozable: false, pins: false },
     [["rename"]],
   ],
 ] as const)("%s", (_, state, expected) => {
   expect(ids(state)).toEqual(expected);
+});
+
+it("waits for a turn to end before it continues on another machine", () => {
+  const offer = (running: boolean) =>
+    cellMenuActions({ ...awake, moves: true, running }, presets)
+      .flatMap((section) => section.subactions ?? [])
+      .find((action) => action.id === "continue");
+  expect(offer(true)?.attributes?.disabled).toBe(true);
+  expect(offer(false)?.attributes?.disabled).toBe(false);
 });

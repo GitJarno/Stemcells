@@ -1,8 +1,10 @@
 // A Cell's capsule as a button: a tap or a hold opens what can be done to the Cell from its chat
 // (`capsuleMenu.ts`), as a document's title opens its menu on iOS. The home row's own actions run
 // each, so a Cell put to sleep here sleeps as it would from the list; it stays open, asleep.
+// Continue on another machine opens T3's own sheet, as the row's menu does.
 
 import { useAtomValue } from "@effect/atom-react";
+import { useNavigation } from "@react-navigation/native";
 import { type ReactNode, useState } from "react";
 import { Pressable, type StyleProp, type ViewStyle } from "react-native";
 
@@ -14,7 +16,10 @@ import {
   Menu,
   pickSnoozePreset,
   resolveSnoozePresets,
+  threadCanArchive,
+  threadCanStartHandoff,
   threadListEnvironmentsAtom,
+  useCanMoveThreads,
   useThreadListActions,
 } from "../upstream/cellMenu";
 import { effectiveSnoozed } from "../upstream/threads";
@@ -37,9 +42,11 @@ export function CellMenu(props: {
   const { thread } = props;
   const environments = useAtomValue(threadListEnvironmentsAtom);
   const actions = useThreadListActions();
+  const navigation = useNavigation();
   const now = useMinute();
   const [custom, setCustom] = useState(false);
   const { environmentId } = thread;
+  const movable = useCanMoveThreads(environmentId);
   const settings = environments.snoozePresetsByEnvironmentId.get(environmentId);
   const asleep = useAsleep(thread);
   const snoozable =
@@ -52,6 +59,8 @@ export function CellMenu(props: {
       snoozable,
       pins: environments.pinningEnvironmentIds.has(environmentId),
       pinned: thread.pinnedAt != null,
+      moves: movable && threadCanStartHandoff(thread.handoff),
+      running: !threadCanArchive(thread.runtime),
     },
     presets,
   );
@@ -71,6 +80,8 @@ export function CellMenu(props: {
           else if (event === "rename") actions.renameThread(thread);
           else if (event === "pin") void actions.pinThread(thread);
           else if (event === "unpin") void actions.unpinThread(thread);
+          else if (event === "continue")
+            navigation.navigate("ThreadHandoff", { environmentId, threadId: thread.id });
           else if (event === CUSTOM_SNOOZE) setCustom(true);
           else if (event.startsWith(SNOOZE_PREFIX)) {
             const preset = pickSnoozePreset({

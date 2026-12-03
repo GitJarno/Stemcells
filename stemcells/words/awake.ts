@@ -54,6 +54,8 @@ export const CELL_MENU_WORDS = {
   rename: "Rename",
   pin: "Pin",
   unpin: "Unpin",
+  /** As the Mac's Cell menu says it (upstream's `continue-elsewhere`). */
+  continue: "Continue on another machine…",
 } as const;
 
 export const EMPTY_WORDS = {
