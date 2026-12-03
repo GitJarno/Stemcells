@@ -76,6 +76,7 @@
     "../../stemcells/orchestrator/rows.ts",
     "../../stemcells/orchestrator/tray.ts",
     "../../stemcells/orchestrator/wire.ts",
+    "../../stemcells/projects/signal.ts",
     "../../stemcells/risk/floor.ts",
     "../../stemcells/recall/byEar.ts",
     "../../stemcells/recall/card.ts",
