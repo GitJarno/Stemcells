@@ -810,6 +810,13 @@ calls, and hashes of the Codex, Claude and T3 Connect accounts it finds.
   then offered to star it in one click under a title the build renames to
   Stemcells. A substitute of `GitHubStarPrompt` counts nothing and asks
   nothing (`substitutes.contract.test.ts` holds it there).
+- Agent feedback is off. Upstream's Labs setting has agents send reports
+  meant for T3's team through `t3_feedback`, off by default. The
+  descriptor's `agentFeedback: false` hides the switch on the Mac and the
+  phone, so nothing a person sees turns it on; a settings file edited by
+  hand still sends nothing, since reports leave only through the analytics
+  service, which is the no-op above. `agentFeedback.contract.test.ts` fails
+  when a sync moves the switch or gives reports another way out.
 - The phone carries no crash reporter. Upstream's `expo-observe` (with
   `expo-app-metrics`) is left out of autolinking on both platforms
   (`apps/mobile/package.json`), and upstream's importers get a no-op
