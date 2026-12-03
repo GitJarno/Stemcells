@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import type { NativeLayoutMetrics } from "../upstream/reservedRegions";
-import { capsuleWidth, glassStart, titleRowWidth, withoutMaximize } from "./header";
+import { capsuleWidth, glassStart, launchOf, titleRowWidth, withoutMaximize } from "./header";
 
 // The unfolded Duo in portrait, as upstream's tests have it: the status block holds the top
 // band's right end, and the bar's buttons stand beside it.
@@ -106,4 +106,14 @@ it.each([
   ["stays a round end cap in the narrowest room", 20, 48],
 ] as const)("the capsule %s", (_, room, expected) => {
   expect(capsuleWidth(room, 48)).toBe(expected);
+});
+
+it("finds the first message a new chat is drawn from, queued, then delivered", () => {
+  const first = { threadId: "chat", creation: {} };
+  const later = { threadId: "chat" };
+  const other = { threadId: "other", creation: {} };
+  expect(launchOf("chat", { "env:chat": [later, first], "env:other": [other] }, {})).toBe(first);
+  expect(launchOf("chat", {}, { "env:chat": { message: first } })).toBe(first);
+  expect(launchOf("chat", { "env:chat": [later] }, {})).toBeNull();
+  expect(launchOf("chat", { "env:other": [other] }, {})).toBeNull();
 });

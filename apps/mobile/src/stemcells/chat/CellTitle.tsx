@@ -40,8 +40,8 @@ import {
   type EnvironmentThreadShell,
   GlassSurface,
   HeaderItemsWidthContext,
+  useChatShell,
   useProject,
-  useThreadShellsSelected,
 } from "../upstream/cells";
 import { machineConnectionOf } from "../upstream/machines";
 import { useSavedConnection } from "../upstream/push";
@@ -102,9 +102,8 @@ export function CellTitle(props: {
   /** The chat is on top beside the home: Aski's copies bud off the Aski heading it. */
   readonly besideHome: boolean;
 }) {
-  const thread = useThreadShellsSelected((threads) =>
-    threads.find((one) => one.id === props.threadId),
-  );
+  // A new chat's from its first frame, drawn from its first message until the server has it.
+  const thread = useChatShell(props.threadId);
   const row = useChatRow(props.threadId);
   return thread === undefined ? null : (
     <Title thread={thread} row={row} besideHome={props.besideHome} />

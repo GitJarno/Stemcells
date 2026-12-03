@@ -4,12 +4,20 @@
 // `cells.contract.test.ts` pins the statuses a Cell's face is read from.
 
 import { useAtomValue } from "@effect/atom-react";
+import { asLaunchingThread } from "@t3tools/client-runtime/state/thread-inbox";
 import { ProjectId, type EnvironmentId } from "@t3tools/contracts";
+import { useMessages } from "gt-react-native";
 
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 import { useProject } from "../../state/entities";
+import {
+  pendingThreadCreationOutcomesAtom,
+  pendingThreadCreationShell,
+} from "../../state/pending-thread-creation";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
+import { threadOutboxManager } from "../../state/thread-outbox";
 import { environmentThreadShells } from "../../state/threads";
+import { launchOf } from "../chat/header";
 import { quietShellsOf } from "./quietShells";
 import type { EnvironmentThreadShell } from "./threads";
 
@@ -46,6 +54,21 @@ export function useThreadShellsSelected<A>(
   select: (threads: ReadonlyArray<EnvironmentThreadShell>) => A,
 ): A {
   return useAtomValue(quietShellsAtom, select);
+}
+
+/**
+ * A chat's shell as its screen draws it: the server's, or, until the server has the chat, the one
+ * upstream draws a new chat from as its first message goes (`use-thread-selection.ts`), launching
+ * as upstream's list shows it (`withLaunchingThreads`).
+ */
+export function useChatShell(threadId: string): EnvironmentThreadShell | undefined {
+  const shell = useThreadShellsSelected((threads) => threads.find((one) => one.id === threadId));
+  const queued = useAtomValue(threadOutboxManager.queuedMessagesByThreadKeyAtom);
+  const outcomes = useAtomValue(pendingThreadCreationOutcomesAtom);
+  const resolve = useMessages();
+  const launch = shell === undefined ? launchOf(threadId, queued, outcomes) : null;
+  const launching = launch === null ? null : pendingThreadCreationShell(launch, resolve);
+  return shell ?? (launching === null ? undefined : asLaunchingThread(launching));
 }
 
 /** Each environment's providers, by environment: a Cell's driver is its provider's. */

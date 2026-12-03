@@ -46,7 +46,7 @@ export function AppBar(
 ): ReturnType<typeof Upstream.AppBar> {
   const chat = use(ChatHeaderContext);
   if (chat === null || props.embedded || props.sheet) return <Upstream.AppBar {...props} />;
-  return <ChatBar {...props} threadId={chat.threadId} titled={chat.titled} />;
+  return <ChatBar {...props} threadId={chat.threadId} titled={chat.titled} draft={chat.draft} />;
 }
 
 /** A chat's bar; its own component, so only a chat's bar follows the panes. */
@@ -54,9 +54,12 @@ function ChatBar(
   props: Parameters<typeof Upstream.AppBar>[0] & {
     readonly threadId: string;
     readonly titled: boolean;
+    readonly draft: boolean;
   },
 ) {
-  const { threadId, titled, ...bar } = props;
+  const { threadId, titled, draft, ...bar } = props;
+  // A draft's bar holds the title view its chat fills (`ChatHeaderContext`).
+  const ownTitle = titled || draft;
   const metrics = useNativeColumnLayoutMetrics();
   const device = useDeviceType();
   const { layout } = useAdaptiveWorkspaceLayout();
@@ -138,11 +141,11 @@ function ChatBar(
       <NativeStackScreenOptions
         options={{
           scrollEdgeEffects: NO_HEADER_BAND,
-          headerTitle: titled ? cellTitleOf(threadId, besideHome) : undefined,
+          headerTitle: ownTitle ? cellTitleOf(threadId, besideHome) : undefined,
           // Ours slides; UIKit's would only follow where the bar shares the screen with no home.
           ...(slides ? { unstable_headerMinimizationBehavior: "never" as const } : {}),
         }}
-        optionsVersion={[threadId, titled, besideHome, slides]}
+        optionsVersion={[threadId, titled, ownTitle, besideHome, slides]}
       />
     </>
   );
