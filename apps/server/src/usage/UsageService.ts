@@ -912,7 +912,7 @@ export const make = Effect.gen(function* () {
         fileSystem,
         path,
         stateDir: config.stateDir,
-        live: transcripts,
+        live: [...transcripts, ...pending],
         cache: fileCache,
         windowStartMs,
         retentionCutoffMs,

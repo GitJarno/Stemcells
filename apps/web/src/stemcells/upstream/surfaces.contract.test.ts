@@ -110,7 +110,7 @@ describe("native surfaces' contracts with upstream", () => {
     // without one (the page overlays it carries come after it, or go to a
     // portal), and bumps the version when the pages rest.
     expect(slot).toMatch(
-      /return \(\s*<>\s*<div ref=\{attachSurface\} className=\{className\} data-browser-surface-slot=\{tabId\} \/>\s*\{lifted === null\s*\? children/,
+      /return \(\s*<>\s*<div\s+ref=\{attachSurface\}\s+className=\{className\}\s+data-browser-surface-slot=\{tabId\}[^>]*\/>\s*\{lifted === null\s*\? children/,
     );
     expect(slot).toMatch(
       /const attachSurface = \(element: HTMLDivElement\) => \{[\s\S]*?const rect = element\.getBoundingClientRect\(\);/,

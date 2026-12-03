@@ -4543,12 +4543,14 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                 ) : null}
               </>
             }
-            ListFooterComponent={Stemcells.withAskAtEnd(
+            ListFooterComponent={
+              Stemcells.footerAlwaysDrawn ||
               props.pendingHandoff ||
-                props.statusLines?.length ||
-                gapSeamsByRow.has(null) ||
-                props.footer ? (
+              props.statusLines?.length ||
+              gapSeamsByRow.has(null) ||
+              props.footer ? (
                 <>
+                  <Stemcells.AskAtEnd />
                   {gapControls(null)}
                   {props.pendingHandoff ? (
                     <ThreadHandoffDivider
@@ -4564,8 +4566,8 @@ export const ThreadFeed = memo(function ThreadFeed(props: ThreadFeedProps) {
                   ))}
                   {props.footer}
                 </>
-              ) : null,
-            )}
+              ) : null
+            }
             contentContainerStyle={{
               ...(props.fitShortFeedToViewport ? { minHeight: "100%" } : {}),
               paddingTop: FEED_PADDING_TOP,

@@ -241,12 +241,13 @@ the desktop app), and their sources stay upstream's
   agent, Flying for Working: each was a seam on a line upstream wrote, and
   two of upstream's tests were edited to expect them. "thread" can't be
   renamed wherever it stands, as the name is: it's in code, ids and what
-  only models read too. An i18n message (the text of `gt("…")`, `msg("…")`
-  or `<T>…</T>`) is words a person reads by construction, though, so the
-  same hook says Cell for thread in every one, by rule
-  (`stemcells/brand/cellWords.ts`): whole words in the message's text,
-  never an ICU argument or key, an id (`thread.new`) or a place its
-  keep-list names with why. A message upstream adds follows with no entry.
+  only models read too. An i18n message (the text of a ``gt`…` ``,
+  ``msg`…` `` or `plural`/`part` template, or of `<T>…</T>`) is words a
+  person reads by construction, though, so the same hook says Cell for
+  thread in every one, by rule (`stemcells/brand/cellWords.ts`): whole
+  words in the message's runs of text, never a placeholder, a plural's or
+  select's key, an id (`thread.new`) or a place its keep-list names with
+  why. A message upstream adds follows with no entry.
   GT keys each language's catalog by a hash of the English source, so the
   builds also file each rewritten message's translation under the hash of
   its new text, by GT's own hash, and another language still finds it.

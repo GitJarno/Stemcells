@@ -13,7 +13,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import {
   KEPT_THREADS,
-  cellMessage,
   cellPlain,
   messagesIn,
   rekeyedMessages,
@@ -25,34 +24,22 @@ import { isRenamedIn, REPO_ROOT, renameCatalog, transformSource } from "./nameTr
 import { asBuilt } from "../words/cells.ts";
 
 describe("Cell for thread in a message", () => {
-  it("renames the words a person reads, and never an argument, a key or an id", () => {
+  it("renames the words a person reads, and never an id or a path", () => {
     for (const [upstream, ours] of [
       ["Select a thread", "Select a Cell"],
       ["Threads", "Cells"],
       ["the thread's branch, the thread’s title", "the Cell's branch, the Cell’s title"],
       ["Start a T3 thread", "Start a Cell"],
       [
-        "{count, plural, one {# thread} other {# threads}}",
-        "{count, plural, one {# Cell} other {# Cells}}",
-      ],
-      ["{threads} in {thread, number}", "{threads} in {thread, number}"],
-      [
-        "{kind, select, thread {Open thread} other {Open {thread}}}",
-        "{kind, select, thread {Open Cell} other {Open {thread}}}",
-      ],
-      ["'{thread}' is quoted text, it''s a thread", "'{Cell}' is quoted text, it''s a Cell"],
-      [
         "Run thread.new or open /threads/1 on new-thread",
         "Run thread.new or open /threads/1 on new-thread",
       ],
       ["Threaded threadId subthread", "Threaded threadId subthread"],
+      // A message's text runs are plain text: braces there are text.
+      ["A thread {", "A Cell {"],
     ] as const) {
-      expect(cellMessage(upstream)).toBe(ours);
+      expect(cellPlain(upstream)).toBe(ours);
     }
-    // Not ICU (an unclosed brace): nothing is renamed, and the guard below names it.
-    expect(cellMessage("A thread {")).toBe("A thread {");
-    // A `<T>`'s text isn't ICU: braces there are text.
-    expect(cellPlain("A thread {")).toBe("A Cell {");
   });
 
   it("keeps the places KEPT_THREADS names", () => {

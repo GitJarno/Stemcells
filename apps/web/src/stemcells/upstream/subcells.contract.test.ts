@@ -48,7 +48,7 @@ describe("Subcells in upstream's views", () => {
   it("the card counts Subcells and hands each header avatar its Subcell, with its status", () => {
     const card = body(built("TimelineV2EventRow", v2EventRow), "V2SubagentGroup");
     expect(card).toMatch(
-      /const label = gt\("\{count, plural, one \{\{count\} Subcell\} other \{\{count\} Subcells\}\}", \{\s*count: members\.length,\s*\}\);/,
+      /const label = gt`\$\{plural\(\s*\{ count: members\.length \},\s*\{\s*one: part`\$\{\{ count: members\.length \}\} Subcell`,\s*other: part`\$\{\{ count: members\.length \}\} Subcells`,\s*\},?\s*\)\}`;/,
     );
     expect(card).toMatch(/summarizeSubagentStatuses\(\s*agents\.map\(/);
     expect(card).toMatch(
@@ -59,7 +59,7 @@ describe("Subcells in upstream's views", () => {
   it("a notification row's button opens a Subcell", () => {
     const row = built("TimelineWorkEntryRow", workEntryRow);
     expect(row).toMatch(
-      /aria-label=\{gt\("Open Subcell"\)\}[\s\S]{0,240}\n\s*<T>Open Subcell<\/T>\s*<\/InlineButton>/,
+      /aria-label=\{gt`Open Subcell`\}[\s\S]{0,240}\n\s*<T>Open Subcell<\/T>\s*<\/InlineButton>/,
     );
     expect(row).not.toMatch(/Open subagent/);
   });
@@ -90,10 +90,10 @@ describe("Subcells in upstream's views", () => {
 
   it("an untitled Subcell's title, and the divider over a Subcell's thread, go through the substitutes", () => {
     expect(
-      lifecycleRow.match(/formatSubagentDisplayTitle\(\w+\.title \?\? gt\("Subagent"\)\)/g),
+      lifecycleRow.match(/formatSubagentDisplayTitle\(\w+\.title \?\? gt`Subagent`\)/g),
     ).toHaveLength(2);
     expect(messagesTimeline).toMatch(
-      /<TimelineSystemDivider\s+label=\{\s*parentThreadLink\.relation\?\.label \?\?\s*\(parentThreadLink\.sideChat\s*\?\s*gt\("Context from",[^)]*\)\s*:\s*gt\("Subagent of",/,
+      /<TimelineSystemDivider\s+label=\{\s*parentThreadLink\.relation\?\.label \?\?\s*\(parentThreadLink\.sideChat\s*\?\s*gt\(\{[^}]*\}\)`Context from`\s*:\s*gt\(\{[^}]*\}\)`Subagent of`\)/,
     );
   });
 
@@ -102,21 +102,24 @@ describe("Subcells in upstream's views", () => {
     for (const words of [
       '? resolve(msg("Open Subcell"))',
       ': resolve(msg("Open parent Cell in this chat"))',
-      'title: props.agent.title ?? gt("Subcell"),',
-      'label: gt("Previous Subcells")',
-      'title: gt("Could not stop Subcell")',
-      'aria-label={gt("Stop Subcell {threadTitle}", { threadTitle })}',
-      ': gt("Open parent Cell on {label}", { label: environment.label })',
+      "props.agent.title ?? gt`Subcell`,",
+      "label: gt`Previous Subcells`",
+      "title: gt`Could not stop Subcell`",
+      "aria-label={gt`Stop Subcell ${{ threadTitle }}`}",
+      ": gt`Open parent Cell on ${{ label: environment.label }}`",
     ])
       expect(controls).toContain(words);
     expect(controls).toMatch(/label=\{\s*<>\s*<T>Stop Subcell<\/T>\s*<\/>\s*\}\s*side="left"/);
     const workflow = built("ThreadLineageWorkflowRow", lineageWorkflow);
     expect(workflow).toMatch(/>\s*<T>No Subcells yet<\/T>\s*<\/li>/);
     expect(workflow).toContain(
-      '"{count, plural, one {{settled}/{count} Subcell} other {{settled}/{count} Subcells}}",',
+      "one: part`${{ settled: phase.settledCount }}/${{ count: phase.members.length }} Subcell`,",
+    );
+    expect(workflow).toContain(
+      "other: part`${{ settled: phase.settledCount }}/${{ count: phase.members.length }} Subcells`,",
     );
     expect(built("ProviderSubagentBar", subagentBar)).toContain(
-      'gt("{model} Subcell: {status}", { model: modelDescription, status: announcement })',
+      "gt`${{ model: modelDescription }} Subcell: ${{ status: announcement }}`",
     );
   });
 });

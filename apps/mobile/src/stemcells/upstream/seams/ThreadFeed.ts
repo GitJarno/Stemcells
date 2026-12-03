@@ -7,7 +7,9 @@ import type { SentMessage } from "../../send/launch";
 export { MailFold } from "../../chat/MailFold";
 export { MessageMedia } from "../../chat/MessageMedia";
 export { withoutMedia } from "../../chat/sentMedia";
-export { withAskAtEnd } from "../../line/ChatAsk";
+export { AskAtEnd } from "../../line/ChatAsk";
+/** A chat ends on its ask (`AskAtEnd`), so the feed's footer is always drawn. */
+export const footerAlwaysDrawn: boolean = true;
 /** Files sent alone stand as cards, side by side where two fit, the stack's right edge kept. */
 export const fileCardsWrap = "flex-row flex-wrap justify-end gap-x-2";
 /** A viewed picture's cell: the pictures a Cell looked at are a sheet filling the row. */

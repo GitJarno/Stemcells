@@ -40,9 +40,8 @@ interface Match {
   readonly to: string;
 }
 
-/** Each thread word in `text` to rename: in a character `text` marks as words (all, by default), outside a kept place. */
-function matchesIn(text: string, isText?: Uint8Array | null): Match[] {
-  if (isText === null) return [];
+/** Each thread word in `text` to rename, outside a kept place. */
+function matchesIn(text: string): Match[] {
   const kept: Array<[number, number]> = [];
   for (const { words } of KEPT_THREADS) {
     for (let at = text.indexOf(words); at !== -1; at = text.indexOf(words, at + 1)) {
@@ -54,7 +53,6 @@ function matchesIn(text: string, isText?: Uint8Array | null): Match[] {
     const at = match.index;
     const end = at + match[0].length;
     if (kept.some(([from, to]) => at < to && end > from)) continue;
-    if (isText !== undefined && isText.subarray(at, end).includes(0)) continue;
     found.push({ at, length: match[0].length, to: match[1] === "" ? CELL.one : CELL.many });
   }
   return found;
@@ -71,102 +69,6 @@ function applied(text: string, matches: ReadonlyArray<Match>): string {
 /** Whether `text` says a thread word the rule renames. */
 export function saysThread(text: string): boolean {
   return matchesIn(text).length > 0;
-}
-
-/**
- * For each character of an ICU message, 1 where it's text a person reads and 0 where it's an
- * argument's syntax (a name, a type, a select or plural key); null when it isn't ICU.
- */
-export function icuText(source: string): Uint8Array | null {
-  const isText = new Uint8Array(source.length);
-  let at = 0;
-  const space = () => {
-    while (at < source.length && /\s/.test(source[at]!)) at += 1;
-  };
-  const word = () => {
-    const start = at;
-    while (at < source.length && !/[\s,{}]/.test(source[at]!)) at += 1;
-    return source.slice(start, at);
-  };
-  // Text up to the end, or up to the `}` that closes a nested message.
-  const message = (nested: boolean, plural: boolean): boolean => {
-    while (at < source.length) {
-      const char = source[at]!;
-      if (char === "}") return nested;
-      if (char === "{") {
-        if (!argument()) return false;
-        continue;
-      }
-      const next = source[at + 1];
-      if (char === "'" && next === "'") {
-        isText.fill(1, at, at + 2);
-        at += 2;
-        continue;
-      }
-      if (
-        char === "'" &&
-        (next === "{" || next === "}" || next === "|" || (plural && next === "#"))
-      ) {
-        // Quoted: text up to the next lone apostrophe.
-        at += 1;
-        while (at < source.length) {
-          if (source[at] === "'" && source[at + 1] !== "'") {
-            at += 1;
-            break;
-          }
-          const step = source[at] === "'" ? 2 : 1;
-          isText.fill(1, at, at + step);
-          at += step;
-        }
-        continue;
-      }
-      if (!(plural && char === "#")) isText[at] = 1;
-      at += 1;
-    }
-    return !nested;
-  };
-  const argument = (): boolean => {
-    at += 1;
-    space();
-    if (word() === "") return false;
-    space();
-    if (source[at] === "}") return ((at += 1), true);
-    if (source[at] !== ",") return false;
-    at += 1;
-    space();
-    const type = word();
-    space();
-    if (source[at] === "}") return ((at += 1), true);
-    if (source[at] !== ",") return false;
-    at += 1;
-    if (type === "plural" || type === "selectordinal" || type === "select") {
-      for (;;) {
-        space();
-        if (source[at] === "}") return ((at += 1), true);
-        const key = word();
-        if (key === "") return false;
-        if (key.startsWith("offset:")) continue;
-        space();
-        if (source[at] !== "{") return false;
-        at += 1;
-        if (!message(true, type !== "select")) return false;
-        if (source[at] !== "}") return false;
-        at += 1;
-      }
-    }
-    // A style (`{n, number, ::percent}`): none of it is text.
-    for (let depth = 1; at < source.length; at += 1) {
-      if (source[at] === "{") depth += 1;
-      if (source[at] === "}" && --depth === 0) return ((at += 1), true);
-    }
-    return false;
-  };
-  return message(false, false) ? isText : null;
-}
-
-/** An ICU message with Cell for thread in its text. */
-export function cellMessage(message: string): string {
-  return applied(message, matchesIn(message, icuText(message)));
 }
 
 /** Plain text (a message's run of text, or a `<T>`'s) with Cell for thread. */

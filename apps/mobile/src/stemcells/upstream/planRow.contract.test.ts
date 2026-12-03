@@ -28,7 +28,9 @@ describe("what a plan's row leans on upstream", () => {
   it("gives a vertical drag to the list, and draws no action on a dormant row", () => {
     expect(swipe).toContain("const FAIL_OFFSET_Y: [number, number] = [-10, 10];");
     expect(swipe).toContain("failOffsetY={FAIL_OFFSET_Y}");
-    expect(swipe).toContain("const element = dormant ? null : (");
+    expect(swipe).toMatch(
+      /const renderRightActions = \([^)]*\) => \{\s+if \(dormant\) return null;/,
+    );
   });
 
   it("opens the composer's model sheet as the route options ours copies, on a root stack that takes our routes", () => {

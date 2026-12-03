@@ -82,8 +82,9 @@ describe("a carry's contracts with upstream's drop", () => {
     expect(chatView).toMatch(
       /makeWorkspaceFileDropHandlers\(\{\s*setDragActive: setIsWorkspaceFileDragActive,\s*addFiles: addDroppedFilesToComposer,/,
     );
+    expect(chatComposer).toContain("addDroppedFiles: addComposerAttachmentsAndFocus,");
     expect(chatComposer).toMatch(
-      /addDroppedFiles: \(files: File\[\]\) => \{\s*void addComposerAttachments\(files\)/,
+      /const addComposerAttachmentsAndFocus = \(files: File\[\]\) => \{[\s\S]{0,300}?void addComposerAttachments\(files\)/,
     );
   });
 

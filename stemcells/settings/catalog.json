@@ -208,6 +208,11 @@
       "page": "/settings/appearance"
     },
     {
+      "id": "sidebar-row-layout",
+      "title": "Sidebar Cell rows",
+      "page": "/settings/appearance"
+    },
+    {
       "id": "effort-display",
       "title": "Effort display",
       "page": "/settings/appearance"
@@ -664,120 +669,120 @@
     },
     {
       "id": "keybinding-appearance.cycle",
-      "title": "Appearance",
+      "title": "Appearance: Cycle",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-chat.find",
-      "title": "Chat",
+      "title": "Chat: Find",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-chat.new",
-      "title": "Chat",
+      "title": "Chat: New",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-chat.newLocal",
-      "title": "Chat",
+      "title": "Chat: New Local",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-chat.newWithoutProject",
-      "title": "Chat",
+      "title": "Chat: New Without Project",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-commandPalette.toggle",
-      "title": "Command Palette",
+      "title": "Command Palette: Toggle",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-composer.branch",
-      "title": "Composer",
+      "title": "Composer: Branch",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-composer.cycleHost",
-      "title": "Composer",
+      "title": "Composer: Cycle Host",
       "page": "/settings/keybindings",
       "anchor": "keybindings"
     },
     {
       "id": "keybinding-composer.decreaseEffort",
-      "title": "Composer",
+      "title": "Composer: Decrease Effort",
       "page": "/settings/keybindings",
       "anchor": "keybindings"
     },
     {
       "id": "keybinding-composer.effort",
-      "title": "Composer",
+      "title": "Composer: Effort",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-composer.host",
-      "title": "Composer",
+      "title": "Composer: Host",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-composer.increaseEffort",
-      "title": "Composer",
+      "title": "Composer: Increase Effort",
       "page": "/settings/keybindings",
       "anchor": "keybindings"
     },
     {
       "id": "keybinding-composer.mode",
-      "title": "Composer",
+      "title": "Composer: Mode",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-composer.sendAlternate",
-      "title": "Composer",
+      "title": "Composer: Opposite Queue or Steer Action",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-composer.previousWorktree",
-      "title": "Composer",
+      "title": "Composer: Previous Worktree",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-composer.sendAndNewThread",
-      "title": "Composer",
+      "title": "Composer: Send and Start New Cell",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-composer.sendBackground",
-      "title": "Composer",
+      "title": "Composer: Start in Background",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-composer.dictation",
-      "title": "Composer",
+      "title": "Composer: Start or Finish Dictation",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-composer.stash",
-      "title": "Composer",
+      "title": "Composer: Stash",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-composer.workspace",
-      "title": "Composer",
+      "title": "Composer: Workspace",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-diff.toggle",
-      "title": "Diff",
+      "title": "Diff: Toggle",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-editor.openFavorite",
-      "title": "Editor",
+      "title": "Editor: Open Favorite",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-filePicker.toggle",
-      "title": "File Picker",
+      "title": "File Picker: Toggle",
       "page": "/settings/keybindings"
     },
     {
@@ -837,87 +842,87 @@
     },
     {
       "id": "keybinding-modelPicker.nextProvider",
-      "title": "Model Picker",
+      "title": "Model Picker: Next Provider",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-modelPicker.previousProvider",
-      "title": "Model Picker",
+      "title": "Model Picker: Previous Provider",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-modelPicker.toggle",
-      "title": "Model Picker",
+      "title": "Model Picker: Toggle",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-navigation.back",
-      "title": "Navigation",
+      "title": "Navigation: Back",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-navigation.forward",
-      "title": "Navigation",
+      "title": "Navigation: Forward",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-preview.find",
-      "title": "Preview",
+      "title": "Preview: Find on Page",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-preview.focusUrl",
-      "title": "Preview",
+      "title": "Preview: Focus URL",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-preview.refresh",
-      "title": "Preview",
+      "title": "Preview: Refresh",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-preview.resetZoom",
-      "title": "Preview",
+      "title": "Preview: Reset Zoom",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-preview.toggle",
-      "title": "Preview",
+      "title": "Preview: Toggle",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-preview.zoomIn",
-      "title": "Preview",
+      "title": "Preview: Zoom In",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-preview.zoomOut",
-      "title": "Preview",
+      "title": "Preview: Zoom Out",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-projectSearch.toggle",
-      "title": "Project Search",
+      "title": "Project Search: Toggle",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-thread.copyReference",
-      "title": "Pull Request",
+      "title": "Pull Request: Copy Link or Cell",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-pullRequest.copyNumber",
-      "title": "Pull Request",
+      "title": "Pull Request: Copy Number",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-thread.editQueuedMessage",
-      "title": "Queue",
+      "title": "Queue: Edit Last Queued Message",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-thread.steerQueuedMessage",
-      "title": "Queue",
+      "title": "Queue: Send First Queued Message",
       "page": "/settings/keybindings"
     },
     {
@@ -927,78 +932,77 @@
     },
     {
       "id": "keybinding-rightPanel.close",
-      "title": "Right Panel",
+      "title": "Right Panel: Close",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-rightPanel.new",
-      "title": "Right Panel",
+      "title": "Right Panel: New",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-rightPanel.toggle",
-      "title": "Right Panel",
+      "title": "Right Panel: Toggle",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-rightPanel.toggleMaximized",
-      "title": "Right Panel",
-      "page": "/settings/keybindings",
-      "anchor": "keybindings"
+      "title": "Right Panel: Toggle Maximized",
+      "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-sidebar.toggle",
-      "title": "Sidebar",
+      "title": "Sidebar: Toggle",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-terminal.close",
-      "title": "Terminal",
+      "title": "Terminal: Close",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-terminal.new",
-      "title": "Terminal",
+      "title": "Terminal: New",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-terminal.next",
-      "title": "Terminal",
+      "title": "Terminal: Next",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-terminal.previous",
-      "title": "Terminal",
+      "title": "Terminal: Previous",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-terminal.split",
-      "title": "Terminal",
+      "title": "Terminal: Split",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-terminal.splitVertical",
-      "title": "Terminal",
+      "title": "Terminal: Split Vertical",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-terminal.toggle",
-      "title": "Terminal",
+      "title": "Terminal: Toggle",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-themeEditor.toggle",
-      "title": "Theme Editor",
+      "title": "Theme Editor: Toggle",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-theme.select",
-      "title": "Theme",
+      "title": "Theme: Select",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-threadPanel.toggle",
-      "title": "Cell Panel",
+      "title": "Cell Panel: Toggle",
       "page": "/settings/keybindings"
     },
     {
@@ -1048,79 +1052,79 @@
     },
     {
       "id": "keybinding-thread.next",
-      "title": "Cell",
+      "title": "Cell: Next",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-thread.pin",
-      "title": "Cell",
+      "title": "Cell: Pin",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-thread.previous",
-      "title": "Cell",
+      "title": "Cell: Previous",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-thread.regenerateTitle",
-      "title": "Cell",
+      "title": "Cell: Regenerate Title",
       "page": "/settings/keybindings",
       "anchor": "keybindings"
     },
     {
       "id": "keybinding-thread.settle",
-      "title": "Cell",
+      "title": "Cell: Settle",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-thread.stop",
-      "title": "Cell",
+      "title": "Cell: Stop",
       "page": "/settings/keybindings",
       "anchor": "keybindings"
     },
     {
       "id": "keybinding-thread.undo",
-      "title": "Cell",
+      "title": "Cell: Undo",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-usage.cost",
-      "title": "Usage",
+      "title": "Usage: Cost",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-usage.limits",
-      "title": "Usage",
+      "title": "Usage: Limits",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-usage.period.month",
-      "title": "Usage: Period",
+      "title": "Usage: Period: 30 days",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-usage.period.week",
-      "title": "Usage: Period",
+      "title": "Usage: Period: 7 days",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-usage.period.quarter",
-      "title": "Usage: Period",
+      "title": "Usage: Period: 90 days",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-usage.period.day",
-      "title": "Usage: Period",
+      "title": "Usage: Period: Past 24h",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-usage.open",
-      "title": "Usage",
+      "title": "Usage: Toggle",
       "page": "/settings/keybindings"
     },
     {
       "id": "keybinding-usage.tokens",
-      "title": "Usage",
+      "title": "Usage: Tokens",
       "page": "/settings/keybindings"
     },
     {
@@ -1411,6 +1415,12 @@
       "anchor": "connections-environment"
     },
     {
+      "id": "mcp-url",
+      "title": "MCP URL",
+      "page": "/settings/access",
+      "anchor": "connections-environment"
+    },
+    {
       "id": "connect-device-approval",
       "title": "Require approval for new devices",
       "page": "/settings/access",
@@ -1521,11 +1531,11 @@
     },
     {
       "driver": "cursor",
-      "label": "Cursor"
+      "label": "Grok Build"
     },
     {
       "driver": "grok",
-      "label": "Grok"
+      "label": "Grok Build (legacy ACP)"
     },
     {
       "driver": "fx",

@@ -8,17 +8,19 @@ import type { PreviewNavStatus } from "@t3tools/contracts";
 import { getTerminalLabel } from "@t3tools/shared/terminalLabels";
 
 import { isCommandPaletteOpen } from "../../commandPaletteBus";
-import { floatBrowserSurface } from "../../components/preview/agentOpenedPreviews";
+import {
+  floatPanelSurfaceOnClose,
+  panelSurfaceMiniPlayerSource,
+} from "../../components/preview/agentOpenedPreviews";
 import { isContextMenuOpen } from "../../contextMenuFallback";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { getClientSettings } from "../../hooks/useSettings";
 import { isTerminalFocused } from "../../lib/terminalFocus";
 import { linkedThreadTitle } from "../../linkedThreadSurface";
 import {
-  browserMiniPlayerSource,
   previewMiniPlayerSourceKey,
   selectThreadPreviewMiniPlayer,
   usePreviewMiniPlayerStore,
-  type PreviewMiniPlayerSource,
 } from "../../previewMiniPlayerStore";
 import { readThreadPreviewState, useThreadPreviewState } from "../../previewStateStore";
 import { RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY } from "../../rightPanelLayout";
@@ -72,32 +74,27 @@ export function useCellPanelOnBrowser(cell: CellRef | null): boolean {
 
 /**
  * Closes the Cell's right panel as upstream's close does (`useRightPanelActions`,
- * `closePreviewPanel`): a browser that went somewhere, or a device, floats on over the chat,
- * tucked where there's no room, and the panel leaves maximized. Its surfaces stay, so reopening
- * shows the same.
+ * `closePreviewPanel`): with Auto-show floating preview on, a browser that went somewhere, or a
+ * device, floats on over the chat, tucked where there's no room, and the panel leaves maximized.
+ * Its surfaces stay, so reopening shows the same.
  */
 export function closeCellPanel(cell: CellRef): void {
   const ref = threadRefOf(cell);
   const store = useRightPanelStore.getState();
   if (!selectThreadRightPanelState(store.byThreadKey, ref).isOpen) return;
-  const surface = selectActiveRightPanelSurface(store.byThreadKey, ref);
-  if (surface?.kind === "preview" && surface.resourceId) {
-    floatBrowserSurface(ref, surface.resourceId, readThreadPreviewState(ref));
-  } else {
-    const floater = floaterOf(surface);
-    if (floater !== null) usePreviewMiniPlayerStore.getState().open(ref, floater);
+  const source = panelSurfaceMiniPlayerSource(
+    selectActiveRightPanelSurface(store.byThreadKey, ref),
+  );
+  if (source !== null) {
+    floatPanelSurfaceOnClose(ref, source, {
+      autoShowFloatingPreview: getClientSettings().browserAutoShowFloatingPreview,
+      previewState: readThreadPreviewState(ref),
+      // Look reads no device snapshot; upstream's next one closes a device whose session ended.
+      deviceState: null,
+    });
   }
   store.setMaximized(ref, false);
   store.close(ref);
-}
-
-/** What upstream floats when its panel closes on a surface: a browser, a device, or nothing. */
-function floaterOf(surface: RightPanelSurface | null): PreviewMiniPlayerSource | null {
-  if (surface?.kind === "preview" && surface.resourceId) {
-    return browserMiniPlayerSource(surface.resourceId);
-  }
-  if (surface?.kind === "device" && surface.target) return { kind: "device", ...surface.target };
-  return null;
 }
 
 /**
@@ -112,7 +109,7 @@ export function useCellSurfaceFloats(cell: CellRef | null): boolean {
   const floating = usePreviewMiniPlayerStore((state) =>
     selectThreadPreviewMiniPlayer(state.byThreadKey, ref),
   );
-  const floater = floaterOf(surface);
+  const floater = panelSurfaceMiniPlayerSource(surface);
   return (
     floater !== null &&
     floating !== null &&

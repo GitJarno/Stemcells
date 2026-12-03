@@ -34,6 +34,7 @@ import * as UpstreamT3AppIcon from "../../../components/T3AppIcon";
 import * as UpstreamDesktopUpdateLogic from "../../../components/desktopUpdate.logic";
 import * as UpstreamDesktopUpdateStatusIcon from "../../../components/sidebar/DesktopUpdateStatusIcon";
 import * as UpstreamUpdateTrackSwitchDialog from "../../../components/settings/UpdateTrackSwitchDialog";
+import * as UpstreamNpmRelease from "../../../state/npmRelease";
 import * as UpstreamThreadContextChip from "../../../components/ThreadContextChip";
 import * as UpstreamChatMarkdown from "../../../components/ChatMarkdown";
 import * as UpstreamThreadNotificationCoordinator from "../../../components/ThreadNotificationCoordinator";
@@ -122,6 +123,7 @@ import * as OurT3AppIcon from "./T3AppIcon";
 import * as OurDesktopUpdateLogic from "./desktopUpdate.logic";
 import * as OurDesktopUpdateStatusIcon from "./DesktopUpdateStatusIcon";
 import * as OurUpdateTrackSwitchDialog from "./UpdateTrackSwitchDialog";
+import * as OurNpmRelease from "./npmRelease";
 import * as OurThemePalettes from "./themePalettes";
 import * as OurThreadContextChip from "./ThreadContextChip";
 import * as OurChatMarkdown from "./ChatMarkdown";
@@ -603,6 +605,16 @@ const CASES: Readonly<Record<string, Case>> = {
       "apps/web/src/components/settings/SettingsPanels.tsx": [
         "./UpdateTrackSwitchDialog",
         ["UpdateTrackSwitchDialog"],
+      ],
+    },
+  },
+  "apps/web/src/state/npmRelease.ts": {
+    upstream: UpstreamNpmRelease,
+    substitute: OurNpmRelease satisfies typeof UpstreamNpmRelease,
+    importers: {
+      "apps/web/src/components/sidebar/useUpdateEverything.ts": [
+        "~/state/npmRelease",
+        ["npmReleaseAtom"],
       ],
     },
   },

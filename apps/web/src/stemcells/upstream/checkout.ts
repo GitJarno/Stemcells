@@ -132,7 +132,8 @@ interface Checkout {
 /** The same checkout and query upstream's view reads its git status from, so it asks nothing twice. */
 function useCheckoutStatus(input: Checkout): {
   readonly knownRepo: boolean;
-  readonly branch: string | null;
+  /** As upstream's picker: `null` on a detached HEAD, `undefined` until git has said. */
+  readonly branch: string | null | undefined;
 } {
   const project = useProject(
     input.environmentId !== null && input.projectId !== null
@@ -153,7 +154,7 @@ function useCheckoutStatus(input: Checkout): {
   const knownRepo =
     input.environmentId !== null &&
     knownRepoOf(status.data?.isRepo, recallCheckoutIsRepo(input.environmentId, cwd));
-  return { knownRepo, branch: status.data?.refName ?? null };
+  return { knownRepo, branch: status.data?.isRepo ? status.data.refName : undefined };
 }
 
 /** Whether the checkout upstream's branch toolbar is given is known to be git. */

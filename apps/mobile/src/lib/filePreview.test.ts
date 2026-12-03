@@ -329,7 +329,8 @@ vi.mock("../stemcells/upstream/seams/ThreadFeed", () => ({
   MailFold: () => null,
   MessageMedia: () => null,
   withoutMedia: (attachments: unknown) => attachments,
-  withAskAtEnd: (footer: ReactNode) => footer,
+  AskAtEnd: () => null,
+  footerAlwaysDrawn: false,
   entering: (upstream: unknown) => upstream,
 }));
 vi.mock("../features/threads/CollapsibleUserMessageBody", () => ({

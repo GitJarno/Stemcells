@@ -402,3 +402,21 @@ limit holds it until the limit lifts.
   default text face to the system's on iOS, with a picker; anything of
   ours set from one face's metrics reads the face in use
   (`project/titleMark.ts`).
+- 2026-12-03 (1,969 commits): upstream moved to GT v12 (#46460): messages
+  are tagged templates (``gt`…${{ name }}` ``, `plural`, `part`), keyed by a
+  hash of their structure, and `en.json` holds that structure, not ICU
+  strings. Every word-table entry was anchored on `gt("…")`, so all of
+  them broke at once and Metro's config stopped loading, which surfaced
+  first as knip's 72 "unused files". `cellWords.ts` now reads the new
+  forms (renamed imports too) and keys by GT's `hashContent`. The lockfile
+  generator fails under Node 26.13.1 inside the `.pnpmfile` hook ("Broken
+  pipe"); run `--regenerate` with the Node on the default PATH, and never
+  `--fix-lockfile`, which bumps unrelated packages. Upstream's docs site
+  brought `@vercel/analytics` into the lockfile; a `-` override in
+  `pnpm-workspace.yaml` takes it out of the graph (gate zero allows no
+  analytics package at all). The phone's thread rows became customizable
+  lines (`ThreadRowLines`, #42576): our card lines now wrap upstream's
+  element instead of replacing it, which halved that file's drift. A seam
+  that wraps a multi-line expression grows whenever upstream edits the
+  expression, because the formatter re-indents it: prefer a first operand
+  or a first child of ours (`ThreadFeed.tsx`'s footer).

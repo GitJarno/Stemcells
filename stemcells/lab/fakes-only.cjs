@@ -22,7 +22,6 @@ const DRIVERS = {
   codex: { binary: "binaryPath", byDefault: true },
   claudeAgent: { binary: "binaryPath", byDefault: true },
   cursor: { binary: "binaryPath", byDefault: true },
-  grok: { binary: "binaryPath", byDefault: true },
   opencode: { binary: "binaryPath", byDefault: true },
   antigravity: { binary: "binaryPath", byDefault: true },
   pi: { binary: "binaryPath", byDefault: true },
