@@ -337,8 +337,9 @@ interface RowLines {
 
 /**
  * A card's lines: the row hands T3's (`ThreadRowLines`, as it draws them) to `lines`, which
- * hands back ours beside a Cell (`CardLines`) while its layout is T3's own, and otherwise T3's,
- * a failure in the disk's words: a layout the person arranged (Thread rows) shows as arranged.
+ * hands back ours beside a Cell (`CardLines`), and otherwise T3's, a failure in the disk's words.
+ * Awake's rows are one line of ours; elsewhere a layout the person arranged (Thread rows) shows
+ * as arranged.
  */
 export function useCardLines(props: {
   readonly card: boolean;
@@ -349,7 +350,7 @@ export function useCardLines(props: {
 }) {
   const awake = awakeRows(use(HomeStageContext));
   const shipped = useDefaultRowLayout();
-  const beside = props.card && (!props.sidebar || awake) && shipped;
+  const beside = props.card && (awake || (!props.sidebar && shipped));
   const { thread, project } = props;
   const failure: Failure = {
     failed: props.status === "failed",
