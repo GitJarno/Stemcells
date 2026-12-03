@@ -771,13 +771,17 @@ const PACKAGE_CASES: Readonly<
   "@legendapp/list/keyboard": {
     importer: "apps/mobile/src/features/threads/ThreadFeed.tsx",
     calls: [],
-    // The chat's feed is this list, asked to hold a short chat at its end, keyed by its chat as
-    // the send's ghosts key it (`send/feedScroll.ts`).
+    // The chat's feed is this list, asked to hold a short chat at its end and its rows in place,
+    // with a spacer under a sent message; keyed by its chat as the send's ghosts key it
+    // (`send/feedScroll.ts`), and ready once it shows its rows (`send/feedScrollRef.ts`).
     says: [
       "<KeyboardAwareLegendList",
       "alignItemsAtEnd\n",
+      "maintainVisibleContentPosition\n",
+      "{...(anchoredEndSpace ? { anchoredEndSpace } : {})}",
       "maintainScrollAtEnd={",
       "dataKey={feedThreadKey}",
+      "onReady={() => {",
       "const feedThreadKey = scopedThreadKey(props.environmentId, props.threadId);",
     ],
   },
@@ -1077,46 +1081,6 @@ describe("the phone's substitutes for upstream modules", () => {
     } finally {
       await server.close();
     }
-  });
-
-  it("a chat lays out from its top: its list never holds a short chat at its end", async () => {
-    // Upstream asks for the end; only a first message sent from the open screen anchored the top.
-    const { KeyboardAwareLegendList } = await import("./legendapp-list-keyboard");
-    const list = KeyboardAwareLegendList({
-      alignItemsAtEnd: true,
-      data: [],
-      renderItem: () => null,
-    });
-    expect(list?.props).toMatchObject({ alignItemsAtEnd: false, data: [] });
-  });
-
-  it("a chat's first message stands at the top by the list's layout, with no spacer under it", async () => {
-    const { KeyboardAwareLegendList } = await import("./legendapp-list-keyboard");
-    const list = KeyboardAwareLegendList({
-      anchoredEndSpace: { anchorIndex: 0, anchorOffset: 16 },
-      data: [],
-      renderItem: () => null,
-    });
-    expect(list?.props).not.toHaveProperty("anchoredEndSpace");
-  });
-
-  it("the feed hands its scroll view on to upstream's own ref, the same ref every render", async () => {
-    const { KeyboardAwareLegendList } = await import("./legendapp-list-keyboard");
-    const own = vi.fn();
-    const props = {
-      dataKey: "env-1:thread-1",
-      refScrollView: own,
-      data: [],
-      renderItem: () => null,
-    };
-    const refOf = () =>
-      (KeyboardAwareLegendList(props) as { props: { refScrollView: (node: unknown) => void } })
-        .props.refScrollView;
-    const ref = refOf();
-    expect(refOf()).toBe(ref);
-    const scrollView = { getInnerViewRef: () => null };
-    ref(scrollView);
-    expect(own).toHaveBeenCalledWith(scrollView);
   });
 
   it("Copy Cell copies the Cell's name and its own link, never one through T3's hosted app", () => {

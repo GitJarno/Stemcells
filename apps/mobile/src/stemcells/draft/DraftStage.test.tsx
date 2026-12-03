@@ -42,7 +42,13 @@ vi.mock("react-native", () => ({
 // Each render reads the frame it is drawn on, as the UI thread does.
 vi.mock("react-native-reanimated", () => ({
   default: { View: Box },
+  Easing: {
+    bezier: () => (through: number) => through,
+    out: () => (through: number) => through,
+    sin: (through: number) => through,
+  },
   useAnimatedStyle: (style: () => Style) => style(),
+  withTiming: (to: number) => to,
 }));
 vi.mock("react-native-keyboard-controller", () => ({
   useReanimatedKeyboardAnimation: () => ({ height: { value: -keyboard.frame } }),
@@ -53,11 +59,29 @@ vi.mock("../upstream/draft", () => ({
   NativeScrollEdgeEffectsContext: ({ children }: { children?: ReactNode }) => children,
   ScreenScrollView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
 }));
+// The sends flying now, as the composer launches them.
+const sends = {
+  now: [] as ReadonlyArray<{ readonly threadKey: string }>,
+  heard: new Set<() => void>(),
+};
+const sendNow = (now: ReadonlyArray<{ readonly threadKey: string }>) =>
+  act(() => {
+    sends.now = now;
+    sends.heard.forEach((listener) => listener());
+  });
+vi.mock("../send/launch", () => ({
+  launchesNow: () => sends.now,
+  subscribeLaunch: (listener: () => void) => {
+    sends.heard.add(listener);
+    return () => sends.heard.delete(listener);
+  },
+}));
 vi.mock("../aski/AskiStanding", () => ({
   AskiStanding: (props: { height: number }) => <div data-scene="" data-height={props.height} />,
 }));
 
 const { DraftStage, heroRise } = await import("./DraftStage");
+const { ChatInView } = await import("../chat/inView");
 
 const styleOf = (element: Element): Style & Record<string, unknown> =>
   JSON.parse((element as HTMLElement).dataset.style ?? "{}");
@@ -86,9 +110,11 @@ function staged() {
   const show = (bottomInset: number, short = false) =>
     act(() =>
       root.render(
-        <DraftStage bottomInset={bottomInset} short={short}>
-          <span data-hero="" />
-        </DraftStage>,
+        <ChatInView value={{ environmentId: "env-1", threadId: "chat-new" }}>
+          <DraftStage bottomInset={bottomInset} short={short}>
+            <span data-hero="" />
+          </DraftStage>
+        </ChatInView>,
       ),
     );
   const hero = () => host.querySelector("[data-hero]")?.parentElement ?? null;
@@ -110,7 +136,10 @@ function staged() {
     const box = hero();
     return box === null ? null : topOf(box, host) + HERO;
   };
-  return { show, layOut, scene, optionsFoot };
+  /** How much of the stage shows: the scene's frame and the headline in it. */
+  const shown = () =>
+    Number(styleOf(host.querySelector("[data-scene]")!.parentElement!.parentElement!).opacity ?? 1);
+  return { show, layOut, scene, optionsFoot, shown };
 }
 
 /** The keyboard standing `frame` high, and React having heard `heard`. */
@@ -119,6 +148,7 @@ const keyboardAt = (frame: number, heard = frame) => Object.assign(keyboard, { f
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   keyboardAt(0);
+  sends.now = [];
 });
 afterEach(() => {
   layouts.clear();
@@ -181,4 +211,17 @@ it("rises only as far as the room asks, and never past the scene's top", () => {
   expect(heroRise({ ...stage, inset: COMPOSER + KEYBOARD })).toBe(237);
   expect(heroRise({ ...stage, inset: WINDOW.height })).toBe(275);
   expect(heroRise({ ...stage, whole: 0, inset: COMPOSER + KEYBOARD })).toBe(0);
+});
+
+it("goes as its chat's send leaves the composer, and comes back for a send that went nowhere", () => {
+  const stage = staged();
+  stage.show(COMPOSER);
+  expect(stage.shown()).toBe(1);
+  // Another chat's send is no send of this one.
+  sendNow([{ threadKey: "env-1:chat-elsewhere" }]);
+  expect(stage.shown()).toBe(1);
+  sendNow([{ threadKey: "env-1:chat-new" }]);
+  expect(stage.shown()).toBe(0);
+  sendNow([]);
+  expect(stage.shown()).toBe(1);
 });

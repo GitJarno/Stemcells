@@ -3,13 +3,16 @@
 // keyboard leaves too little room, the headline and options rise over it on the frames the
 // composer rides. On a screen too short for the headline the scene stays alone.
 
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useState, useSyncExternalStore } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { useKeyboardState, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 
 import { stageLayout } from "../../../../web/src/stemcells/ascii/stage.ts";
 import { AskiStanding } from "../aski/AskiStanding";
+import { useChatInView } from "../chat/inView";
+import { ENTER, LEAVE } from "../home/listMotion";
+import { launchesNow, subscribeLaunch } from "../send/launch";
 import { NativeScrollEdgeEffectsContext, ScreenScrollView } from "../upstream/draft";
 
 /** Air under the options, so the last one never meets the composer. */
@@ -40,6 +43,16 @@ export function DraftStage(props: {
   readonly children: ReactNode;
 }) {
   const layout = stageLayout(useWindowDimensions().height);
+  // Sent, the stage goes while the words stand, so its chat takes over from a clear screen.
+  const chat = useChatInView();
+  const key = chat === null ? null : `${chat.environmentId}:${chat.threadId}`;
+  const sent = useSyncExternalStore(subscribeLaunch, () =>
+    launchesNow().some((made) => made.threadKey === key),
+  );
+  const shown = useAnimatedStyle(
+    () => ({ opacity: withTiming(sent ? 0 : 1, sent ? LEAVE : ENTER) }),
+    [sent],
+  );
   // The screen's whole height, which the keyboard doesn't change.
   const [whole, setWhole] = useState(0);
   const [hero, setHero] = useState(0);
@@ -75,7 +88,11 @@ export function DraftStage(props: {
       >
         <Animated.View
           collapsable={false}
-          style={[{ position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" }, foot]}
+          style={[
+            { position: "absolute", top: 0, left: 0, right: 0, overflow: "hidden" },
+            foot,
+            shown,
+          ]}
         >
           <ScreenScrollView
             className="flex-1"

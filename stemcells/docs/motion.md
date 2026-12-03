@@ -99,11 +99,13 @@ The chat is where these meet, on both surfaces.
   follows its end: content grows downward until it reaches the composer,
   and from then on the view follows it, with no switch between the two.
   - The phone: upstream's feed asks its list to hold a short chat at its end,
-    and pins a chat's first message to the top with a spacer under it; a
-    substitute turns both off for every chat
-    (`upstream/substitutes/legendapp-list-keyboard.tsx`). The spacer is
-    padding React lays a commit after the rows it measures, so the end follow
-    between the two moved the message as a row under it changed height.
+    and a substitute turns that off for every chat
+    (`upstream/substitutes/legendapp-list-keyboard.tsx`). While a chat fits
+    its screen, the substitute also leaves out the spacer upstream pins a sent
+    message to the top with, and the list's holding of its rows in place: the
+    spacer is padding React lays a commit after the rows it measures, and the
+    holding moved a short chat a frame and back as a reply's rows measured
+    in. A chat taller than its screen keeps both, as upstream's.
   - The Mac: the timeline has always laid out from its top.
 - The send flies (`motion/sendFlight.ts`). What the person typed stands
   where it was typed from the tap, so the field never blinks, while the
@@ -127,7 +129,9 @@ The chat is where these meet, on both surfaces.
     a row measures where JS last committed its list's scroll, frames behind
     while the keyboard scrolls the feed, so the ghosts read the scroll from
     the list's own events (`send/feedScroll.ts`), and slide through a jump on
-    UIKit's curve for the scroll it animates.
+    UIKit's curve for the scroll it animates. A new feed keeps its rows hidden
+    until it has placed them, so the ghosts land only once it says it shows
+    them (`send/feedScrollRef.ts`).
 - Each reply enters as it arrives: the phone's feed hands its entrances to
   `Stemcells.entering`, which returns the enter.
 - Rows that stream in under the message add below it; nothing above them
@@ -149,7 +153,9 @@ The chat is where these meet, on both surfaces.
   - The phone's draft hands over to its chat the moment the message is
     queued, while the chat still draws it from the queue (a draft that waits
     for its scene opens its chat after the queue has drained, on nothing),
-    and its send flies as in any chat. The message carries the time it was
+    and its send flies as in any chat. Its stage goes on Leave as Send is
+    pressed, while the words stand at the composer, so the chat takes over
+    from a clear screen; a send that makes no message brings it back. The message carries the time it was
     sent, not the time the draft opened: the feed enters only a message made
     in the last 3 s, and only an entering message takes a send.
 - The scene answers and never asks: a tap, a finger resting on it, a flick,
