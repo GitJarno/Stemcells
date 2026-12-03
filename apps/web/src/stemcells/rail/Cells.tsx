@@ -80,6 +80,7 @@ import {
 } from "../upstream/ui";
 import {
   ACTIVITY_WORDS,
+  ALL_CHATS,
   EMPTY_WORDS,
   SLEEP,
   STAGE_WORDS,
@@ -379,7 +380,7 @@ export function Cells() {
             <ChartNoAxesColumnIcon />
           </RailButton>
           <span data-cells-foot-gap="" />
-          <RailButton label="All chats, by project" onClick={() => setWidth("list")}>
+          <RailButton label={ALL_CHATS} onClick={() => setWidth("list")}>
             <ListIcon />
           </RailButton>
           <RailButton label="Narrow the column" onClick={() => setWidth("rail")}>

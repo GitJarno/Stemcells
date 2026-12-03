@@ -9,6 +9,9 @@ export const STAGE_WORDS = { needs: "Input", awake: "Awake", asleep: "Asleep" } 
 /** The search's button beside the stages. */
 export const SEARCH_CELLS = "Search Cells";
 
+/** The Mac column's foot button that opens upstream's list in its place: every chat, by its project. */
+export const ALL_CHATS = "All chats, by project";
+
 /** What an awake row's status icon says, to one who can't see it. */
 export const STATUS_WORDS = {
   working: FLYING,
