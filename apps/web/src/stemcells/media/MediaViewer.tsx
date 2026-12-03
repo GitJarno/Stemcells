@@ -1,5 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
 import "../tokens/stemcells.css";
 import "./media-viewer.css";
@@ -12,8 +13,10 @@ import {
   keybindingCaptureProps,
   useAssetUrlRefresh,
   useAssetUrlState,
+  type EditedImage,
   type MediaItem,
 } from "../upstream/media";
+import { DrawOnImage } from "./DrawOnImage";
 import type { Size } from "./geometry";
 import { itemKey, restand, type Standing } from "./reel";
 import type { MediaElement } from "./thumbnails";
@@ -48,6 +51,10 @@ export function MediaViewer(props: {
   if (standing !== at) setAt(standing);
   const item: MediaItem | undefined = items[index];
   const key = item ? itemKey(item) : null;
+  // A drawing kept replaces the composer's copy; the viewer goes on knowing the picture by its first name.
+  const [edits, setEdits] = useState<ReadonlyMap<string, EditedImage>>(() => new Map());
+  const edited = key === null ? undefined : edits.get(key);
+  const shown = item && edited ? withEdit(item, edited) : item;
   const count = items.length;
   const scope = { root: props.scope, within: items === props.reel ? TIMELINE_ROW : null };
 
@@ -67,7 +74,7 @@ export function MediaViewer(props: {
   const scrimRef = useRef<HTMLDivElement>(null);
   const captionRef = useRef<HTMLDivElement>(null);
 
-  const resolved = useResolvedMedia(item);
+  const resolved = useResolvedMedia(shown);
   const [failedKey, setFailedKey] = useState<string | null>(null);
   const failed = resolved.failed || (key !== null && failedKey === key);
 
@@ -95,12 +102,23 @@ export function MediaViewer(props: {
     else if (resolved.size) viewer.measured(key, resolved.size);
   }, [viewer, key, failed, resolved.size]);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Sync the imperative viewer with this render's items, index, source and scope before paint.
+  const drawRef = useRef<HTMLButtonElement>(null);
+  const target = shown?.type === "video" || failed ? undefined : shown?.edit;
+  const draw = target && resolved.src !== null ? { target, src: resolved.src } : null;
+  const [drawing, setDrawing] = useState(false);
+  if (drawing && draw === null) setDrawing(false);
+  const stopDrawing = () => {
+    flushSync(() => setDrawing(false));
+    drawRef.current?.focus({ preventScroll: true });
+  };
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Sync the imperative viewer with this render's items, index, source, scope and drawing before paint.
   useLayoutEffect(() => {
     viewer.sync({ items, index, src: resolved.src, scope });
+    viewer.cover(drawing);
   });
 
-  const name = item?.name ?? "";
+  const name = shown?.name ?? "";
   const neighbours = [items[index - 1], items[index + 1]].filter(
     (neighbour): neighbour is MediaItem => neighbour !== undefined,
   );
@@ -121,6 +139,7 @@ export function MediaViewer(props: {
           {...composerFloatingLayerProps}
           {...keybindingCaptureProps}
           data-stemcells-media=""
+          data-drawing={drawing ? "" : undefined}
           initialFocus={popupRef}
           finalFocus={false}
         >
@@ -132,10 +151,10 @@ export function MediaViewer(props: {
               : "Escape closes."}
           </Dialog.Description>
           <div ref={figureRef} data-stemcells-media-figure={item?.type ?? "image"}>
-            {item && key ? (
+            {shown && key ? (
               <OnStage
-                key={at.step}
-                item={item}
+                key={`${at.step}:${edited?.src ?? ""}`}
+                item={shown}
                 src={resolved.src}
                 refresh={resolved.refresh}
                 failed={failed}
@@ -143,12 +162,24 @@ export function MediaViewer(props: {
               />
             ) : null}
           </div>
-          <div ref={captionRef} data-stemcells-media-caption="" aria-hidden="true">
-            <span data-stemcells-media-name="">{name}</span>
+          <div ref={captionRef} data-stemcells-media-caption="">
+            <span data-stemcells-media-name="" aria-hidden="true">
+              {name}
+            </span>
             {count > 1 ? (
-              <span data-stemcells-media-count="">
+              <span data-stemcells-media-count="" aria-hidden="true">
                 {index + 1} / {count}
               </span>
+            ) : null}
+            {draw ? (
+              <button
+                ref={drawRef}
+                type="button"
+                data-stemcells-media-draw=""
+                onClick={() => setDrawing(true)}
+              >
+                Draw
+              </button>
             ) : null}
           </div>
           <Dialog.Close data-stemcells-media-close="">Close</Dialog.Close>
@@ -158,10 +189,33 @@ export function MediaViewer(props: {
           {neighbours.map((neighbour) => (
             <Ahead key={itemKey(neighbour)} item={neighbour} viewer={viewer} />
           ))}
+          {drawing && draw ? (
+            <DrawOnImage
+              target={draw.target}
+              src={draw.src}
+              onSaved={(next) => {
+                if (key !== null) setEdits((current) => new Map(current).set(key, next));
+                stopDrawing();
+              }}
+              onClose={stopDrawing}
+            />
+          ) : null}
         </Dialog.Popup>
       </Dialog.Portal>
     </Dialog.Root>
   );
+}
+
+/** The item as a kept drawing left it: its new bytes, and the name they were saved under. */
+function withEdit(item: MediaItem, edited: EditedImage): MediaItem {
+  const { file } = edited;
+  return {
+    ...item,
+    src: edited.src,
+    name: file.name,
+    mimeType: file.type,
+    ...(item.edit ? { edit: { ...item.edit, file, name: file.name, mimeType: file.type } } : {}),
+  };
 }
 
 interface ResolvedMedia {
