@@ -60,8 +60,9 @@ export function keepWarm<Props extends object>(
     }
     return stable;
   };
+  // A draft has nothing to show again: the chat it became never stands behind its stage.
   const props =
-    held !== undefined && front.behind(front.props, held.props)
+    held !== undefined && !held.passing && front.behind(front.props, held.props)
       ? held.props
       : settled(held?.props, front.props, handler);
   if (held !== undefined && held.props === props && held.seen === latest) return warm;
