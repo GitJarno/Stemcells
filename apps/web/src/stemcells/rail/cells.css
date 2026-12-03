@@ -679,6 +679,15 @@
   color: var(--sc-dim);
 }
 
+/* T3's machine-load warning, its own look, while a machine strains (Cells.tsx). */
+[data-cells-load] {
+  flex-shrink: 0;
+  padding-block-start: var(--sc-space-xs);
+}
+[data-cells-load]:empty {
+  display: none;
+}
+
 [data-cells-foot] {
   display: flex;
   flex-shrink: 0;

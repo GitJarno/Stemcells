@@ -91,6 +91,7 @@ export class Viewer {
   #pinchIdle = 0;
   #drag: { id: number; x: number; y: number; moved: boolean } | null = null;
   #dragged = false;
+  #covered = false;
 
   constructor(options: { source: MediaElement | null; opener: HTMLElement | null }) {
     this.#source = options.source;
@@ -110,6 +111,14 @@ export class Viewer {
   get #key(): string | null {
     const item = this.#item;
     return item ? itemKey(item) : null;
+  }
+
+  /**
+   * Something sits over the viewer (drawing on its picture): every key is that thing's, and the
+   * app's shortcuts still stand down while the viewer is up.
+   */
+  cover(covered: boolean): void {
+    this.#covered = covered;
   }
 
   /** The viewer has put its picture away (not merely been unmounted). */
@@ -330,8 +339,8 @@ export class Viewer {
 
   /** A key, heard before anything else in the app. */
   hear(event: KeyboardEvent): void {
-    // An open context menu over the picture has the keys.
-    if (isContextMenuOpen() || this.#parts === null) return;
+    // An open context menu over the picture has the keys, as has what covers it.
+    if (isContextMenuOpen() || this.#parts === null || this.#covered) return;
     const showing = this.#item?.type === "video" ? "video" : "image";
     const target = event.target;
     const action = viewerKey(
