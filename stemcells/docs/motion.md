@@ -144,8 +144,11 @@ The chat is where these meet, on both surfaces.
   the scene finishes leaving over it (`ascii/AsciiScene.tsx`, `leaves`). Out
   of sight, held, or under Reduce Motion, nothing waits and nothing moves.
   - The phone's draft hands over to its chat the moment the message is
-    queued, while the chat still draws it from the queue. A draft that waits
-    for its scene opens its chat after the queue has drained, on nothing.
+    queued, while the chat still draws it from the queue (a draft that waits
+    for its scene opens its chat after the queue has drained, on nothing),
+    and its send flies as in any chat. The message carries the time it was
+    sent, not the time the draft opened: the feed enters only a message made
+    in the last 3 s, and only an entering message takes a send.
 - The scene answers and never asks: a tap, a finger resting on it, a flick,
   and a few words as they are written (each `scene.ts`, spells). None is
   announced and none is needed, so the scene never teaches or labels them.

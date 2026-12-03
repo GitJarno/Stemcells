@@ -6,6 +6,7 @@ import { endLaunch, flyingLaunches, launch, takeLaunch } from "./launch";
 const fields = {
   threadKey: "env:thread",
   draftKey: "env:thread",
+  fields: ["env:thread"],
   text: "Hello",
   look: null,
   pictures: [],

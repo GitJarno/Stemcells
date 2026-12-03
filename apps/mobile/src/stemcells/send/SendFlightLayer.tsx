@@ -129,7 +129,7 @@ function Flight(props: { readonly launch: Launch; readonly feed: FeedScroll }) {
   // The composer clears a moment after Send; a send no message takes leaves where it stands.
   const draft = useComposerDraft(launch.draftKey);
   const cleared = draft.text.trim() === "" && draft.attachments.length === 0;
-  const { draftKey, id } = launch;
+  const { fields, id } = launch;
   const key = String(id);
   const words = targets.words;
   const tiles = targets.pictures;
@@ -145,10 +145,10 @@ function Flight(props: { readonly launch: Launch; readonly feed: FeedScroll }) {
   const slide = useSharedValue({ x: 0, y: 0, at: 0 });
   const fieldBack = useSharedValue(false);
   const finished = useSharedValue(false);
-  const showField = () => hideField(draftKey, id, false);
+  const showField = () => hideField(fields, id, false);
   const onStood = () => stood(id);
   const done = () => {
-    hideField(draftKey, id, false);
+    hideField(fields, id, false);
     endLaunch(id);
     forgetTargets(id);
     runOnUI(() => {
@@ -161,7 +161,7 @@ function Flight(props: { readonly launch: Launch; readonly feed: FeedScroll }) {
   // A flight outlives its view being drawn again (its clock is global); a chat left mid-flight
   // gives its field back, and the flight ends when the chat shows again.
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Gives the composer's field back when this view goes.
-  useEffect(() => () => hideField(draftKey, id, false), [draftKey, id]);
+  useEffect(() => () => hideField(fields, id, false), [fields, id]);
 
   useFrameCallback((info) => {
     "worklet";

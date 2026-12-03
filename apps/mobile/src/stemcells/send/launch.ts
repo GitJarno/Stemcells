@@ -15,6 +15,11 @@ export interface Launch {
   readonly id: number;
   readonly threadKey: string;
   readonly draftKey: string;
+  /**
+   * The drafts whose field the ghost stands on: the one sent from, and from a new chat its chat's
+   * too, whose composer the new chat's becomes as it hands over.
+   */
+  readonly fields: ReadonlyArray<string>;
   readonly text: string;
   /** The typed words' type, or null for a send of pictures alone. */
   readonly look: TypedLook | null;

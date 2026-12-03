@@ -701,7 +701,9 @@ export function NewTaskDraftScreen(props: {
       return null;
     }
 
-    const message = flow.buildPendingTaskMessage(creationMetadata, {
+    // Stemcells: the message carries the time it was sent, not the time the draft opened.
+    const sentAt = { ...creationMetadata, createdAt: new Date().toISOString() };
+    const message = flow.buildPendingTaskMessage(sentAt, {
       currentCheckoutBranch: queuesInsteadOfStarting ? null : flow.currentCheckoutBranchName,
     });
     if (!message) {
