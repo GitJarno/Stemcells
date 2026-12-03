@@ -105,7 +105,11 @@ The chat is where these meet, on both surfaces.
     message to the top with, and the list's holding of its rows in place: the
     spacer is padding React lays a commit after the rows it measures, and the
     holding moved a short chat a frame and back as a reply's rows measured
-    in. A chat taller than its screen keeps both, as upstream's.
+    in. A chat taller than its screen keeps the spacer, and holds its rows
+    only once the person scrolls back from its end: while it follows its end,
+    the end is what holds still. The holding took a reply's new row at its
+    kind's average size, often a whole reply, and scrolled to that end for a
+    frame before the row measured, a few hundred points off.
   - The Mac: the timeline has always laid out from its top.
 - The send flies (`motion/sendFlight.ts`). What the person typed stands
   where it was typed from the tap, so the field never blinks, while the
@@ -166,13 +170,13 @@ The chat is where these meet, on both surfaces.
 
 Phone:
 
-- A chat that follows its end jumps as a turn ends. A row above the reply
-  goes as the turn settles, so the reply moves up an index; the list
-  measures the two rows that change in separate frames, its height swings
-  by up to a row (+72, -73, +45, -42 pt over about 400 ms, measured), and
-  the end follow tracks each swing. Content placed at the top doesn't move.
-  The feed's rows are upstream's (`ThreadFeed.tsx`) and the measuring is
-  LegendList's, so a fix lands there or waits for an extension point.
+- A chat that follows its end can still step as a turn ends. A row above
+  the reply goes as the turn settles, so the reply moves up an index; the
+  list measures the two rows that change in separate frames, and the end
+  follow tracks each (measured: 8 pt up, then 38 pt down over 0.5 s).
+  Content placed at the top doesn't move. The feed's rows are upstream's
+  (`ThreadFeed.tsx`) and the measuring is LegendList's, so a fix lands
+  there or waits for an extension point.
 - A send in a long chat scrolls to the end on UIKit's own animated scroll,
   not on `move`: `features/threads/ThreadDetailScreen.tsx:1389`, `:1466`
   (upstream's).
