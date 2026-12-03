@@ -1,7 +1,7 @@
 // The phone's pick: Model, Effort and Access on one grid, the agents' marks in a gutter and
-// every choice a track or, for effort, a tuner beside it, applied at once; a wide sheet sets Model
-// beside the rest. T3's session (the sheet's provider) reads and writes, and its whole catalog
-// stays one tap away.
+// every choice a track or, for effort, a tuner beside it, applied at once, the starred models'
+// line first; a wide sheet sets Model beside the rest. T3's session (the sheet's provider) reads
+// and writes, favorites too, and its whole catalog stays one tap away.
 import { useAtomValue } from "@effect/atom-react";
 import * as Haptics from "expo-haptics";
 import { useMessages } from "gt-react-native";
@@ -9,6 +9,7 @@ import { type Context, type ReactNode, use, useState } from "react";
 import { Pressable, ScrollView, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { PICK_FAVORITES } from "../../../../../stemcells/words/pick.ts";
 import {
   ANTIGRAVITY_DEFAULT_MODEL,
   AppText,
@@ -33,7 +34,15 @@ import {
   type ThreadSettingsSessionValue,
 } from "../upstream/modelPick";
 import { EffortTuner } from "./EffortTuner";
-import { ACCESS_WORDS, levelLabel, lineup, type LineupEntry, selectedIn } from "./kit";
+import { pickFavorites } from "./favorites";
+import {
+  ACCESS_WORDS,
+  type FavoriteEntry,
+  levelLabel,
+  lineup,
+  type LineupEntry,
+  selectedIn,
+} from "./kit";
 import { ModelTrack } from "./ModelTrack";
 import { PickOffersAccess } from "./pickScope";
 import { useSheetFit } from "./pickSheet";
@@ -95,6 +104,15 @@ export function CellPick(
     ((kinds.get(line.driver ?? "")?.size ?? 0) > 1 ? line.group.providerLabel : null);
   const activeLine = lines.find((line) => line.lit !== null);
   const active = activeLine ? selectedIn(activeLine.entries, activeLine.selectedSlug) : null;
+  const litModel = activeLine?.models.find((model) => model.slug === activeLine.selectedSlug);
+  const favorites = pickFavorites({
+    lines: lines.map((line) => ({ agent: line.group.providerLabel, models: line.models })),
+    favoriteKeys: session.favoriteKeys,
+    loaded: session.favoritesLoaded,
+    lit: litModel ?? null,
+  });
+  const star = favorites.star;
+  const litFavorite = favorites.line.find((chip) => chip.key === litModel?.option.key);
   const provider = session.environmentId
     ? (configs
         .get(session.environmentId)
@@ -121,20 +139,40 @@ export function CellPick(
       title="Model"
       inset
       accessory={
-        <Pressable
-          accessibilityRole="button"
-          hitSlop={8}
-          className="flex-row items-center gap-0.5 active:opacity-60"
-          onPress={() => {
-            fit.whole();
-            setCatalogOpen(true);
-          }}
-        >
-          <AppText textRole="footnote" className="text-foreground-secondary">
-            All models
-          </AppText>
-          <SymbolView name="chevron.right" size={10} tintColorClassName="accent-icon-muted" />
-        </Pressable>
+        <View className="flex-row items-center" style={{ gap: 18 }}>
+          {star ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                star.starred ? PICK_FAVORITES.unstar(star.name) : PICK_FAVORITES.star(star.name)
+              }
+              hitSlop={8}
+              className="active:opacity-60"
+              onPress={() => session.toggleFavorite(star.model.option)}
+            >
+              <SymbolView
+                name={star.starred ? "star.fill" : "star"}
+                size={15}
+                tintColorClassName={star.starred ? "accent-icon" : "accent-icon-muted"}
+                type="monochrome"
+              />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            hitSlop={8}
+            className="flex-row items-center gap-0.5 active:opacity-60"
+            onPress={() => {
+              fit.whole();
+              setCatalogOpen(true);
+            }}
+          >
+            <AppText textRole="footnote" className="text-foreground-secondary">
+              All models
+            </AppText>
+            <SymbolView name="chevron.right" size={10} tintColorClassName="accent-icon-muted" />
+          </Pressable>
+        </View>
       }
     >
       {/* Many agents scroll here; the sheet only fits what shows. */}
@@ -144,6 +182,14 @@ export function CellPick(
         bounces={false}
         showsVerticalScrollIndicator={false}
       >
+        {favorites.line.length > 0 ? (
+          <FavoritesLine
+            chips={favorites.line}
+            lit={litFavorite?.key ?? null}
+            quiet={activeLine !== undefined && litFavorite === undefined}
+            onChoose={choose}
+          />
+        ) : null}
         {lines.map((line) => (
           <ModelLine
             key={line.key}
@@ -235,6 +281,47 @@ function Section(props: {
   );
 }
 
+/** Where a line's mark hangs; a line no pick runs on waits a step back. */
+function Gutter(props: { readonly quiet: boolean; readonly children: ReactNode }) {
+  return (
+    <View
+      className="items-center justify-center"
+      style={{ width: GUTTER, height: 36, opacity: props.quiet ? 0.45 : 1 }}
+    >
+      {props.children}
+    </View>
+  );
+}
+
+/** The starred models, first: a star where an agent's mark hangs, each named with its agent. */
+function FavoritesLine(props: {
+  readonly chips: readonly FavoriteEntry<PickModel>[];
+  readonly lit: string | null;
+  readonly quiet: boolean;
+  readonly onChoose: (option: ModelOption) => void;
+}) {
+  return (
+    <View className="flex-row items-center" style={{ gap: GAP }}>
+      <Gutter quiet={props.quiet}>
+        <SymbolView name="star.fill" size={18} tintColorClassName="accent-icon" type="monochrome" />
+      </Gutter>
+      <ModelTrack
+        options={props.chips.map((chip) => ({
+          value: chip.key,
+          label: chip.label,
+          accessibilityLabel: `${chip.name}, ${chip.agent}`,
+        }))}
+        selected={props.lit ?? NONE}
+        title={PICK_FAVORITES.line}
+        onSelect={(key) => {
+          const chip = props.chips.find((candidate) => candidate.key === key);
+          if (chip) props.onChoose(chip.model.option);
+        }}
+      />
+    </View>
+  );
+}
+
 /** One agent's families as one track, its mark in the gutter; a name or note sits on the track's edge. */
 function ModelLine(props: {
   readonly line: Line;
@@ -252,12 +339,9 @@ function ModelLine(props: {
         </AppText>
       ) : null}
       <View className="flex-row items-center" style={{ gap: GAP }}>
-        <View
-          className="items-center justify-center"
-          style={{ width: GUTTER, height: 36, opacity: props.quiet ? 0.45 : 1 }}
-        >
+        <Gutter quiet={props.quiet}>
           <ProviderIcon provider={line.driver} iconUrl={line.iconUrl} size={20} />
-        </View>
+        </Gutter>
         {line.entries.length > 0 ? (
           <ModelTrack
             options={line.entries.map((entry) => ({
@@ -330,6 +414,8 @@ function linesOf(group: ProviderGroup, selected: string | null) {
       return {
         key: `${group.providerKey}\u0000${backend?.name ?? ""}`,
         group,
+        // Older ones too: the Favorites line may hold one.
+        models,
         entries,
         selectedSlug,
         lit: selectedIn(entries, selectedSlug)?.entry ?? null,
