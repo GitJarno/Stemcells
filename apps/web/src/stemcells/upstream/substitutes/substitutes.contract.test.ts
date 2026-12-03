@@ -1248,7 +1248,8 @@ describe("Stemcells' substitutes for upstream modules", () => {
     delete process.env.VITEST;
     try {
       const plugin = substituteUpstreamModules();
-      expect(plugin.transform).toBeTypeOf("function");
+      // Before GT's compiler, whose own transform is ordered `pre` and reprints the file.
+      expect(plugin.transform).toMatchObject({ order: "pre", handler: expect.any(Function) });
       expect(plugin.transformIndexHtml).toMatchObject({
         order: "post",
         handler: expect.any(Function),

@@ -168,9 +168,9 @@ gate_upstream_web() {
 gate_upstream_server() {
   local skip
   if [ "$(uname)" = Darwin ]; then
-    # AntigravityInstallation's `agy.CMD` case and ClaudeSkills' `PSTACK`
-    # plugin write names that differ only in case, which a Mac's disk folds
-    # into one file; its registry-order case reads a temp path through
+    # AntigravityInstallation's `agy.CMD` case, the Kiro launcher's
+    # `kiro.CMD` probe and ClaudeSkills' `PSTACK` plugin read or write names
+    # that differ only in case, which a Mac's disk folds into one file; its registry-order case reads a temp path through
     # macOS's /var symlink, so the project's path never matches.
     # The port scanner's job-group case, the setup script's syntax-error
     # case and GitVcsDriver's checkpoint pack cases fail on upstream's own
@@ -187,6 +187,7 @@ gate_upstream_server() {
     # plain twin and the vanishing tree at 0ac7c99ef, 2026-11-27; the
     # watcher, its tests and the theme reader are upstream's own, unchanged).
     skip=$(skip_pattern "accepts the agy CLI without a harness sibling" \
+      "opens the Linux and Windows Kiro IDE launchers without ide" \
       "explains that the linux-arm64 runtime needs 4 KiB pages when it aborts on a 16 KiB kernel" \
       "gives a synced namespace to an installed plugin, then the first synced row" \
       "merges plugin enablement and selects installs in native registry order" \

@@ -127,10 +127,16 @@ const substituteOf = new Map(
 const isOurs = (file) => file.startsWith(ourRoot + path.sep);
 
 /**
- * The module `file` tests, without its extension, when `file` is a test.
+ * The module `file` tests, without its extension or platform, when `file` is a test.
  * @param {string} file
  */
-const testOf = (file) => /^(.*)\.test\.[^./]+$/.exec(file)?.[1];
+const testOf = (file) => /^(.*?)(?:\.(?:ios|android|native|web))?\.test\.[^./]+$/.exec(file)?.[1];
+
+/**
+ * A module's path without its extension or platform (`ComposerEditor.ios.tsx`: `ComposerEditor`).
+ * @param {string} file
+ */
+const moduleOf = (file) => file.replace(/(?:\.(?:ios|android|native|web))?\.[^./]+$/, "");
 
 /**
  * The substitute for package `name` imported from `file`, when `file` is upstream's. Metro caches
@@ -184,7 +190,7 @@ function substituteUpstreamModules() {
       const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
       if (resolved === null || resolved.external) return resolved;
       // Upstream's test of a module tests upstream's module.
-      if (testOf(importer) === resolved.id.replace(/\.[^./]+$/, "")) return resolved;
+      if (testOf(importer) === moduleOf(resolved.id)) return resolved;
       return substituteOf.get(resolved.id) ?? resolved;
     },
   };

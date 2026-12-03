@@ -28,6 +28,37 @@ export * from "../../../features/threads/ThreadComposer";
 
 /** Above the composer's box, a short reach, mostly clear, into what stacks on it. */
 const OVER = 24;
+
+/** The flight lands with the message it carried, or goes back when none was sent. */
+async function landedOrCancelled<T>(
+  launched: { readonly cancel: () => void } | null,
+  send: () => Promise<T | null>,
+): Promise<T | null> {
+  let sent: T | null = null;
+  try {
+    sent = await send();
+    return sent;
+  } finally {
+    if (sent === null) launched?.cancel();
+  }
+}
+
+/** Sends with a carried Cell attached: it leaves again unless the message went, else is spent. */
+async function withCellAttached<T>(
+  send: () => Promise<T | null>,
+  attach: () => (() => void) | null,
+  spend: () => void,
+): Promise<T | null> {
+  const detach = attach();
+  let sent: T | null = null;
+  try {
+    sent = await send();
+    return sent;
+  } finally {
+    if (sent === null) detach?.();
+    else if (detach !== null) spend();
+  }
+}
 /** From there, fading in to whole by about the middle of the composer's field. */
 const FADE = 48;
 
@@ -76,18 +107,12 @@ export const ThreadComposer: typeof Upstream.ThreadComposer = (props) => {
         const sent = await sendThroughPlan({
           ...door,
           able: door.able && itsOwn,
-          send: async () => {
-            const detach = from === null ? null : attachCell(door.key, from);
-            let went = false;
-            try {
-              const sent = await props.onSendMessage(followUp, stillSendable);
-              went = sent !== null;
-              return sent;
-            } finally {
-              if (!went) detach?.();
-              else if (detach !== null) carry(chat, null);
-            }
-          },
+          send: () =>
+            withCellAttached(
+              () => props.onSendMessage(followUp, stillSendable),
+              () => (from === null ? null : attachCell(door.key, from)),
+              () => carry(chat, null),
+            ),
         });
         if (sent !== null) clearDictated(door.key);
         return sent;
@@ -96,14 +121,7 @@ export const ThreadComposer: typeof Upstream.ThreadComposer = (props) => {
     const launched = fly();
     // The ghost stands on the words before the send clears them (a frame or so).
     await launched?.ready;
-    try {
-      const sent = await sendMessage(followUp, stillSendable);
-      if (sent === null) launched?.cancel();
-      return sent;
-    } catch (error) {
-      launched?.cancel();
-      throw error;
-    }
+    return landedOrCancelled(launched, () => sendMessage(followUp, stillSendable));
   };
   const onChangeDraftMessage: typeof props.onChangeDraftMessage = !plans
     ? props.onChangeDraftMessage

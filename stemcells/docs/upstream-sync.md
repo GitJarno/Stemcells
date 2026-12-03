@@ -408,7 +408,11 @@ limit holds it until the limit lifts.
   strings. Every word-table entry was anchored on `gt("…")`, so all of
   them broke at once and Metro's config stopped loading, which surfaced
   first as knip's 72 "unused files". `cellWords.ts` now reads the new
-  forms (renamed imports too) and keys by GT's `hashContent`. The lockfile
+  forms (renamed imports too) and keys by GT's `hashContent`. GT's compiler
+  now reprints each file in a transform ordered `pre`, which Vite runs
+  before any unordered transform, our `enforce: "pre"` plugin included: the
+  word table met reprinted code and the build failed while every test
+  passed. Our transform is ordered `pre` too, and listed first. The lockfile
   generator fails under Node 26.13.1 inside the `.pnpmfile` hook ("Broken
   pipe"); run `--regenerate` with the Node on the default PATH, and never
   `--fix-lockfile`, which bumps unrelated packages. Upstream's docs site

@@ -248,7 +248,8 @@ export function substituteUpstreamModules(): Plugin {
     ...(naming === null
       ? {}
       : {
-          transform: naming.transform,
+          // GT's compiler reprints each file in a `pre`-ordered transform; ours reads it first.
+          transform: { order: "pre", handler: naming.transform },
           // Last, after vite.config.ts's bootstrap title stamps upstream's name into <title>.
           transformIndexHtml: { order: "post", handler: naming.transformIndexHtml },
           generateBundle: naming.generateBundle,
