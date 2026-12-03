@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import manifest from "../../../../server/src/provider/model-manifest.json";
-import { everyVersion, lineup, pickName, selectedIn } from "../models/lineup";
+import { everyVersion, favoritesLine, lineup, pickName, selectedIn } from "../models/lineup";
 
 // The pick's rule (`stemcells/models/lineup.ts`) over upstream's own model manifest.
 
@@ -102,6 +102,43 @@ describe("lineup", () => {
       "Haiku 5.5",
       "Haiku 4.5",
     ]);
+  });
+});
+
+describe("favoritesLine", () => {
+  // Every model two agents offer, keyed as the server keeps a favorite: agent and slug.
+  const offered = [
+    ...modelsOf("claudeAgent").map((model) => ({
+      key: `claudeAgent:${model.slug}`,
+      agent: "Claude",
+      model,
+    })),
+    ...modelsOf("codex").map((model) => ({ key: `codex:${model.slug}`, agent: "Codex", model })),
+  ];
+
+  it("lines the starred models up in the order starred, each named with its agent", () => {
+    const line = favoritesLine(
+      ["codex:gpt-6.1-sol", "claudeAgent:claude-opus-4-8", "claudeAgent:claude-opus-5-5"],
+      offered,
+    );
+    expect(line.map((entry) => [entry.label, entry.model.slug])).toEqual([
+      ["Sol 6.1 · Codex", "gpt-6.1-sol"],
+      ["Opus 4.8 · Claude", "claude-opus-4-8"],
+      ["Opus 5.5 · Claude", "claude-opus-5-5"],
+    ]);
+  });
+
+  it("leaves off a favorite no agent offers any more", () => {
+    const line = favoritesLine(
+      ["claudeAgent:claude-opus-3", "cursor:claude-opus-5-5", "codex:gpt-6-luna"],
+      offered,
+    );
+    expect(line.map((entry) => entry.label)).toEqual(["Luna 6 · Codex"]);
+  });
+
+  it("has no line with nothing starred, or nothing starred offered", () => {
+    expect(favoritesLine([], offered)).toEqual([]);
+    expect(favoritesLine(["claudeAgent:claude-opus-3"], offered)).toEqual([]);
   });
 });
 
