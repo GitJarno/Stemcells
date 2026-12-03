@@ -7,7 +7,10 @@ import { feedScrollRef } from "../../send/feedScrollRef";
 
 export * from "@legendapp/list/keyboard";
 
-export const KeyboardAwareLegendList: typeof PackageList = (props) => (
+// Upstream anchors a chat's first message at the top with a spacer below it; ours is there
+// already. The spacer lands a commit after the rows it pads, and the end follow between them
+// moves the message as a row under it grows.
+export const KeyboardAwareLegendList: typeof PackageList = ({ anchoredEndSpace: _, ...props }) => (
   <PackageList
     {...props}
     alignItemsAtEnd={false}

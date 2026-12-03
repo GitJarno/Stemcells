@@ -1090,6 +1090,16 @@ describe("the phone's substitutes for upstream modules", () => {
     expect(list?.props).toMatchObject({ alignItemsAtEnd: false, data: [] });
   });
 
+  it("a chat's first message stands at the top by the list's layout, with no spacer under it", async () => {
+    const { KeyboardAwareLegendList } = await import("./legendapp-list-keyboard");
+    const list = KeyboardAwareLegendList({
+      anchoredEndSpace: { anchorIndex: 0, anchorOffset: 16 },
+      data: [],
+      renderItem: () => null,
+    });
+    expect(list?.props).not.toHaveProperty("anchoredEndSpace");
+  });
+
   it("the feed hands its scroll view on to upstream's own ref, the same ref every render", async () => {
     const { KeyboardAwareLegendList } = await import("./legendapp-list-keyboard");
     const own = vi.fn();

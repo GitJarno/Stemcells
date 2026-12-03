@@ -98,9 +98,12 @@ The chat is where these meet, on both surfaces.
   Duo, the full-screen chat. Once its content is taller than the screen it
   follows its end: content grows downward until it reaches the composer,
   and from then on the view follows it, with no switch between the two.
-  - The phone: upstream's feed asks its list to hold a short chat at its end;
-    a substitute turns that off for every chat
-    (`upstream/substitutes/legendapp-list-keyboard.tsx`).
+  - The phone: upstream's feed asks its list to hold a short chat at its end,
+    and pins a chat's first message to the top with a spacer under it; a
+    substitute turns both off for every chat
+    (`upstream/substitutes/legendapp-list-keyboard.tsx`). The spacer is
+    padding React lays a commit after the rows it measures, so the end follow
+    between the two moved the message as a row under it changed height.
   - The Mac: the timeline has always laid out from its top.
 - The send flies (`motion/sendFlight.ts`). What the person typed stands
   where it was typed from the tap, so the field never blinks, while the
