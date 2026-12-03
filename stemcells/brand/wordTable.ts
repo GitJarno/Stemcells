@@ -3,7 +3,7 @@
  * each entry held to its file; a thread only where ours differs or the words aren't a message, as
  * every message says Cell by rule (`cellWords.ts`). Only builds and tests read this file.
  */
-import { SLEEP, WAKE } from "../words/awake.ts";
+import { ALL_CHATS, SLEEP, WAKE } from "../words/awake.ts";
 import { CASUAL_CHAT } from "../words/casualChat.ts";
 import { CELL, FLYING } from "../words/cells.ts";
 import { COPY_CELL } from "../words/copyCell.ts";
@@ -45,6 +45,8 @@ const CHAT = "apps/web/src/components/chat";
 const OPENS_AGENT = "agent's thread";
 /** A new chat's headline asks what to do, not what to build: a Cell does more than build. */
 const NEW_CHAT_VERB = "do";
+/** On the Mac our column stands in for upstream's sidebar, which shows only once its foot opens it. */
+const IN_ALL_CHATS = `Applies to ${ALL_CHATS}.`;
 
 export const WORD_TABLE: ReadonlyArray<Swap> = [
   // The phone.
@@ -184,6 +186,24 @@ export const WORD_TABLE: ReadonlyArray<Swap> = [
   ...inFile(
     "apps/web/src/components/NoProjectsHero.tsx",
     whole("Start without a project", CASUAL_CHAT.start),
+  ),
+  // Settings that arrange upstream's sidebar say where it is.
+  ...inFile(
+    "apps/web/src/components/settings/SidebarRowLayoutRow.tsx",
+    within("thread cards show, and where.`}", "and where.", `and where. ${IN_ALL_CHATS}`),
+  ),
+  ...inFile(
+    "apps/web/src/components/settings/LabsSettingsPanel.tsx",
+    within(
+      "Snoozed and Settled stay below the folders.`}",
+      "below the folders.",
+      `below the folders. ${IN_ALL_CHATS}`,
+    ),
+    within(
+      "sidebar thread card in Appearance.`}",
+      "in Appearance.",
+      `in Appearance. ${IN_ALL_CHATS}`,
+    ),
   ),
   ...inFile(
     "apps/web/src/components/threadActionMenu.logic.ts",

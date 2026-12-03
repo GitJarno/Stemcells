@@ -281,8 +281,10 @@ Favorites, a legacy fold, an effort column, Permissions in a menu inside
 it; on the phone a full-screen list with Options under it, each pushing a page, and a Save. Ours is
 one surface of three sections, Model, Effort and Access, on one grid alike on both: agents' marks
 hang in a gutter, each agent's families are one segmented track, the effort another with its
-switches on its caption's line, Access a third. The rule that turns a catalogue into lines is
-`apps/web/src/stemcells/models/lineup.ts`, shared with the phone.
+switches on its caption's line, Access a third. T3's favorites, kept in the server's settings,
+stand first as a line of their own under a star, each named with its agent, and the Model
+caption's star stars the lit model, through T3's own toggle on both. The rule that turns a
+catalogue into lines is `apps/web/src/stemcells/models/lineup.ts`, shared with the phone.
 
 - **The Mac: substitutes, no seam.** `ModelPickerContent` draws the lines
   with its props (`PickLineup.tsx`); `ComposerModelEffort`'s column and
@@ -305,7 +307,7 @@ switches on its caption's line, Access a third. The rule that turns a catalogue 
 
 Upstream's tests of the list, the column and the footer menu pin their
 shapes; those cases are on `stemcells/upstream-skips.txt`, and
-`stemcells/upstream/modelPick.browser.test.tsx` pins ours.
+`stemcells/upstream/modelPick.browser.test.tsx` and `pickFavorites.browser.test.tsx` pin ours.
 
 To offer upstream: a compact mode of its picker that lists families and
 folds effort baked into names, with no tabs.
