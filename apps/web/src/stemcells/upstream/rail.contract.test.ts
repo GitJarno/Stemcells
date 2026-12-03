@@ -7,6 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import appSidebarLayout from "../../components/AppSidebarLayout.tsx?raw";
 import sidebarChrome from "../../components/sidebar/SidebarChrome.tsx?raw";
+import hostPressureWarning from "../../components/sidebar/SidebarHostPressureWarning.tsx?raw";
 import sidebar from "../../components/ui/sidebar.tsx?raw";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 
@@ -54,6 +55,19 @@ describe("upstream's sidebar, as rail.css reads it", () => {
   it("is hidden and shown by its toggle shortcut and button, which stay upstream's", () => {
     expect(appSidebarLayout).toContain('"sidebar.toggle"');
     expect(appSidebarLayout).toMatch(/toggleSidebar\(\);/);
+  });
+});
+
+describe("T3's machine-load warning, as the column's foot and rail.css read it", () => {
+  it("draws nothing while no machine strains, so its place in the foot folds away", () => {
+    expect(hostPressureWarning).toContain("if (strained.length === 0) return null;");
+  });
+
+  it("marks its button, whose words and dismiss the rail hides, leaving its glyph", () => {
+    expect(hostPressureWarning).toMatch(/data-host-pressure=\{/);
+    expect(hostPressureWarning).toMatch(
+      /<TriangleAlertIcon \/>\s*<span className="[^"]*">\{pillTitle\}<\/span>\s*<\/SharedTooltipTrigger>\s*(?:\{\/\*[\s\S]*?\*\/\}\s*)?<span className="absolute/,
+    );
   });
 });
 

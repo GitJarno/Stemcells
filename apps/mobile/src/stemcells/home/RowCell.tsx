@@ -40,6 +40,7 @@ import {
 import {
   ENVIRONMENT_MACHINE_SYMBOLS,
   type EnvironmentMachineKind,
+  useDefaultRowLayout,
   useHomeSidebar,
 } from "../upstream/home";
 import { relativeTime } from "../upstream/needs";
@@ -125,7 +126,8 @@ export function useShelfHeadersShown(): boolean {
 
 /**
  * A card row's content with its Cell beside it, and its machine and pull request in its bottom
- * right. In the iPad's and the unfolded Duo's sidebar, T3's row stays, but on Awake it is ours.
+ * right while its lines are ours: rows the person arranged show their own. In the iPad's and the
+ * unfolded Duo's sidebar, T3's row stays, but on Awake it is ours.
  */
 export function CellBesideRow(props: {
   readonly thread: EnvironmentThreadShell;
@@ -135,6 +137,7 @@ export function CellBesideRow(props: {
 }) {
   const aski = useIsAskiChat(props.thread.id);
   const awake = awakeRows(use(HomeStageContext));
+  const marked = useDefaultRowLayout();
   if (awake) return <AwakeRow thread={props.thread}>{props.children}</AwakeRow>;
   if (props.sidebar) return props.children;
   const { pr, pullRequestAction } = props.marks;
@@ -154,30 +157,32 @@ export function CellBesideRow(props: {
       </View>
       <View className="min-w-0 flex-1">
         {props.children}
-        <View className="absolute bottom-0.5 right-0 flex-row items-center gap-1.5">
-          {machine ? (
-            <SymbolView
-              accessibilityLabel={props.marks.environmentLabel ?? undefined}
-              name={ENVIRONMENT_MACHINE_SYMBOLS[machine]}
-              size={MARK}
-              tintColorClassName="accent-icon-muted"
-              type="monochrome"
-            />
-          ) : null}
-          {pr ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={pullRequestAction?.label}
-              hitSlop={10}
-              onPress={pullRequestAction?.onPress}
-              // The row's long-press menu must not also open the pull request on release.
-              onLongPress={() => undefined}
-              style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
-            >
-              <SymbolView name={glyphOf(pr)} size={MARK} tintColorClassName={tintOf(pr)} />
-            </Pressable>
-          ) : null}
-        </View>
+        {marked ? (
+          <View className="absolute bottom-0.5 right-0 flex-row items-center gap-1.5">
+            {machine ? (
+              <SymbolView
+                accessibilityLabel={props.marks.environmentLabel ?? undefined}
+                name={ENVIRONMENT_MACHINE_SYMBOLS[machine]}
+                size={MARK}
+                tintColorClassName="accent-icon-muted"
+                type="monochrome"
+              />
+            ) : null}
+            {pr ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={pullRequestAction?.label}
+                hitSlop={10}
+                onPress={pullRequestAction?.onPress}
+                // The row's long-press menu must not also open the pull request on release.
+                onLongPress={() => undefined}
+                style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
+              >
+                <SymbolView name={glyphOf(pr)} size={MARK} tintColorClassName={tintOf(pr)} />
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
       </View>
       <Arrival thread={props.thread} fill={AWAKE_FILL} />
     </View>
@@ -332,7 +337,9 @@ interface RowLines {
 
 /**
  * A card's lines: the row hands T3's (`ThreadRowLines`, as it draws them) to `lines`, which
- * hands back ours beside a Cell (`CardLines`), and elsewhere T3's, a failure in the disk's words.
+ * hands back ours beside a Cell (`CardLines`), and otherwise T3's, a failure in the disk's words.
+ * Awake's rows are one line of ours; elsewhere a layout the person arranged (Thread rows) shows
+ * as arranged.
  */
 export function useCardLines(props: {
   readonly card: boolean;
@@ -342,7 +349,8 @@ export function useCardLines(props: {
   readonly project: EnvironmentProject | null;
 }) {
   const awake = awakeRows(use(HomeStageContext));
-  const beside = props.card && (!props.sidebar || awake);
+  const shipped = useDefaultRowLayout();
+  const beside = props.card && (awake || (!props.sidebar && shipped));
   const { thread, project } = props;
   const failure: Failure = {
     failed: props.status === "failed",

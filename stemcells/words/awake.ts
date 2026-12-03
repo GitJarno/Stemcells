@@ -9,6 +9,9 @@ export const STAGE_WORDS = { needs: "Input", awake: "Awake", asleep: "Asleep" } 
 /** The search's button beside the stages. */
 export const SEARCH_CELLS = "Search Cells";
 
+/** The Mac column's foot button that opens upstream's list in its place: every chat, by its project. */
+export const ALL_CHATS = "All chats, by project";
+
 /** What an awake row's status icon says, to one who can't see it. */
 export const STATUS_WORDS = {
   working: FLYING,
@@ -51,6 +54,8 @@ export const CELL_MENU_WORDS = {
   rename: "Rename",
   pin: "Pin",
   unpin: "Unpin",
+  /** As the phone's row menu and handoff sheet say it. */
+  continue: "Continue on another machine",
 } as const;
 
 export const EMPTY_WORDS = {
@@ -61,3 +66,6 @@ export const EMPTY_WORDS = {
 
 /** A timed sleep's row, in place of its time: when it wakes. */
 export const wakesWords = (when: string) => `Wakes ${when}`;
+
+/** How many of a project's Cells are awake, where a new Cell's project is chosen: "2 awake". */
+export const awakeCount = (count: number) => `${count} awake`;

@@ -23,9 +23,10 @@ describe("the viewer's keys", () => {
     expect(viewerKey(press("w", { metaKey: true }), "image")).toBe("close");
   });
 
-  it("plays a video on Space, and puts a picture away (Quick Look)", () => {
+  it("plays a video on Space and puts a picture away (Quick Look), unless a control has focus", () => {
     expect(viewerKey(press(" "), "video")).toBe("play");
     expect(viewerKey(press(" "), "image")).toBe("close");
+    expect(viewerKey(press(" ", { onControl: true }), "image")).toBe("pass");
   });
 
   it("zooms a picture from the keyboard, and leaves Enter to a focused control", () => {

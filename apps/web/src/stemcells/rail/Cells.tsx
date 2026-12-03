@@ -61,6 +61,7 @@ import {
   isElectron,
   openAddProject,
   openSearch,
+  SidebarHostPressureWarning,
   SidebarUpdatePill,
   useRailProjects,
   useShortcutLabel,
@@ -80,6 +81,7 @@ import {
 } from "../upstream/ui";
 import {
   ACTIVITY_WORDS,
+  ALL_CHATS,
   EMPTY_WORDS,
   SLEEP,
   STAGE_WORDS,
@@ -360,6 +362,10 @@ export function Cells() {
           standings={cells === null ? NO_STANDINGS : standingsOf(cells, shelves.asleep)}
           environmentId={environmentId}
         />
+        {/* T3's memory and overload warning; low disk is the Machines capsule's. */}
+        <div data-cells-load="">
+          <SidebarHostPressureWarning />
+        </div>
         <UpdateBanner />
         <div data-cells-foot="">
           {/* Beside the banner the pill would say the same updates twice. */}
@@ -379,7 +385,7 @@ export function Cells() {
             <ChartNoAxesColumnIcon />
           </RailButton>
           <span data-cells-foot-gap="" />
-          <RailButton label="All chats, by project" onClick={() => setWidth("list")}>
+          <RailButton label={ALL_CHATS} onClick={() => setWidth("list")}>
             <ListIcon />
           </RailButton>
           <RailButton label="Narrow the column" onClick={() => setWidth("rail")}>

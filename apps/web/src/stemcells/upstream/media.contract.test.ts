@@ -1,9 +1,9 @@
 // @effect-diagnostics nodeBuiltinImport:off - reads upstream's markup on disk.
 /**
  * What the media viewer relies on in upstream: every thumbnail opens through
- * `openExpandedImagePreview`'s atom; a chat's timeline holds its pictures, videos and embedded
- * media; and an item built from the timeline names the thumbnail's file, so a click finds its
- * place in the reel. If one fails after a sync, `media.ts` follows upstream's new shape.
+ * `openExpandedImagePreview`'s atom; a chat's timeline holds its media, and an item built from it
+ * names the thumbnail's file; a composer picture carries what drawing on it saves through. If one
+ * fails after a sync, `media.ts` follows upstream's new shape.
  */
 import * as NodeFS from "node:fs";
 
@@ -17,7 +17,10 @@ import {
   openExpandedImagePreview,
 } from "../../components/chat/ExpandedImageDialog";
 import { assetMediaActionsSource } from "../../components/chat/ChatMarkdownMedia";
-import { buildAttachmentVideoPreview } from "../../components/chat/ExpandedImagePreview";
+import {
+  buildAttachmentVideoPreview,
+  buildExpandedImagePreview,
+} from "../../components/chat/ExpandedImagePreview";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { chatReel, itemKey, reelAround, sameItem } from "../media/reel";
 import {
@@ -156,6 +159,28 @@ describe("opening a picture", () => {
     expect(appAtomRegistry.get(expandedImagePreviewAtom)).not.toBeNull();
     closeOpenedMedia("env:thread-1");
     expect(appAtomRegistry.get(expandedImagePreviewAtom)).toBeNull();
+  });
+});
+
+describe("drawing on a picture", () => {
+  it("is offered on a composer picture with its file, and keeps the drawing under the picture's id", async () => {
+    const file = new File(["png"], "shot.png", { type: "image/png" });
+    const composerPicture = { ...picture("draft-1", "shot.png", "blob:draft-1"), file };
+    const saved: string[] = [];
+    const preview = buildExpandedImagePreview(
+      [composerPicture] as unknown as Parameters<typeof buildExpandedImagePreview>[0],
+      "draft-1",
+      undefined,
+      async (id, drawn) => {
+        saved.push(id);
+        return { src: "blob:drawn", file: drawn };
+      },
+    );
+    const item = preview?.images[0];
+    expect(item?.edit).toMatchObject({ file, name: "shot.png", mimeType: "image/png" });
+    const drawn = new File(["drawn"], "shot.png", { type: "image/png" });
+    await expect(item?.edit?.save(drawn)).resolves.toEqual({ src: "blob:drawn", file: drawn });
+    expect(saved).toEqual(["draft-1"]);
   });
 });
 

@@ -9,7 +9,13 @@ import {
 import { useLayoutEffect } from "react";
 
 import { openNewCellPane } from "../tabs/commands";
-import { isElectron, openSearch, SidebarUpdatePill, useShortcutLabel } from "../upstream/rail";
+import {
+  isElectron,
+  openSearch,
+  SidebarHostPressureWarning,
+  SidebarUpdatePill,
+  useShortcutLabel,
+} from "../upstream/rail";
 import { useNavigateToMainApp } from "../upstream/settings";
 import { cn, useSidebar } from "../upstream/ui";
 import { useColumnStore } from "./column";
@@ -24,8 +30,8 @@ import "./rail.css";
 
 /**
  * The left column at its smallest: search and a new Cell, a badge for each
- * project with a chat, and the foot (update, settings, usage, machines, plans). It
- * stands in upstream's sidebar, which takes the rail's width while it shows
+ * project with a chat, and the foot (T3's machine-load warning, update, settings, usage,
+ * machines, plans). It stands in upstream's sidebar, which takes the rail's width while it shows
  * (rail.css); upstream's toggle hides and shows it as it does the wide one.
  */
 export function Rail() {
@@ -67,6 +73,9 @@ export function Rail() {
       </RailButton>
       <RailProjects />
       <div data-stemcells-rail-foot="">
+        <div data-stemcells-rail-load="">
+          <SidebarHostPressureWarning />
+        </div>
         <ul data-stemcells-rail-update="">
           <SidebarUpdatePill />
         </ul>

@@ -4,6 +4,7 @@ import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
+import * as UpstreamHostPressureDismissals from "@t3tools/client-runtime/host-pressure-dismissals";
 import * as UpstreamSubagentDisplay from "@t3tools/client-runtime/state/subagent-display";
 import * as UpstreamSubagentRuntime from "@t3tools/client-runtime/state/subagentRuntime";
 import * as UpstreamThreadExecution from "@t3tools/client-runtime/state/thread-execution";
@@ -20,6 +21,7 @@ import { describe, expect, expectTypeOf, it, vi } from "vite-plus/test";
 
 import phoneTestConfig from "../../../../vite.config";
 import * as OurFavicon from "./favicon";
+import * as OurHostPressureDismissals from "./hostPressureDismissals";
 import * as OurSubagentDisplay from "./subagentDisplay";
 import * as OurSubagentRuntime from "./subagentRuntime";
 import { PACKAGES, SUBSTITUTES } from "./substitutes.cjs";
@@ -396,6 +398,27 @@ const CASES: Readonly<Record<string, Case>> = {
       ],
     },
   },
+  "apps/mobile/src/features/home/thread-undo-notice.ts": {
+    exports: view("apps/mobile/src/features/home/thread-undo-notice.ts", "thread-undo-notice.ts"),
+    importers: {
+      "apps/mobile/src/features/home/ThreadUndoNotice.tsx": [
+        "./thread-undo-notice",
+        ["useThreadUndoNotice"],
+      ],
+    },
+  },
+  "packages/client-runtime/src/hostPressureDismissals.ts": {
+    exports: [
+      Object.keys(UpstreamHostPressureDismissals),
+      Object.keys(OurHostPressureDismissals satisfies typeof UpstreamHostPressureDismissals),
+    ],
+    importers: {
+      "apps/mobile/src/features/home/HostPressurePill.tsx": [
+        "@t3tools/client-runtime/host-pressure-dismissals",
+        ["shownHostPressureKinds"],
+      ],
+    },
+  },
   "apps/mobile/src/features/home/workspace-connection-status.ts": {
     exports: view(
       "apps/mobile/src/features/home/workspace-connection-status.ts",
@@ -584,6 +607,19 @@ const CASES: Readonly<Record<string, Case>> = {
       "apps/mobile/src/features/threads/ThreadScreenHost.tsx": [
         "./ThreadDetailScreen",
         ["ThreadDetailScreen"],
+      ],
+    },
+  },
+  "apps/mobile/src/features/threads/NewTaskRouteScreen.tsx": {
+    exports: view(
+      "apps/mobile/src/features/threads/NewTaskRouteScreen.tsx",
+      "NewTaskRouteScreen.tsx",
+    ),
+    importers: {
+      // The new chat's project list, a screen of the stack.
+      "apps/mobile/src/Stack.tsx": [
+        "./features/threads/NewTaskRouteScreen",
+        ["NewTaskRouteScreen"],
       ],
     },
   },
@@ -910,6 +946,9 @@ describe("the phone's substitutes for upstream modules", () => {
     expectTypeOf<typeof import("./ThreadDetailScreen")>().toEqualTypeOf<
       typeof import("../../../features/threads/ThreadDetailScreen")
     >();
+    expectTypeOf<typeof import("./NewTaskRouteScreen")>().toEqualTypeOf<
+      typeof import("../../../features/threads/NewTaskRouteScreen")
+    >();
     expectTypeOf<typeof import("./SelectableMarkdownText")>().toEqualTypeOf<
       typeof import("../../../native/SelectableMarkdownText")
     >();
@@ -930,6 +969,9 @@ describe("the phone's substitutes for upstream modules", () => {
     >();
     expectTypeOf<typeof import("./ThreadUndoNotice")>().toEqualTypeOf<
       typeof import("../../../features/home/ThreadUndoNotice")
+    >();
+    expectTypeOf<typeof import("./thread-undo-notice")>().toEqualTypeOf<
+      typeof import("../../../features/home/thread-undo-notice")
     >();
     expectTypeOf<typeof import("./WorkspaceConnectionTitle")>().toEqualTypeOf<
       typeof import("../../../features/home/WorkspaceConnectionTitle")
