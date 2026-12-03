@@ -1,7 +1,7 @@
 // What the phone's home takes from upstream's: its tabs, how it opens a chat and comes back, its
 // column, whether it stands in the workspace, the inset its list rests under, the header's items,
 // the machines and projects in view, the older settled chats the servers keep, where the phone
-// keeps its picks, and when a row starts to leave. Where its foot stands: `overSearch.ts`.
+// keeps its picks, when a row leaves, and its rows' layout. Where its foot stands: `overSearch.ts`.
 
 import { useAtomValue } from "@effect/atom-react";
 import { createContext, use } from "react";
@@ -12,10 +12,12 @@ import { useBarInset } from "../../components/ui/useBarInset";
 import { useAdaptiveWorkspaceLayout } from "../../features/layout/adaptive-workspace-context";
 import { useWorkspaceTabs } from "../../features/layout/workspace/WorkspaceTabsContext";
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
+import { useThreadRowLayout } from "../../features/threads/thread-row-layout";
 import { isDuoDevice } from "../../lib/device-type";
 import { useDeviceType } from "../../native/native-layout-metrics";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
+import { isDefaultRowLayout } from "./rowLayout";
 
 export type { EnvironmentMachineKind } from "@t3tools/contracts";
 
@@ -38,6 +40,11 @@ export { useProjects } from "../../state/entities";
 export { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
 export { useHomeListOptions } from "../../features/home/home-list-options";
 export { registerThreadDismissal } from "../../features/home/thread-dismissal";
+
+/** Whether the phone's rows are laid out as T3 ships them, its "Thread rows" untouched (`rowLayout.ts`). */
+export function useDefaultRowLayout() {
+  return isDefaultRowLayout(useThreadRowLayout());
+}
 
 /** Each environment's kind of machine, where it says. */
 export function useMachineKinds() {
