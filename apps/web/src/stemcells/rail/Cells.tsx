@@ -86,6 +86,7 @@ import {
   WAKE,
   wakesWords,
 } from "../../../../../stemcells/words/awake.ts";
+import { OPENING_MOTION } from "../../../../../stemcells/brand/opening.ts";
 import { clearedWords, STEM_CELL_FACTS } from "../../../../../stemcells/words/inbox.ts";
 import { awakeWithPlanned } from "../../../../../stemcells/aski/planned.ts";
 import { type Arrival, cellsListed, useArrivals, useArrivalsComing } from "./arrivals";
@@ -155,8 +156,9 @@ export function Cells() {
   const shownStage = aim ?? stage;
   const view = useSyncExternalStore(page.subscribe, page.read, page.read);
   const { cells, conditions } = useNeeds();
-  // Awake's rows come with the needs feed: until then the opening's word stands over the column.
-  useHoldOpening(cells === null);
+  // Awake's rows come with the needs feed, kept from the last load: only a first load waits for
+  // the server, and not long.
+  useHoldOpening("cells", cells === null, OPENING_MOTION.network);
   const shelves = useShelves();
   const environmentId = usePrimaryEnvironmentId();
   const projects = useRailProjects();

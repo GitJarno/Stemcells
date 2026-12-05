@@ -11,8 +11,11 @@ export type Reading =
   | { readonly state: "read"; readonly list: NeedsList }
   /** Not a Stemcells server, or reached through T3's relay. */
   | { readonly state: "none" }
-  /** Out of reach just now; what it said last, if anything, stands. */
-  | { readonly state: "unreachable"; readonly list: NeedsList | null };
+  /**
+   * Out of reach just now; what it said last, if anything, stands. `kept` while that is only what
+   * it said before this launch: it hasn't been asked yet.
+   */
+  | { readonly state: "unreachable"; readonly list: NeedsList | null; readonly kept?: true };
 
 const PATH = "/api/stemcells/needs";
 /** A machine asleep behind its tailnet can hold a request open; the next reason to read tries again. */
@@ -43,4 +46,38 @@ export async function readNeeds(
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Each machine's last list, as kept between launches: what it said before, not yet asked again. */
+export function readingsKept(text: string | null): ReadonlyMap<string, Reading> {
+  const kept = new Map<string, Reading>();
+  try {
+    const lists = JSON.parse(text ?? "{}") as Record<string, unknown>;
+    for (const [id, value] of Object.entries(lists)) {
+      const list = needsListOf(value);
+      if (list !== null) kept.set(id, { state: "unreachable", list, kept: true });
+    }
+  } catch {
+    // A torn file: the first screen waits for each machine's own answer, as with none kept.
+  }
+  return kept;
+}
+
+/** What to keep of the readings for the next launch: each machine's last list. */
+export function keptText(readings: ReadonlyMap<string, Reading>): string {
+  const lists: Record<string, NeedsList> = {};
+  for (const [id, reading] of readings)
+    if (reading.state !== "none" && reading.list !== null) lists[id] = reading.list;
+  return JSON.stringify(lists);
+}
+
+/** Whether every one of `machines` has answered this launch: its asks can be counted. */
+export function answeredAll(
+  readings: ReadonlyMap<string, Reading>,
+  machines: ReadonlyArray<string>,
+): boolean {
+  return machines.every((id) => {
+    const reading = readings.get(id);
+    return reading !== undefined && !(reading.state === "unreachable" && reading.kept === true);
+  });
 }

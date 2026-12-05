@@ -13,7 +13,10 @@ import { inEffect, NO_PICKS, type Picks } from "../../home/picks";
 import { useMinute } from "../../home/state";
 import { usePicks } from "../../home/usePicks";
 import { LineHome } from "../../line/LineHome";
+import { OPENING_MOTION } from "../../../../../../stemcells/brand/opening.ts";
+import { firstLaunchWaits } from "../../opening/firstLaunch";
 import { useHoldOpening } from "../../opening/useHoldOpening";
+import { answeredAll } from "../../line/read";
 import { useKeepReading, useReadings } from "../../line/readings";
 import {
   type OlderSettledScope,
@@ -58,9 +61,9 @@ export function HomeScreen(props: Props) {
     catalogState.connectionError === null;
   const tabbed = ours && (ready || connecting) && props.searchQuery.trim() === "";
   useKeepReading(props.threads, now, inFront && tabbed);
-  // Rows stand in their final order once each saved machine has sent its Cells: the cached list
-  // swapped for the live one moved rows in sight, so the opening holds the first screen for it.
-  useHoldOpening(catalogState.hasConnectingEnvironment || catalogState.hasPendingShellSnapshot);
+  // The first screen is the Cells as last kept, never the network's: the live list comes in place
+  // after it. Only a launch with nothing kept waits for a machine, and the opening's cap bounds it.
+  useHoldOpening("shells", firstLaunchWaits(catalogState), OPENING_MOTION.network);
   // T3's own pick narrows nothing where ours do, or a pick made before ours hides Cells unseen.
   const upstream = ours
     ? { ...props, selectedEnvironmentId: null, selectedProjectKey: null }
@@ -99,7 +102,7 @@ export function HomeScreen(props: Props) {
       <LineHome
         cells={cells}
         readings={readings}
-        known={scope.machines.every((id) => readings.has(id))}
+        known={answeredAll(readings, scope.machines)}
         connecting={!ready}
         now={now}
         inView={scope.inView}

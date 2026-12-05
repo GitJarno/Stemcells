@@ -1,6 +1,7 @@
 // Where the opening stands (`Opening.tsx` draws it): the word stands at the middle while the
-// first screen is still being made, flies into the header's wordmark once it is complete (or
-// fades, with no wordmark shown or under Reduce Motion), and is gone. What it waits for holds it.
+// first screen is still being made, then the app blooms out of it as it flies into the header's
+// wordmark (or fades in place with none shown; under Reduce Motion all of it fades), and is gone.
+// What the first screen waits for holds it, by name, so a lab can read what it waited on.
 import { useSyncExternalStore } from "react";
 
 export type OpeningPhase = "standing" | "flying" | "fading" | "gone";
@@ -20,6 +21,8 @@ export interface Rect {
 export function createOpening() {
   let phase: OpeningPhase = "standing";
   let holds = 0;
+  /** When the word's first frame showed, from the start; null before it. */
+  let shownAt: number | null = null;
   const started = Date.now();
   /** When each step came, in ms from the start: for a lab's eyes, and for tests. */
   const marks: Array<readonly [string, number]> = [];
@@ -43,21 +46,37 @@ export function createOpening() {
     },
     /** Nothing holds the word: the first screen is complete. */
     complete: () => holds === 0,
+    /** The word's first frame is on screen. */
+    shown: () => {
+      if (shownAt !== null) return;
+      shownAt = Date.now() - started;
+      marks.push(["shown", shownAt]);
+    },
     /**
-     * Something the first screen still waits for. The returned release is safe to call twice; a
-     * hold taken once the word has flown holds nothing.
+     * Something the first screen still waits for, by `name`; with `within`, for at most that long
+     * from the first frame. The returned release is safe to call twice; a hold taken once the word
+     * has flown holds nothing.
      */
-    hold: () => {
+    hold: (name: string, within?: number) => {
       if (phase !== "standing") return () => {};
       let held = true;
       holds += 1;
+      marks.push([`+${name}`, Date.now() - started]);
       changed();
-      return () => {
+      const release = () => {
         if (!held) return;
         held = false;
+        clearTimeout(timer);
         holds -= 1;
+        marks.push([`-${name}`, Date.now() - started]);
         changed();
       };
+      const now = Date.now() - started;
+      const timer =
+        within === undefined
+          ? undefined
+          : setTimeout(release, Math.max(0, (shownAt ?? now) + within - now));
+      return release;
     },
     /** The header's wordmark, while it is mounted. */
     land: (landing: Landing) => {
@@ -92,6 +111,7 @@ export function createOpening() {
     },
     end: () => {
       if (phase === "gone") return;
+      marks.push(["gone", Date.now() - started]);
       phase = "gone";
       changed();
     },

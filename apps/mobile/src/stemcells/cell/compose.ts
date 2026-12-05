@@ -51,7 +51,7 @@ export function useComposed(key: string, compose: () => void): boolean {
       if (!queue.has(key)) queue.set(key, compose);
       if (!draining) {
         draining = true;
-        holding = opening.hold();
+        holding = opening.hold("creatures");
         setTimeout(drain, 0);
       }
       return () => {

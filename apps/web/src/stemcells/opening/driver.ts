@@ -9,18 +9,24 @@ export interface OpeningConfig {
   readonly tuck: number;
   readonly reveal: number;
   readonly revealCurve: string;
-  readonly rest: number;
   readonly cap: number;
-  readonly flight: number;
-  readonly flightCurve: string;
+  readonly bloom: number;
+  readonly bloomCurve: string;
+  readonly feather: number;
+  /** With no wordmark to land on, the word has faded by this share of the bloom. */
+  readonly wordGone: number;
+  readonly seam: number;
   readonly fade: number;
   readonly fadeCurve: string;
 }
 
 /** What the app reaches through `handle.ts` while the word stands. */
 export interface OpeningHandle {
-  /** Holds the word until the returned release: the first screen isn't complete yet. */
-  readonly hold: () => () => void;
+  /**
+   * Holds the word until the returned release: the first screen isn't complete yet. With
+   * `within`, for at most that long from the first frame.
+   */
+  readonly hold: (name: string, within?: number) => () => void;
   /** A wordmark the word can land on, until the returned cleanup. */
   readonly land: (element: Element) => () => void;
 }
@@ -28,20 +34,25 @@ export interface OpeningHandle {
 export function runOpening(config: OpeningConfig): void {
   const root = document.getElementById("stemcells-opening");
   const ground = root?.querySelector<HTMLElement>("[data-ground]");
+  const bloom = root?.querySelector<HTMLElement>("[data-bloom]");
   const word = root?.querySelector<HTMLElement>("[data-word]");
   const cells = root?.querySelector<HTMLElement>("[data-cells]");
   const app = document.getElementById("root");
-  if (!root || !ground || !word || !cells || !app) return;
+  if (!root || !ground || !bloom || !word || !cells || !app) return;
   const page = document.documentElement;
   const opening = window as Window & { __stemcellsOpening?: OpeningHandle };
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const landings = new Set<Element>();
+  const firstFrame = performance.now();
+  // For a lab's eyes, in the browser's own timeline: each hold, its release and each step.
+  const mark = (name: string) => performance.mark(`stemcells-opening:${name}`);
   let holds = 0;
   let revealed = false;
   let capped = false;
   let standing = true;
 
   const end = () => {
+    mark("gone");
     watch.disconnect();
     root.remove();
     delete page.dataset.opening;
@@ -59,12 +70,66 @@ export function runOpening(config: OpeningConfig): void {
     }
     return null;
   };
+  // The app opens out of the word's middle: a disc of the ground with a soft clear middle grows
+  // from it while four sheets of ground follow its sides (`bloomOf` in stemcells/brand/opening.ts),
+  // all transforms on the compositor, as the word flies into the wordmark or fades where it is.
+  const open = (target: DOMRect | null) => {
+    const from = word.getBoundingClientRect();
+    const x = from.left + from.width / 2;
+    const y = from.top + from.height / 2;
+    const width = innerWidth;
+    const height = innerHeight;
+    const reach = Math.max(
+      Math.hypot(x, y),
+      Math.hypot(width - x, y),
+      Math.hypot(x, height - y),
+      Math.hypot(width - x, height - y),
+    );
+    const radius = Math.ceil(reach + config.feather);
+    const timing = { duration: config.bloom, easing: config.bloomCurve, fill: "forwards" } as const;
+    const [disc, ...sheets] = Array.from(bloom.children) as HTMLElement[];
+    if (!disc || sheets.length !== 4) return leave(false);
+    Object.assign(disc.style, {
+      left: `${x - radius}px`,
+      top: `${y - radius}px`,
+      width: `${radius * 2}px`,
+      height: `${radius * 2}px`,
+      backgroundImage: `radial-gradient(closest-side, transparent ${((reach / radius) * 100).toFixed(2)}%, var(--opening-ground) 100%)`,
+    });
+    disc.animate([{ transform: "scale(0.001)" }, { transform: "none" }], timing);
+    const edges: Array<readonly [string, number, number]> = [
+      ["translateY", y + config.seam - height, y - radius + config.seam - height],
+      ["translateY", y - config.seam, y + radius - config.seam],
+      ["translateX", x + config.seam - width, x - radius + config.seam - width],
+      ["translateX", x - config.seam, x + radius - config.seam],
+    ];
+    sheets.forEach((sheet, index) => {
+      const [axis, start, done] = edges[index]!;
+      sheet.animate(
+        [{ transform: `${axis}(${start}px)` }, { transform: `${axis}(${done}px)` }],
+        timing,
+      );
+    });
+    // In the same frame the plain ground gives way to the bloom's, which starts closed.
+    bloom.hidden = false;
+    ground.hidden = true;
+    const flight =
+      target === null
+        ? [{ opacity: 1 }, { opacity: 0, offset: config.wordGone }, { opacity: 0 }]
+        : [
+            { transform: "none" },
+            {
+              transform: `translate(${target.left + target.width / 2 - x}px, ${target.top + target.height / 2 - y}px) scale(${target.height / from.height})`,
+            },
+          ];
+    word.animate(flight, timing).onfinish = end;
+  };
   const leave = (fly: boolean) => {
     standing = false;
+    mark(holds === 0 ? "complete" : "capped");
     root.style.pointerEvents = "none";
     root.style.setProperty("-webkit-app-region", "no-drag");
-    const target = fly && !reduced ? shown() : null;
-    if (target === null) {
+    if (!fly || reduced) {
       root.animate([{ opacity: 1 }, { opacity: 0 }], {
         duration: config.fade,
         easing: config.fadeCurve,
@@ -72,24 +137,9 @@ export function runOpening(config: OpeningConfig): void {
       }).onfinish = end;
       return;
     }
-    const from = word.getBoundingClientRect();
-    const x = target.left + target.width / 2 - (from.left + from.width / 2);
-    const y = target.top + target.height / 2 - (from.top + from.height / 2);
-    const timing = {
-      duration: config.flight,
-      easing: config.flightCurve,
-      fill: "forwards",
-    } as const;
-    ground.animate([{ opacity: 1 }, { opacity: 0 }], timing);
-    word.animate(
-      [
-        { transform: "none" },
-        { transform: `translate(${x}px, ${y}px) scale(${target.height / from.height})` },
-      ],
-      timing,
-    ).onfinish = end;
+    open(shown());
   };
-  // The word leaves once it has shown whole and the app has drawn its first screen: complete, or
+  // The word leaves the moment "cells" is out and the app has drawn its first screen: complete, or
   // the cap passed since the app mounted. A boot error or a database upgrade's progress leaves
   // it at once, for the page.
   let mounted = false;
@@ -102,6 +152,7 @@ export function runOpening(config: OpeningConfig): void {
     if (boot !== null) return;
     if (!mounted) {
       mounted = true;
+      mark("mounted");
       setTimeout(() => {
         capped = true;
         settle();
@@ -114,18 +165,26 @@ export function runOpening(config: OpeningConfig): void {
 
   page.dataset.opening = "";
   opening.__stemcellsOpening = {
-    hold: () => {
+    hold: (name, within) => {
       if (!standing) return () => {};
       let held = true;
       holds += 1;
-      return () => {
+      mark(`+${name}`);
+      const release = () => {
         if (!held) return;
         held = false;
+        clearTimeout(timer);
         holds -= 1;
+        mark(`-${name}`);
         // After the commit that let go: a remount (React's strict mode, a changed dependency)
         // takes its hold again within it.
         queueMicrotask(settle);
       };
+      const timer =
+        within === undefined
+          ? undefined
+          : setTimeout(release, Math.max(0, firstFrame + within - performance.now()));
+      return release;
     },
     land: (element) => {
       landings.add(element);
@@ -133,12 +192,12 @@ export function runOpening(config: OpeningConfig): void {
     },
   };
 
-  const rested = () =>
-    setTimeout(() => {
-      revealed = true;
-      settle();
-    }, config.rest);
-  if (reduced) rested();
+  const out = () => {
+    revealed = true;
+    mark("revealed");
+    settle();
+  };
+  if (reduced) out();
   else {
     // The first frame stands tucked (`frame.ts`); the reveal runs from there to the whole word.
     word.style.transform = "none";
@@ -148,6 +207,6 @@ export function runOpening(config: OpeningConfig): void {
     word.animate(
       [{ transform: `translateX(${config.tuck / 2}px)` }, { transform: "none" }],
       timing,
-    ).onfinish = rested;
+    ).onfinish = out;
   }
 }

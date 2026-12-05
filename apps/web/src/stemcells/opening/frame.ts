@@ -6,6 +6,9 @@
  */
 import { WORDMARK_VIEW_BOX } from "../../../../../stemcells/brand/mark.ts";
 import {
+  BLOOM_FEATHER,
+  BLOOM_SEAM,
+  BLOOM_WORD_GONE,
   OPENING_BOX,
   OPENING_EDGE,
   OPENING_HEIGHT,
@@ -28,10 +31,12 @@ const CONFIG: OpeningConfig = {
   tuck: TUCK,
   reveal: OPENING_MOTION.reveal,
   revealCurve: curve(OPENING_MOTION.revealCurve),
-  rest: OPENING_MOTION.rest,
   cap: OPENING_MOTION.cap,
-  flight: OPENING_MOTION.flight,
-  flightCurve: curve(OPENING_MOTION.flightCurve),
+  bloom: OPENING_MOTION.bloom,
+  bloomCurve: curve(OPENING_MOTION.bloomCurve),
+  feather: BLOOM_FEATHER,
+  wordGone: BLOOM_WORD_GONE,
+  seam: BLOOM_SEAM,
   fade: OPENING_MOTION.fade,
   fadeCurve: curve(OPENING_MOTION.fadeCurve),
 };
@@ -39,14 +44,17 @@ const CONFIG: OpeningConfig = {
 const half = (path: string, left: number) =>
   `<svg viewBox="${WORDMARK_VIEW_BOX}" width="${px(WIDTH)}" height="${px(OPENING_HEIGHT)}" style="left:${px(left)}"><path fill="currentColor" d="${path}"/></svg>`;
 
-// The ground and ink are the boot shell's, per theme, so nothing changes where they meet.
+// The ground and ink are the boot shell's, per theme, so nothing changes where they meet. The
+// bloom's disc and sheets wear the same ground (`driver.ts` opens them).
 const STYLE = `<style>
-#stemcells-opening{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;color:#262626;-webkit-app-region:drag;-webkit-user-select:none;user-select:none}
-#stemcells-opening [data-ground]{position:absolute;inset:0;background:#ffffff}
-html.dark #stemcells-opening{color:#f5f5f5}
-html.dark #stemcells-opening [data-ground]{background:#000000}
-html[data-theme-selected="true"] #stemcells-opening{color:var(--boot-foreground)}
-html[data-theme-selected="true"] #stemcells-opening [data-ground]{background:var(--boot-background)}
+#stemcells-opening{--opening-ground:#ffffff;position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;color:#262626;-webkit-app-region:drag;-webkit-user-select:none;user-select:none}
+html.dark #stemcells-opening{--opening-ground:#000000;color:#f5f5f5}
+html[data-theme-selected="true"] #stemcells-opening{--opening-ground:var(--boot-background);color:var(--boot-foreground)}
+#stemcells-opening [data-ground],#stemcells-opening [data-bloom]{position:absolute;inset:0;background:var(--opening-ground)}
+#stemcells-opening [data-bloom]{background:none}
+#stemcells-opening [data-bloom]>*{position:absolute;left:0;top:0;width:100vw;height:100vh;background-color:var(--opening-ground);will-change:transform}
+#stemcells-opening [data-bloom]>:first-child{background-color:transparent}
+#stemcells-opening [hidden]{display:none}
 #stemcells-opening [data-word]{position:relative;flex:none;width:${px(WIDTH)};height:${px(OPENING_HEIGHT)};transform:translateX(${px(TUCK / 2)})}
 #stemcells-opening svg{position:absolute;top:0;display:block}
 #stemcells-opening [data-under]{position:absolute;top:0;bottom:0;left:${px(EDGE)};width:${px(WIDTH - EDGE)};overflow:hidden}
@@ -56,7 +64,8 @@ html[data-opening] [data-opening-landing]{opacity:0}
 </style>`;
 
 const MARKUP =
-  `<div id="stemcells-opening" aria-hidden="true"><div data-ground></div><div data-word>` +
+  `<div id="stemcells-opening" aria-hidden="true"><div data-ground></div>` +
+  `<div data-bloom hidden><div></div><div></div><div></div><div></div><div></div></div><div data-word>` +
   half(WORDMARK_STEM, 0) +
   `<div data-under><div data-cells>${half(WORDMARK_CELLS, -EDGE)}</div></div></div></div>`;
 

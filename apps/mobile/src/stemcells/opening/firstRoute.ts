@@ -6,7 +6,7 @@ import { rootNavigationRef, whenRootNavigationReady } from "../upstream/launch";
 import { opening } from "./state";
 
 export function holdForFirstRoute(): void {
-  const release = opening.hold();
+  const release = opening.hold("route");
   whenRootNavigationReady(() => {
     const state = rootNavigationRef.getRootState();
     opening.mark("route");

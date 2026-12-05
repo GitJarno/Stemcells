@@ -1,8 +1,9 @@
 // The opening on the phone (`stemcells/brand/opening.ts`): the launch screen's own picture first,
-// "cells" sliding out from under "stem", then the word flying into the header's wordmark while the
-// first screen, complete, fades in under it. Over the whole app, so nothing half-made shows.
+// "cells" sliding out from under "stem", then the app blooming out of the word's middle as the word
+// flies into the header's wordmark. Over the whole app, so nothing half-made shows; every motion
+// runs on the UI thread, by frames shown.
 import * as SplashScreen from "expo-splash-screen";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Appearance, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
   Easing,
@@ -17,6 +18,8 @@ import Svg, { Path } from "react-native-svg";
 
 import { WORDMARK_VIEW_BOX } from "../../../../../stemcells/brand/mark.ts";
 import {
+  BLOOM_WORD_GONE,
+  bloomOf,
   LAUNCH_LOOKS,
   OPENING_BOX,
   OPENING_EDGE,
@@ -38,83 +41,96 @@ const EDGE = (OPENING_EDGE - OPENING_BOX.x) * SCALE;
 const TUCK = OPENING_TUCK * SCALE;
 
 const REVEAL_EASE = Easing.bezierFn(...OPENING_MOTION.revealCurve);
-const FLIGHT_EASE = Easing.bezierFn(...OPENING_MOTION.flightCurve);
+const BLOOM_EASE = Easing.bezierFn(...OPENING_MOTION.bloomCurve);
 const FADE_EASE = Easing.bezierFn(...OPENING_MOTION.fadeCurve);
 /** The furthest one shown frame moves the word, in milliseconds: a 30 Hz frame. */
 const LONGEST_STEP = 1000 / 30;
+/** The bloom's disc never scales to nothing: a singular transform can drop the layer. */
+const LEAST_SCALE = 0.001;
 
 export function Opening() {
   const phase = useOpeningPhase();
   if (phase === "gone") return null;
-  return <Word phase={phase} />;
+  return <Word standing={phase === "standing"} />;
 }
 
-function Word(props: { readonly phase: "standing" | "flying" | "fading" }) {
+function Word(props: { readonly standing: boolean }) {
   const window = useWindowDimensions();
   const reduced = useReducedMotion();
-  const [revealed, setRevealed] = useState(false);
-  const rested = () => setTimeout(() => setRevealed(true), OPENING_MOTION.rest);
   const gone = () => opening.end();
-  const reveal = useShownFrames(OPENING_MOTION.reveal, REVEAL_EASE, rested);
-  const { at: flown, start: fly } = useShownFrames(OPENING_MOTION.flight, FLIGHT_EASE, gone);
-  const { at: faded, start: fadeOut } = useShownFrames(OPENING_MOTION.fade, FADE_EASE, gone);
   const to = useSharedValue<Rect | null>(null);
-  const [capped, setCapped] = useState(false);
-  const complete = useComplete();
-  const started = useRef(false);
+  const left = useRef({ revealed: false, capped: false, going: false });
+  const { at: bloomed, start: bloom } = useShownFrames(OPENING_MOTION.bloom, BLOOM_EASE, gone);
+  const { at: faded, start: fadeOut } = useShownFrames(OPENING_MOTION.fade, FADE_EASE, gone);
 
-  // The launch screen is the same picture, so it goes the moment this one is on screen.
-  const shown = () => {
-    if (started.current) return;
-    started.current = true;
-    opening.mark("shown");
-    SplashScreen.hide();
-    if (reduced) rested();
-    else reveal.start();
-  };
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the cap is wall time from the first frame: the word flies by then whatever the first screen still waits for
-  useEffect(() => {
-    const timer = setTimeout(() => setCapped(true), OPENING_MOTION.cap);
-    return () => clearTimeout(timer);
-  }, []);
-
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts the native flight once the word has shown and the first screen is complete, measuring the header's wordmark then
-  useEffect(() => {
-    if (props.phase !== "standing" || !revealed || !(complete || capped)) return;
-    opening.mark(complete ? "complete" : "capped");
-    let cancelled = false;
+  // The word goes the moment "cells" is out and nothing holds it (or the cap has passed): the
+  // decision is made outside React, so a busy render never delays it.
+  const go = () => {
+    const state = left.current;
+    if (state.going || !state.revealed || !(opening.complete() || state.capped)) return;
+    state.going = true;
+    opening.mark(opening.complete() ? "complete" : "capped");
     void opening.target(window).then((rect) => {
-      if (cancelled) return;
-      if (rect === null || reduced) {
+      if (reduced) {
         opening.fade();
         fadeOut();
         return;
       }
       to.set(rect);
       opening.fly();
-      fly();
+      bloom();
     });
+  };
+  const revealed = () => {
+    left.current.revealed = true;
+    opening.mark("revealed");
+    go();
+  };
+  const reveal = useShownFrames(OPENING_MOTION.reveal, REVEAL_EASE, revealed);
+  const started = useRef(false);
+
+  // The launch screen is the same picture, so it goes the moment this one is on screen.
+  const shown = () => {
+    if (started.current) return;
+    started.current = true;
+    opening.shown();
+    SplashScreen.hide();
+    if (reduced) revealed();
+    else reveal.start();
+  };
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the opening's holds, released outside React, and starts the cap: the word goes by then whatever the first screen still waits for
+  useEffect(() => {
+    const stop = opening.subscribe(go);
+    const timer = setTimeout(() => {
+      left.current.capped = true;
+      go();
+    }, OPENING_MOTION.cap);
     return () => {
-      cancelled = true;
+      stop();
+      clearTimeout(timer);
     };
-  }, [props.phase, revealed, complete, capped, reduced, window, to, fly, fadeOut]);
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- once, from the first frame: `go` reads the latest state through its ref
+  }, []);
 
-  const left = (window.width - WIDTH) / 2;
-  const top = (window.height - OPENING_HEIGHT) / 2;
   const middle = { x: window.width / 2, y: window.height / 2 };
+  const bloomShape = bloomOf(window, middle);
+  const wordLeft = (window.width - WIDTH) / 2;
+  const wordTop = (window.height - OPENING_HEIGHT) / 2;
 
-  const ground = useAnimatedStyle(() => ({
-    opacity: (1 - flown.get()) * (1 - faded.get()),
+  const ground = useAnimatedStyle(() => ({ opacity: 1 - faded.get() }));
+  const disc = useAnimatedStyle(() => ({
+    transform: [{ scale: Math.max(bloomed.get(), LEAST_SCALE) }],
   }));
   const word = useAnimatedStyle(() => {
     const target = to.get();
-    const f = flown.get();
-    const scale = target === null ? 1 : 1 + (target.width / WIDTH - 1) * f;
-    const x = target === null ? 0 : (target.x + target.width / 2 - middle.x) * f;
-    const y = target === null ? 0 : (target.y + target.height / 2 - middle.y) * f;
+    const p = bloomed.get();
+    const scale = target === null ? 1 : 1 + (target.width / WIDTH - 1) * p;
+    const x = target === null ? 0 : (target.x + target.width / 2 - middle.x) * p;
+    const y = target === null ? 0 : (target.y + target.height / 2 - middle.y) * p;
     return {
-      opacity: 1 - faded.get(),
+      // With no wordmark to land on, the word fades in place as the app opens out of it.
+      opacity: (1 - faded.get()) * (target === null ? Math.max(0, 1 - p / BLOOM_WORD_GONE) : 1),
       transform: [
         { translateX: ((1 - reveal.at.get()) * TUCK) / 2 + x },
         { translateY: y },
@@ -129,14 +145,47 @@ function Word(props: { readonly phase: "standing" | "flying" | "fading" }) {
   return (
     <View
       style={StyleSheet.absoluteFill}
-      pointerEvents={props.phase === "standing" ? "auto" : "none"}
+      pointerEvents={props.standing ? "auto" : "none"}
       onLayout={() => requestAnimationFrame(shown)}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: LOOK.ground }, ground]} />
+      <Animated.View style={[StyleSheet.absoluteFill, ground]}>
+        <Animated.View
+          style={[
+            {
+              position: "absolute",
+              left: middle.x - bloomShape.radius,
+              top: middle.y - bloomShape.radius,
+              width: bloomShape.radius * 2,
+              height: bloomShape.radius * 2,
+              backgroundImage: `radial-gradient(circle closest-side, ${LOOK.ground}00 ${(bloomShape.clear * 100).toFixed(2)}%, ${LOOK.ground} 100%)`,
+            },
+            disc,
+          ]}
+        />
+        {SIDES.map((side) => (
+          <Sheet
+            key={side}
+            side={side}
+            bloomed={bloomed}
+            radius={bloomShape.radius}
+            middle={middle}
+            window={window}
+          />
+        ))}
+      </Animated.View>
       <Animated.View
-        style={[{ position: "absolute", left, top, width: WIDTH, height: OPENING_HEIGHT }, word]}
+        style={[
+          {
+            position: "absolute",
+            left: wordLeft,
+            top: wordTop,
+            width: WIDTH,
+            height: OPENING_HEIGHT,
+          },
+          word,
+        ]}
       >
         <Half path={WORDMARK_STEM} />
         <View style={[styles.under, { left: EDGE, width: WIDTH - EDGE }]}>
@@ -148,6 +197,45 @@ function Word(props: { readonly phase: "standing" | "flying" | "fading" }) {
         </View>
       </Animated.View>
     </View>
+  );
+}
+
+const SIDES = ["top", "bottom", "left", "right"] as const;
+
+/**
+ * One sheet of ground, the window's size, standing just past one side of the bloom's disc: with
+ * the other three it covers all the disc doesn't, and at the start they meet over the middle.
+ */
+function Sheet(props: {
+  readonly side: (typeof SIDES)[number];
+  readonly bloomed: SharedValue<number>;
+  readonly radius: number;
+  readonly middle: { readonly x: number; readonly y: number };
+  readonly window: { readonly width: number; readonly height: number };
+}) {
+  const { side, bloomed, radius, middle, window } = props;
+  const style = useAnimatedStyle(() => {
+    // `bloomOf`'s `edgeAt`, inline for the UI thread: a point inside the disc's square, no seam.
+    const edge = radius * bloomed.get() - 1;
+    if (side === "top") return { transform: [{ translateY: middle.y - edge - window.height }] };
+    if (side === "bottom") return { transform: [{ translateY: middle.y + edge }] };
+    if (side === "left") return { transform: [{ translateX: middle.x - edge - window.width }] };
+    return { transform: [{ translateX: middle.x + edge }] };
+  });
+  return (
+    <Animated.View
+      style={[
+        {
+          position: "absolute",
+          left: 0,
+          top: 0,
+          width: window.width,
+          height: window.height,
+          backgroundColor: LOOK.ground,
+        },
+        style,
+      ]}
+    />
   );
 }
 
@@ -168,7 +256,7 @@ function Half(props: { readonly path: string }) {
 /**
  * A motion's eased progress, `duration` long in frames the screen shows: it runs while the app
  * mounts its first screen, and a frame that work holds back moves the word one step at most, so a
- * busy launch slows the reveal or the flight instead of skipping it.
+ * busy launch slows the reveal or the bloom instead of skipping it.
  */
 function useShownFrames(
   duration: number,
@@ -194,20 +282,6 @@ function useShownFrames(
   }
   const start = useCallback(() => frames.setActive(true), [frames]);
   return { at, start };
-}
-
-/** Whether nothing holds the word any longer: the first screen is complete. */
-function useComplete(): boolean {
-  const [complete, setComplete] = useState(opening.complete);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- follows the opening's holds, taken and released outside React
-  useEffect(
-    () =>
-      opening.subscribe(() => {
-        setComplete(opening.complete());
-      }),
-    [],
-  );
-  return complete;
 }
 
 const styles = StyleSheet.create({

@@ -99,19 +99,27 @@ holds its geometry and timings for both).
   the phone's ground re-renders the launch art (`render-phone-art`) and needs
   a native build.
 - "cells" slides out from under "stem" while the pair re-centres (a Move,
-  420 ms), rests 160 ms, then flies into the header's wordmark: a critically
-  damped spring from rest, ended on a known frame (480 ms), while the ground
-  fades and the first screen shows under it. With no wordmark in sight, or
-  under Reduce Motion, the word fades instead (an Enter's curve, 200 ms).
-- The word stands while the first screen is still being made: whatever would
-  move once shown (rows, their order, the header's inset, the creatures)
-  holds it, and leaves it when done. It flies after 1.5 s whatever still
-  holds it (on the Mac, 1.5 s after the app mounts). A fix for something
-  that jumps after the opening is a hold, or making it ready sooner; never a
-  delay.
+  300 ms), and the moment it has and the first screen is ready, the app
+  blooms out of the word's middle as the word flies into the header's
+  wordmark: one gesture, 450 ms on Move's curve. The bloom is a disc of the
+  ground with a clear, softly edged middle, scaled from the word, and four
+  sheets of ground that follow its sides; only transforms move, so it runs on
+  the UI thread and the compositor and nothing repaints once it lands. With
+  no wordmark in sight the word fades where it stands as the app opens;
+  under Reduce Motion everything fades instead (an Enter's curve, 200 ms).
+- The first screen is the one last kept, never the network's: each machine's
+  Cells, the phone's readings and the Mac's Cells column come from what the
+  last launch kept, and the live data comes in place after. Only a first
+  launch with nothing kept waits for a machine, at most 800 ms from the first
+  frame. What would move once shown locally (the rows' layout, the header's
+  inset, the creatures) holds the word, by name, and the word goes after
+  1.5 s whatever still holds it (on the Mac, from the app's mount). A fix for
+  something that jumps after the opening is a hold, or making it ready sooner;
+  never a delay.
 - On the phone each step advances by frames shown, a held-back frame one step
   at most: the first screen mounts under it, and a busy frame must slow the
-  word, not skip it.
+  word, not skip it. The decision to go is made outside React, and the home's
+  other stages mount only once the word has landed.
 
 ## The send
 

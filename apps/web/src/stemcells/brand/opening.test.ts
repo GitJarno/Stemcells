@@ -2,6 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { WORDMARK } from "../../../../../stemcells/brand/mark.ts";
 import {
+  BLOOM_FEATHER,
+  bloomOf,
   launchStemSvg,
   OPENING_BOX,
   OPENING_EDGE,
@@ -39,5 +41,23 @@ describe("the opening's word", () => {
     const [x, y, side] = viewBox.map(Number) as [number, number, number];
     expect(x + side / 2).toBeCloseTo((OPENING_BOX.x + OPENING_EDGE) / 2, 2);
     expect(y + side / 2).toBeCloseTo(OPENING_BOX.y + OPENING_BOX.height / 2, 2);
+  });
+});
+
+describe("the bloom", () => {
+  const window = { width: 400, height: 800 };
+  const middle = { x: 200, y: 400 };
+
+  it("starts as all ground: the sheets meet over the middle", () => {
+    const { edgeAt } = bloomOf(window, middle);
+    expect(edgeAt(0)).toBeLessThan(0);
+  });
+
+  it("ends with the clear middle past the farthest corner, then the soft edge", () => {
+    const { radius, clear, edgeAt } = bloomOf(window, middle);
+    expect(radius * clear).toBeGreaterThanOrEqual(Math.hypot(200, 400));
+    expect(radius - radius * clear).toBeGreaterThanOrEqual(BLOOM_FEATHER);
+    expect(radius - radius * clear).toBeLessThan(BLOOM_FEATHER + 1);
+    expect(edgeAt(1)).toBeLessThan(radius);
   });
 });

@@ -6,18 +6,26 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
+import { readKept, writeKept } from "../upstream/kept";
 import { machineConnectionOf, type SavedRemoteConnection } from "../upstream/machines";
 import { useSavedRemoteConnections } from "../upstream/push";
 import { forgetCollectionOf, readCollectionOf } from "../collection/read";
 import { forgetRenewalsOf, readRenewalsOf } from "../limits/renewals";
-import { readNeeds, type Reading } from "./read";
+import { keptText, readingsKept, readNeeds, type Reading } from "./read";
 
 /** After a chat changes: its machine derives the asks from the same change. */
 const BEAT_MS = 400;
 /** The least time between two reads of one machine. */
 const GAP_MS = 1_500;
 
-let readings: ReadonlyMap<string, Reading> = new Map();
+/** Each machine's last list, kept between launches, so the first screen stands as they last did. */
+const KEPT = "readings.json";
+
+function keep(map: ReadonlyMap<string, Reading>) {
+  void writeKept(KEPT, keptText(map));
+}
+
+let readings: ReadonlyMap<string, Reading> = readingsKept(readKept(KEPT));
 const connections = new Map<string, SavedRemoteConnection>();
 const reading = new Map<string, Promise<Reading>>();
 const waiting = new Map<string, ReturnType<typeof setTimeout>>();
@@ -29,6 +37,7 @@ function publish(environmentId: string, next: Reading | null) {
   if (next === null) map.delete(environmentId);
   else map.set(environmentId, next);
   readings = map;
+  keep(map);
   for (const listener of listeners) listener();
 }
 

@@ -10,7 +10,7 @@ const held = new Set<() => void>();
 
 export const holdLaunchSplashForHomeRows = (): (() => void) => {
   const release = Upstream.holdLaunchSplashForHomeRows();
-  const rows = opening.hold();
+  const rows = opening.hold("rows");
   held.add(rows);
   return () => {
     release();
