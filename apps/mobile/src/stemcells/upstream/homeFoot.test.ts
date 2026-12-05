@@ -44,6 +44,7 @@ const duoFoot = (
     keyboardHeight,
     composerGutter: 6,
     bar: footBar(true, { searchMode, query: "" }),
+    tabBar: undefined,
   });
 };
 
@@ -73,5 +74,34 @@ describe("T3's notice, which our lift moves from where T3 stands it", () => {
   it("stands at the rail's foot on the folded Duo at rest, and over the search's place on the open one", () => {
     expect(duoFoot("duo-folded", "resting").notice).toBe(24);
     expect(duoFoot("duo-unfolded", "resting").notice).toBe(80);
+  });
+});
+
+describe("the stages' pill over the tab bar at a side column's foot", () => {
+  // The open Duo upright: no rail, T3's tab bar at the column's foot, 62 points tall from 21 up.
+  const upright = { ...open, verticalBarEdge: "none" } as const;
+  const sideFoot = (keyboardHeight = 0) =>
+    homeFoot({
+      deviceType: "duo-unfolded",
+      insetsBottom: 20,
+      column: upright,
+      root: upright,
+      searchMode: "resting",
+      bottomClearance: Math.max(20 + 64, keyboardHeight) + 16,
+      sidebarPicker: true,
+      compactTabs: false,
+      duoBar: 24,
+      keyboardHeight,
+      composerGutter: 6,
+      bar: "none",
+      tabBar: 83,
+    });
+
+  it("rests one gap over the bar, as the cards rest over the pill", () => {
+    expect(sideFoot()).toMatchObject({ rest: 91, pill: 91 });
+  });
+
+  it("still rides a keyboard up past the bar", () => {
+    expect(sideFoot(300).pill).toBe(306);
   });
 });

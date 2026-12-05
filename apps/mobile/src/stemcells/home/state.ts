@@ -146,8 +146,10 @@ export function useFootRoom(): number {
 
 /** The stages' pill's height (`StagePill.tsx`). */
 export const PILL_HEIGHT = 36;
+/** Between the stages' pill and what stands next to it at the foot: the cards over it, a tab bar under it. */
+export const PILL_GAP = 8;
 /** What the stages' pill takes of the home's foot or top: its height and a gap. */
-export const PILL_ROOM = PILL_HEIGHT + 8;
+export const PILL_ROOM = PILL_HEIGHT + PILL_GAP;
 /** Room over each stage's first row, under the header's sky (`Sky.tsx`). */
 export const STAGE_ROOM = 8;
 

@@ -1,7 +1,7 @@
 // The veils over a screen whose scroll view draws no band under the header
 // (`upstream/substitutes/NativeScrollViewMarker.tsx`): the page blurs under the header, and on
-// the home over the tab bar. The home draws them once over its stages' lists
-// (`home/StagePages.tsx`), in every posture, the sidebar's too.
+// the home over the tab bar and the stages' pill. The home draws them once over its stages'
+// lists (`home/StagePages.tsx`), in every posture, the sidebar's too.
 
 import { useState } from "react";
 import { useWindowDimensions } from "react-native";
@@ -15,7 +15,7 @@ import { Veil } from "./Veil";
 
 /** Past the status bar: the header's bar, and a short reach under it. */
 const HEADER_FADE = 76;
-/** How far past a bar's foot the veil reaches: its clear quarter starts about there. */
+/** How far past a bar's edge the veil reaches: its clear quarter starts about there. */
 const PAST_THE_BAR = 32;
 /** What fades over the tab bar, past the home indicator. */
 const TAB_BAR_FADE = 72;
@@ -23,6 +23,8 @@ const TAB_BAR_FADE = 72;
 export function ScreenVeils(props: {
   /** The tab bar's veil too: the home's. */
   readonly bottom: boolean;
+  /** How high what floats at the foot stands, from the screen's bottom: the veil reaches past it. */
+  readonly foot?: number;
   /**
    * Where the header's bar ends, when the page stands under a native bar: the veil reaches a
    * little past it, and rises and returns with the bar as iOS minimizes it. The Duo's bar is
@@ -59,7 +61,11 @@ export function ScreenVeils(props: {
           edge="bottom"
           color={ground}
           solid={insets.bottom}
-          fade={TAB_BAR_FADE}
+          fade={
+            props.foot === undefined
+              ? TAB_BAR_FADE
+              : Math.max(TAB_BAR_FADE, props.foot + PAST_THE_BAR - insets.bottom)
+          }
           sides={sides}
         />
       ) : null}
