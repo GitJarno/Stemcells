@@ -21,9 +21,9 @@ const repoRoot = NodePath.resolve(here, "../../../../..");
 const phoneRoot = NodePath.join(repoRoot, "apps/mobile");
 const UPSTREAM_NAME = "T3 Code";
 
-/** Upstream's name, kept on purpose: the theme T3 made is called T3 Code, as on the web. */
+/** Upstream's name, kept on purpose: Android's album is the folder upstream's native module writes. */
 const KEPT = new Set([
-  'apps/mobile/src/lib/mobileTheme.ts: { id: DEFAULT_MOBILE_THEME_ID, label: "T3 Code" },',
+  'apps/mobile/src/state/mediaActions.ts: const folder = libraryKind === "video" ? "Movies/T3 Code" : "Pictures/T3 Code";',
 ]);
 
 /** What Metro's build makes of an upstream file: our name where it says upstream's. */
