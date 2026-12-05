@@ -7,7 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 /**
  * Contract: on the Duo a bar's item rides the side rail unless it asks to stay over the page. The
- * Code menu asks (`substitutes/AppBar.tsx`).
+ * Code menu asks (`substitutes/AppBar.tsx`); the workspace's New Cell button doesn't.
  */
 describe("what stays in a chat's bar on the Duo", () => {
   const here = NodePath.dirname(NodeURL.fileURLToPath(import.meta.url));
@@ -24,6 +24,24 @@ describe("what stays in a chat's bar on the Duo", () => {
     expect(menu).toContain("axisBehavior: child.props.axisBehavior");
     expect(read("components/ui/AppBar.tsx")).toContain(
       'axisBehavior={usesNativeWorkspaceColumns ? "horizontalOnly" : undefined}',
+    );
+  });
+
+  // `composeInBar` (`chat/header.ts`) stands the New Cell button after the capsule on the open Duo
+  // with no vertical bar; a button it misses lands on the Cell's name.
+  it("gives the open Duo's chats, not a draft, a New Cell button after their bar's other items", () => {
+    const columns = read("features/layout/createWorkspaceStackNavigator.ios.tsx");
+    expect(columns).toContain(
+      'const detailCompose = deviceType === "duo-unfolded" ? compose?.onPress : undefined;',
+    );
+    expect(columns).toContain(
+      "onCompose={isNewTaskRoute(descriptor.route) ? undefined : props.onCompose}",
+    );
+    expect(columns).toMatch(/const isNewTaskRoute = [^;]*"draft" in route\.params/);
+    const header = read("native/V5StackHeader.ios.tsx");
+    const compose = header.slice(header.indexOf("if (props.onCompose) {"));
+    expect(compose).toMatch(
+      /^if \(props\.onCompose\) \{\s+const compose: HeaderItem = \{\s+type: "item",\s+id: "workspace-compose",\s+title: [^,]+,\s+icon: [^}]+\},\s+onPress: props\.onCompose,\s+\};\s+if \(trailing\.length\)\s+trailing\.push\(\{ type: "spacer", id: "compose-group", sizing: "fixed", width: 8 \}\);\s+trailing\.push\(compose\);/,
     );
   });
 });

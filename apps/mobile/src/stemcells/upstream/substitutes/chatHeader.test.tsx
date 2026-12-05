@@ -34,6 +34,9 @@ vi.mock("../../../features/layout/adaptive-workspace-context", () => ({
   useAdaptiveWorkspaceLayout: () => ({ layout: { variant: "compact" } }),
   useWorkspacePaneState: () => ({ panes: { primarySidebarVisible: false } }),
 }));
+vi.mock("../../../features/layout/workspace/useWorkspaceCompose", () => ({
+  useWorkspaceCompose: () => null,
+}));
 vi.mock("../../../native/native-layout-metrics", () => ({
   useDeviceType: () => "phone",
   useNativeColumnLayoutMetrics: () => null,
