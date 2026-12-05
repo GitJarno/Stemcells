@@ -5,6 +5,7 @@ import * as NodeURL from "node:url";
 import type { Plugin } from "vite-plus";
 
 import { upstreamNamePlugin } from "../../../../../../stemcells/brand/nameTransform.ts";
+import { withOpening } from "../../opening/frame.ts";
 
 /**
  * Upstream modules Stemcells replaces at build time with the same-named module in this folder,
@@ -256,8 +257,12 @@ export function substituteUpstreamModules(): Plugin {
       : {
           // GT's compiler reprints each file in a `pre`-ordered transform; ours reads it first.
           transform: { order: "pre", handler: naming.transform },
-          // Last, after vite.config.ts's bootstrap title stamps upstream's name into <title>.
-          transformIndexHtml: { order: "post", handler: naming.transformIndexHtml },
+          // Last, after vite.config.ts's bootstrap title stamps upstream's name into <title>; the
+          // opening's first frame goes in first (`opening/frame.ts`).
+          transformIndexHtml: {
+            order: "post",
+            handler: (html: string) => naming.transformIndexHtml(withOpening(html)),
+          },
           generateBundle: naming.generateBundle,
         }),
     async resolveId(source, importer, options) {

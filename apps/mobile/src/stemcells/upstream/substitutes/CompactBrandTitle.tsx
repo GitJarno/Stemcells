@@ -1,13 +1,14 @@
 // Replaces `components/CompactBrandTitle.tsx` (`substitutes.cjs`): Stemcells' wordmark where
-// upstream draws the T3 logo beside "Code", as the web's sidebar does (`brand/Wordmark.tsx`
-// there), and no release-stage badge beside it. The name stands alone: the machines' charge is a
-// face of the header's capsule (`home/scope.tsx`). The offset and the logo's height are upstream's.
+// upstream draws the T3 logo beside "Code", as the web's sidebar does, with no release-stage badge
+// and the machines' charge a face of the header's capsule (`home/scope.tsx`). The offset and the
+// logo's height are upstream's; the opening's word lands on it (`opening/Landing.tsx`).
 import { Platform, View } from "react-native";
 
 import { brandTitleOffset } from "../../../components/CompactBrandTitle";
 import { useAndroidControlSizing } from "../../../components/ui/useAndroidControlSizing";
 import { APP_NAME } from "../../brand/name";
 import { Wordmark } from "../../brand/Wordmark";
+import { OpeningLanding } from "../../opening/Landing";
 
 export { brandTitleOffset };
 
@@ -35,7 +36,9 @@ export function CompactBrandTitle(
         props.fit && { flexShrink: 0 },
       ]}
     >
-      <Wordmark height={Math.round(15 * scale)} />
+      <OpeningLanding>
+        <Wordmark height={Math.round(15 * scale)} />
+      </OpeningLanding>
     </View>
   );
 

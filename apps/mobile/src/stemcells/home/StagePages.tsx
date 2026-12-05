@@ -4,7 +4,7 @@
 // Lists out of sight render nothing new and keep their place.
 
 import { memo, use, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import Animated, {
   Easing,
   makeMutable,
@@ -20,6 +20,8 @@ import { scheduleOnUI } from "react-native-worklets";
 
 import { ScreenVeils } from "../edge/ScreenVeils";
 import { useContentTopInset, useDuoBarBottom, useHomeSidebar } from "../upstream/home";
+import { useNativeColumnLayoutMetrics } from "../upstream/launch";
+import { useHoldOpening } from "../opening/useHoldOpening";
 import { useOverSearch } from "../upstream/overSearch";
 import { SKY_AT, skyAtStage } from "../line/kit";
 import { CopyLayer } from "./CopyLayer";
@@ -129,6 +131,10 @@ export function StagePages<Stage extends string>(props: {
   const held = use(HomeCellsHeld);
   // Where a list rests: under the inset T3's list rests under, at the native header's foot.
   const inset = useContentTopInset();
+  // Until UIKit reports the header's foot the inset is the status bar's alone: the lists would lay
+  // out under the header and drop as it came, so the opening holds the first screen for it.
+  const columns = useNativeColumnLayoutMetrics();
+  useHoldOpening(Platform.OS === "ios" && columns === null);
   // The bar's row, under the status bar or the Duo's camera band: the title fades out across it.
   const bar = inset - useSafeAreaInsets().top;
   const { pages, front, glide } = home;

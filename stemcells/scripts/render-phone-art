@@ -40,3 +40,12 @@ read -r width height x y < <(awk 'BEGIN {
   printf "%.2f %.2f %.2f %.2f\n", w, h, 512 - w / 2, 512 - h / 2 }')
 printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="%s %s %s %s" width="%s" height="%s">\n%s\n</svg>\n' \
   "$x" "$y" "$width" "$height" "$width" "$height" "$layers" >"$brand/phone-widget-mark.svg"
+
+# The iPhone's launch screen: "stem" alone where the opening first draws it, in each
+# appearance's ink (`stemcells/brand/opening.ts`), at 3x its side in points.
+for look in night paper; do
+  node -e 'import("./stemcells/brand/opening.ts").then((o) =>
+    process.stdout.write(o.launchStemSvg(o.LAUNCH_LOOKS[process.argv[1]].ink, o.LAUNCH_SIDE * 3)))' \
+    "$look" >"$work/launch-$look.svg"
+  sips -s format png "$work/launch-$look.svg" --out "$brand/launch-stem-$look.png" >/dev/null
+done

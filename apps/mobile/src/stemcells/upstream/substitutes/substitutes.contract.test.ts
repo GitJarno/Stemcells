@@ -78,15 +78,34 @@ function exportsOf(file: string): string[] {
         .find((candidate) => NodeFS.existsSync(candidate))!,
     ),
   );
-  return [...new Set([...declared.map((match) => match[1]!), ...listed, ...passed])].filter(
-    (name) => name !== "",
-  );
+  const byDefault = /^export default /m.test(source) ? ["default"] : [];
+  return [
+    ...new Set([...declared.map((match) => match[1]!), ...listed, ...passed, ...byDefault]),
+  ].filter((name) => name !== "");
 }
 
 const view = (upstream: string, ours: string) =>
   [exportsOf(fromRepo(upstream)), exportsOf(NodePath.join(here, ours))] as const;
 
 const CASES: Readonly<Record<string, Case>> = {
+  "apps/mobile/src/App.tsx": {
+    exports: view("apps/mobile/src/App.tsx", "App.tsx"),
+    // `index.ts` registers the default export.
+    importers: { "apps/mobile/index.ts": ["./src/App", []] },
+  },
+  "apps/mobile/src/features/home/home-launch-splash.ts": {
+    exports: view("apps/mobile/src/features/home/home-launch-splash.ts", "home-launch-splash.ts"),
+    importers: {
+      "apps/mobile/src/features/home/HomeScreen.tsx": [
+        "./home-launch-splash",
+        ["holdLaunchSplashForHomeRows", "settleLaunchSplashHomeRows"],
+      ],
+      "apps/mobile/src/App.tsx": [
+        "./features/home/home-launch-splash",
+        ["settleLaunchSplashHomeRows"],
+      ],
+    },
+  },
   "packages/shared/src/favicon.ts": {
     exports: [
       Object.keys(UpstreamFavicon),
@@ -783,6 +802,11 @@ const PACKAGE_CASES: Readonly<
     }
   >
 > = {
+  // Upstream hides the launch screen once its preferences and cached Cells are read.
+  "expo-splash-screen": {
+    importer: "apps/mobile/src/App.tsx",
+    calls: ["preventAutoHideAsync", "hide"],
+  },
   "expo-image-picker": {
     importer: "apps/mobile/src/lib/composerImages.ts",
     calls: ["launchImageLibraryAsync"],
@@ -1020,6 +1044,13 @@ describe("the phone's substitutes for upstream modules", () => {
     expectTypeOf<typeof import("./expo-image-picker")>().toEqualTypeOf<
       typeof import("expo-image-picker")
     >();
+    expectTypeOf<typeof import("./expo-splash-screen")>().toEqualTypeOf<
+      typeof import("expo-splash-screen")
+    >();
+    expectTypeOf<typeof import("./home-launch-splash")>().toEqualTypeOf<
+      typeof import("../../../features/home/home-launch-splash")
+    >();
+    expectTypeOf<typeof import("./App")>().toEqualTypeOf<typeof import("../../../App")>();
     // The package's namespace isn't ours by identity, so: the same names, and the view we wrap.
     expectTypeOf<keyof typeof import("./react-native-enriched-markdown")>().toEqualTypeOf<
       keyof typeof import("react-native-enriched-markdown")
