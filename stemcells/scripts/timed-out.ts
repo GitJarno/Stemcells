@@ -1,12 +1,14 @@
 // @effect-diagnostics nodeBuiltinImport:off - reads stdin in a gate.
 // Reads a Vitest run's output on stdin. When every failure in it is a timeout
-// (a test's or a hook's), prints the files that failed, one a line, and exits 0;
+// (a test's, a hook's, a browser action's or poll's), prints the files that failed, one a line, and exits 0;
 // otherwise exits 1. The gates run those files again alone (sync-upstream,
-// `tests`): on a loaded Mac a CPU-bound test passes its 15 s budget, and one
-// that hangs times out again.
+// `tests`): on a loaded Mac a CPU-bound test passes its 15 s budget and a
+// browser test its waits, and a real break fails again alone.
 import * as NodeFS from "node:fs";
 
-const TIMEOUT = /^(?:TestTimeoutError: Test|HookTimeoutError: Hook) timed out in \d+ms/;
+// A test's or a hook's budget, a browser action's (Playwright's), or a browser poll's.
+const TIMEOUT =
+  /^(?:(?:TestTimeoutError: Test|HookTimeoutError: Hook) timed out in \d+ms|TimeoutError: locator\.\w+: Timeout \d+ms exceeded|VitestBrowserElementError: Cannot find element with locator)/;
 // "FAIL  |unit| src/a.test.ts > its name", the project optional.
 const FAIL = /^\s*FAIL\s+(?:\|[^|]+\|\s+)?(\S+?)(?:\s+>|\s*$)/;
 

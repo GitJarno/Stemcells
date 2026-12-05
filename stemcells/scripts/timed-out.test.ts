@@ -18,6 +18,11 @@ HookTimeoutError: Hook timed out in 15000ms.
 If this is a long-running hook, pass a timeout value as the last argument or configure it globally with "hookTimeout".
 ⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
 `;
+const BROWSER_TIMEOUTS = ` FAIL  |browser (chromium)| src/stemcells/d.browser.test.tsx > hovers
+TimeoutError: locator.hover: Timeout 1292ms exceeded.
+ FAIL  |browser (chromium)| src/stemcells/e.browser.test.tsx > counts
+VitestBrowserElementError: Cannot find element with locator: locator('div').getByRole('button', { name: /Active\\s*5/ })
+`;
 const ASSERTION = ` FAIL  |unit| src/stemcells/c.test.ts > adds
 AssertionError: expected 1 to be 2 // Object.is equality
 `;
@@ -27,6 +32,13 @@ describe("what a failed run may retry alone", () => {
     expect(timedOut(`${HOOK_TIMEOUT}\n${TEST_TIMEOUT}`)).toEqual([
       "src/stemcells/b.browser.test.tsx",
       "src/stemcells/a.test.ts",
+    ]);
+  });
+
+  it("names a browser test whose action or poll ran out of time", () => {
+    expect(timedOut(BROWSER_TIMEOUTS)).toEqual([
+      "src/stemcells/d.browser.test.tsx",
+      "src/stemcells/e.browser.test.tsx",
     ]);
   });
 

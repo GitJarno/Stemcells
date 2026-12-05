@@ -91,9 +91,9 @@ gate_ours() {
     tests . --project root -- stemcells scripts/build-desktop-artifact.test.ts
 }
 # `tests DIR OPTION… -- FILTER…` runs Vitest in DIR. On a loaded Mac a
-# CPU-bound test (a build, an art check) can pass its 15 s budget: when every
-# failure is a timeout, the files that failed run again, alone, and decide.
-# One that hangs times out again.
+# CPU-bound test (a build, an art check) can pass its 15 s budget, and a
+# browser test its waits: when every failure is a timeout, the files that
+# failed run again, alone, and decide. A real break fails again alone.
 tests() {
   local dir=$1 options=() out code files
   shift
