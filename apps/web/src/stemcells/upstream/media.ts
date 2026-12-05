@@ -34,6 +34,7 @@ import { selectMessageImageResources, type TimelineEntry } from "../../session-l
 import { isFileAttachment, isImageAttachment, isVideoAttachment } from "../../types";
 
 export { AttachmentImage } from "../../components/media/AttachmentImage";
+export type { AttachPreviewFile } from "../../components/media/mediaContent";
 export { composerFloatingLayerProps } from "../../components/chat/composerEventScope";
 /** Upstream's drawing tools, which draw in the fitted picture `ZoomableImage` holds as its `overlay`. */
 export {

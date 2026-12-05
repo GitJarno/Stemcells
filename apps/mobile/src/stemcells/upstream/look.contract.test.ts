@@ -12,8 +12,9 @@ import { readDefaultMobileThemeVariables } from "../../lib/mobileTheme.test-supp
 /**
  * Contract: the phone's own theme in dark wears the Mac's look, from the one place it's written,
  * in the stylesheet uniwind paints and in the palette the terminal and HTML views read. If this
- * fails after a sync, `lib/mobileTheme.ts` stopped handing its theme to `upstream/look.ts`, or
- * the generated theme went stale (`vp run --filter @t3tools/mobile generate`).
+ * fails after a sync, `packages/shared/src/mobileTheme.ts` stopped handing its theme to
+ * `stemcells/brand/phoneLook.ts`, or the generated theme went stale
+ * (`vp run --filter @t3tools/mobile generate`).
  */
 describe("the phone's look, against the Mac's", () => {
   it("takes every role the Mac sets, its sheets and pages on the slate", () => {

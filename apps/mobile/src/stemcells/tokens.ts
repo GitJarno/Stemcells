@@ -15,12 +15,6 @@ export const DIFF = { added: "#28EBBA", removed: "#FF648B" } as const;
 /** The type marks are set in: monospaced, as the web's `--sc-font-code`. */
 export const CODE_FONT = "Menlo";
 
-/**
- * The ink ladder, as shares of the foreground over the slate: a reply's words (upstream's chat
- * body on the web, `text-foreground/90`) and the interface's own words (`--sc-soft`).
- */
-export const INK = { reply: 0.9, interface: 0.83 } as const;
-
 /** A working Cell's light (`glow/RowLight.tsx`): the band's crossing and the rest after it, ms. */
 export const GLOW = { pass: 3200, rest: 1000 } as const;
 

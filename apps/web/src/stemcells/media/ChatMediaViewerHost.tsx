@@ -7,6 +7,7 @@ import {
   useAttachedPictureUrls,
   useOpenedMedia,
   useOwnsChatWindowInput,
+  type AttachPreviewFile,
   type ChatPlace,
   type MediaItem,
   type MediaPreview,
@@ -25,6 +26,7 @@ import { pressedMedia } from "./thumbnails";
 export function ChatMediaViewerHost(props: {
   threadRef: Pick<ChatPlace, "environmentId" | "threadId">;
   cwd: string | null | undefined;
+  onAttachFile?: AttachPreviewFile | undefined;
 }) {
   const threadKey = scopedThreadKey(props.threadRef);
   const preview = useOpenedMedia(threadKey);
