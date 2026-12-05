@@ -8,6 +8,7 @@ import {
 } from "../../composerDraftStore";
 import { readThreadShell } from "../../state/entities";
 import type { CellRef } from "../tabs/layout";
+import { NEW_CELL_DRAFT_KEY } from "./newCell";
 import { threadRefOf, type ThreadRouteTarget } from "./routes";
 
 /**
@@ -54,6 +55,14 @@ export function fileDraftUnderPane(draftId: string, paneId: string): void {
     draftId as DraftId,
     { threadId: session.threadId },
   );
+}
+
+/** Whether `draftId` is an unsent draft a pane files under a key of its own: a pane's, or the new Cell's. */
+export function heldByPane(draftId: string): boolean {
+  const session = useComposerDraftStore.getState().getDraftSession(draftId as DraftId);
+  if (!session || session.promotedTo != null) return false;
+  const key = session.logicalProjectKey;
+  return key.startsWith(PANE_DRAFT_KEY_PREFIX) || key === NEW_CELL_DRAFT_KEY;
 }
 
 /** A draft no pane shows any more is dropped, unless it holds writing or was sent. */

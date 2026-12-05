@@ -63,6 +63,7 @@ import * as UpstreamPanelInlineSize from "../../../hooks/usePreviewPanelInlineSi
 import * as UpstreamOpenSurfaceInMainView from "../../../hooks/useOpenSurfaceInMainView";
 import * as UpstreamSideThreadTrigger from "../../../hooks/useSideThreadTrigger";
 import * as UpstreamChatThreadActions from "../../../lib/chatThreadActions";
+import * as UpstreamMoveDraftToProject from "../../../lib/moveDraftToProject";
 import * as UpstreamSideChatPane from "../../../lib/sideChatPane";
 import * as UpstreamVisibleAnimation from "../../../lib/visibleAnimation";
 import * as UpstreamUseChatShortcuts from "../../../components/chat/useChatShortcuts";
@@ -88,6 +89,7 @@ import * as OurBrowserSurfaceSlot from "./BrowserSurfaceSlot";
 import * as OurHostedBrowserWebview from "./HostedBrowserWebview";
 import * as OurChatComposer from "./ChatComposer";
 import * as OurChatThreadActions from "./chatThreadActions";
+import * as OurMoveDraftToProject from "./moveDraftToProject";
 import * as OurComposerPromptEditor from "./ComposerPromptEditorTiptap";
 import * as OurComposerStashBadge from "./ComposerStashBadge";
 import * as OurThreadDetailsUsage from "./ThreadDetailsUsage";
@@ -646,6 +648,20 @@ const CASES: Readonly<Record<string, Case>> = {
       "apps/web/src/components/desktop/SnapShotCoordinator.tsx": [
         "../../lib/chatThreadActions",
         ["resolveThreadActionProjectRef"],
+      ],
+    },
+  },
+  "apps/web/src/lib/moveDraftToProject.ts": {
+    upstream: UpstreamMoveDraftToProject,
+    substitute: OurMoveDraftToProject satisfies typeof UpstreamMoveDraftToProject,
+    importers: {
+      "apps/web/src/components/chat/DraftHeroHeadline.tsx": [
+        "~/lib/moveDraftToProject",
+        ["moveDraftToProject"],
+      ],
+      "apps/web/src/components/CommandPalette.tsx": [
+        "../lib/moveDraftToProject",
+        ["moveDraftToProject"],
       ],
     },
   },

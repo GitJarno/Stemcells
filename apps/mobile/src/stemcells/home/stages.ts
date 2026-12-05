@@ -7,8 +7,15 @@ interface StageLabel {
 }
 
 // Tailwind finds classes by reading the source, so each is written out whole.
+const WORKING: StageLabel = {
+  className: "text-stage-working",
+  iconTintClassName: "accent-stage-working",
+};
+
+// T3 tells a Cell setting up its workspace apart from one at work; both work here.
 export const STAGE_OF_STATUS: Readonly<Partial<Record<string, StageLabel>>> = {
-  working: { className: "text-stage-working", iconTintClassName: "accent-stage-working" },
+  preparing: WORKING,
+  working: WORKING,
   input: { className: "text-stage-input", iconTintClassName: "accent-stage-input" },
   request: { className: "text-stage-request", iconTintClassName: "accent-stage-request" },
 };
