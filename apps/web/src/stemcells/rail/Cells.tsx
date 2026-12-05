@@ -120,6 +120,7 @@ import { useRowMotion } from "./rowMotion";
 import { ColumnSky } from "./Sky";
 import { StagePager } from "./StagePager";
 import { useRailUndoNotice } from "./undoNotice";
+import { useHoldOpening } from "../opening/handle";
 import { UndoLine } from "./UndoLine";
 import { UnlessBetter, UpdateBanner } from "./UpdateBanner";
 import "../tokens/stemcells.css";
@@ -156,6 +157,8 @@ export function Cells() {
   const shownStage = aim ?? stage;
   const view = useSyncExternalStore(page.subscribe, page.read, page.read);
   const { cells, conditions } = useNeeds();
+  // Awake's rows come with the needs feed: until then the opening's word stands over the column.
+  useHoldOpening(cells === null);
   const shelves = useShelves();
   const environmentId = usePrimaryEnvironmentId();
   const projects = useRailProjects();
@@ -324,7 +327,7 @@ export function Cells() {
                   now={now}
                   view={rowsView}
                   shown={stage === "awake"}
-                  empty={<p data-cells-none="">{EMPTY_WORDS.awake}</p>}
+                  empty={cells === null ? null : <p data-cells-none="">{EMPTY_WORDS.awake}</p>}
                 />
               </>
             ),

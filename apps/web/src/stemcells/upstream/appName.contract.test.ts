@@ -77,8 +77,8 @@ describe("the app's name", () => {
     expect(webViteConfigSource).toContain(
       "return html.replace(/<title>[^<]*<\\/title>/, `<title>${title}</title>`);",
     );
-    expect(substitutesPluginSource).toContain(
-      'transformIndexHtml: { order: "post", handler: naming.transformIndexHtml },',
+    expect(substitutesPluginSource).toMatch(
+      /transformIndexHtml: \{\s*order: "post",\s*handler: \(html: string\) => naming\.transformIndexHtml\(/,
     );
     const stamped = indexHtmlSource.replace(
       /<title>[^<]*<\/title>/,
