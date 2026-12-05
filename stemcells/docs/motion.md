@@ -88,6 +88,31 @@ Why each:
 - **A new token needs a new meaning.** A motion with a meaning above takes
   that primitive's token.
 
+## The opening
+
+Opening the app is one moment on every surface (`stemcells/brand/opening.ts`
+holds its geometry and timings for both).
+
+- The first frame is the launch screen's: the phone's launch image and the
+  page's first paint are "stem" alone at the middle, on the home's ground, so
+  the app's first drawn frame continues it. A change to the word, its size or
+  the phone's ground re-renders the launch art (`render-phone-art`) and needs
+  a native build.
+- "cells" slides out from under "stem" while the pair re-centres (a Move,
+  420 ms), rests 160 ms, then flies into the header's wordmark: a critically
+  damped spring from rest, ended on a known frame (480 ms), while the ground
+  fades and the first screen shows under it. With no wordmark in sight, or
+  under Reduce Motion, the word fades instead (an Enter's curve, 200 ms).
+- The word stands while the first screen is still being made: whatever would
+  move once shown (rows, their order, the header's inset, the creatures)
+  holds it, and leaves it when done. It flies after 1.5 s whatever still
+  holds it (on the Mac, 1.5 s after the app mounts). A fix for something
+  that jumps after the opening is a hold, or making it ready sooner; never a
+  delay.
+- On the phone each step advances by frames shown, a held-back frame one step
+  at most: the first screen mounts under it, and a busy frame must slow the
+  word, not skip it.
+
 ## The send
 
 The chat is where these meet, on both surfaces.
