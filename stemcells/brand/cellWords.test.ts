@@ -151,7 +151,9 @@ describe("another language", () => {
 
 /** The text of every message in an app's sources, as a build prints it, and its file. */
 function builtMessages(app: string): Array<{ readonly file: string; readonly texts: string[] }> {
-  return sourceDirs(REPO_ROOT, app).flatMap((dir) =>
+  // The phone's catalog also scans upstream's Nitro trial, which Stemcells never builds.
+  const dirs = sourceDirs(REPO_ROOT, app).filter((dir) => dir !== "apps/mobile-nitro/src");
+  return dirs.flatMap((dir) =>
     NodeFS.readdirSync(NodePath.join(REPO_ROOT, dir), { recursive: true, encoding: "utf8" })
       .map((file) => `${dir}/${file.split(NodePath.sep).join("/")}`)
       .filter((file) => /\.tsx?$/.test(file) && !/\.(?:test|browser\.test)\.tsx?$/.test(file))

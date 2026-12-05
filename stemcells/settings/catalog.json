@@ -53,6 +53,10 @@
       "label": "Scheduled tasks"
     },
     {
+      "path": "/settings/tools",
+      "label": "Tools"
+    },
+    {
       "path": "/settings/source-control",
       "label": "Source control & issues"
     },
@@ -279,6 +283,11 @@
       "page": "/settings/general"
     },
     {
+      "id": "navigation-entries",
+      "title": "Navigation entries",
+      "page": "/settings/general"
+    },
+    {
       "id": "project-order",
       "title": "Project order",
       "page": "/settings/general"
@@ -353,6 +362,11 @@
     {
       "id": "prompt-suggestions-beta",
       "title": "Suggest next prompt",
+      "page": "/settings/labs"
+    },
+    {
+      "id": "mcp-gateway-beta",
+      "title": "MCP gateway",
       "page": "/settings/labs"
     },
     {
@@ -1191,6 +1205,11 @@
       "id": "scheduled-tasks",
       "title": "Scheduled tasks",
       "page": "/settings/scheduled-tasks"
+    },
+    {
+      "id": "mcp-servers",
+      "title": "MCP servers",
+      "page": "/settings/tools"
     },
     {
       "id": "agent-browser-access",

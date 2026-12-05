@@ -25,17 +25,19 @@ function body(source: string, name: string): string {
 describe("the composer light's contracts with upstream", () => {
   it("is the first thing inside the composer's main surface, told the composer's provider", () => {
     expect(chatComposer).toMatch(
-      /<ComposerSurface\.Main\b[^>]*>\s*<Stemcells\.CellComposerGlass provider=\{selectedProvider\} \/>\s*<div\s+ref=\{composerSurfaceRef\}/,
+      /data-chat-composer-main-surface="true"[^>]*>\s*<Stemcells\.CellComposerGlass provider=\{selectedProvider\} \/>\s*<div\s+ref=\{composerSurfaceRef\}/,
     );
   });
 
   it("the main surface carries the attribute glow.css names, and is a stacking context", () => {
     // The light's z-index -1 puts it over this surface's own background and
     // under the words only because the surface stacks its children.
-    const main = body(composerSurface, "Main");
-    expect(main).toContain('data-chat-composer-main-surface="true"');
-    expect(main).toMatch(/"group relative z-10 rounded-2xl p-px"/);
-    expect(main).toContain("{...props}");
+    expect(chatComposer).toMatch(
+      /data-chat-composer-main-surface="true"\s+className=\{composerMainSurfaceClassName\(/,
+    );
+    expect(body(composerSurface, "composerMainSurfaceClassName")).toMatch(
+      /"group relative z-10 rounded-2xl p-px"/,
+    );
   });
 
   it("the composer names its glass's colour in a property the light reads", () => {
@@ -46,10 +48,13 @@ describe("the composer light's contracts with upstream", () => {
     const shell = body(composerSurface, "Shell");
     expect(shell).toContain('data-slot="composer-shell"');
     expect(shell).toContain("[--chat-composer-outline:");
-    // The plate draws it, and so does the main surface under an upstream banner.
-    expect(composerSurface).toContain("after:border-(--chat-composer-outline)");
+    // The plate draws it, with Appearance's contrast, and so does the main surface under a banner.
+    expect(shell).toContain(
+      "[--chat-composer-contrast-outline:color-mix(in_srgb,var(--chat-composer-outline),",
+    );
+    expect(composerSurface).toContain("after:border-(--chat-composer-contrast-outline)");
     expect(body(composerSurface, "Host")).toContain("outlineClasses");
-    expect(body(composerSurface, "Main")).toContain("outlineClasses");
+    expect(body(composerSurface, "composerMainSurfaceClassName")).toContain("outlineClasses");
   });
 
   it("the send button is the last button in the composer's trailing actions", () => {

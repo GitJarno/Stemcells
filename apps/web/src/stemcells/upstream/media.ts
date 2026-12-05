@@ -5,6 +5,7 @@
  * `media.contract.test.ts` pins them.
  */
 import { useAtomValue } from "@effect/atom-react";
+import { parseScopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { resolveMediaSource } from "@t3tools/client-runtime/media-source";
 import {
   resolveViewedImageAsset,
@@ -12,6 +13,7 @@ import {
 } from "@t3tools/client-runtime/work-log/presentation";
 import type { AssetResource, EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { parseComposerContextHref } from "@t3tools/shared/composerContextReferences";
+import { projectScriptCwd } from "@t3tools/shared/projectScripts";
 import {
   isWindowsDrivePathHref,
   normalizeMarkdownLinkDestination,
@@ -31,9 +33,11 @@ import { resolveProtocolRelativeMediaUrl } from "../../components/media/mediaCon
 import { rewriteMarkdownFileUriHref } from "../../markdown-links";
 import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { selectMessageImageResources, type TimelineEntry } from "../../session-logic";
+import { useProject, useQuietThreadShell } from "../../state/entities";
 import { isFileAttachment, isImageAttachment, isVideoAttachment } from "../../types";
 
 export { AttachmentImage } from "../../components/media/AttachmentImage";
+export type { AttachPreviewFile } from "../../components/media/mediaContent";
 export { composerFloatingLayerProps } from "../../components/chat/composerEventScope";
 /** Upstream's drawing tools, which draw in the fitted picture `ZoomableImage` holds as its `overlay`. */
 export {
@@ -44,7 +48,6 @@ export {
 export { ZoomableImage } from "../../components/chat/ZoomableImage";
 /** Whether this chat's pane is the one that answers the window's keys (the focused pane). */
 export { useOwnsChatWindowInput } from "../../components/chat/chatWindowInput";
-export { scopedThreadKey } from "@t3tools/client-runtime/environment";
 export { MediaActions } from "../../components/media/MediaActions";
 export { MediaVideoPlayer } from "../../components/media/MediaVideoPlayer";
 export { isContextMenuOpen } from "../../contextMenuFallback";
@@ -73,6 +76,21 @@ export interface ChatPlace {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId;
   readonly cwd: string | undefined;
+}
+
+/** A chat's place, from the key upstream's preview host is given; its folder as `ChatView`'s `gitCwd`. */
+export function useChatPlace(threadKey: string): ChatPlace | null {
+  const threadRef = parseScopedThreadKey(threadKey);
+  const shell = useQuietThreadShell(threadRef);
+  const project = useProject(shell ? scopeProjectRef(shell.environmentId, shell.projectId) : null);
+  if (threadRef === null) return null;
+  const cwd = project
+    ? projectScriptCwd({
+        project: { cwd: project.workspaceRoot },
+        worktreePath: shell?.worktreePath ?? null,
+      })
+    : undefined;
+  return { environmentId: threadRef.environmentId, threadId: threadRef.threadId, cwd };
 }
 
 /**

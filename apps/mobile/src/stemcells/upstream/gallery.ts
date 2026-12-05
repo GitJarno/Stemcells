@@ -14,4 +14,4 @@ export type {
 export { messageImageGallery } from "../../features/threads/messageImageGallery";
 export { filePreviewKey } from "../../lib/filePreviewGallery";
 export { resolveMarkdownMediaPreview } from "../../lib/markdownMedia";
-export type { ThreadFeedEntry } from "../../lib/threadActivity";
+export type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";

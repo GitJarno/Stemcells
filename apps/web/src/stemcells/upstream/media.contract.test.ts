@@ -154,6 +154,7 @@ describe("opening a picture", () => {
     expect(appAtomRegistry.get(expandedImagePreviewAtom)).toEqual({
       threadKey: "env:thread-1",
       preview,
+      fromTimeline: false,
     });
     closeOpenedMedia("env:another");
     expect(appAtomRegistry.get(expandedImagePreviewAtom)).not.toBeNull();

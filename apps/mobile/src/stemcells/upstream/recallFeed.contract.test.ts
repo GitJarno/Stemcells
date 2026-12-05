@@ -9,7 +9,10 @@ import {
 import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
-import { buildThreadFeed, deriveThreadFeedPresentation } from "../../lib/threadActivity";
+import {
+  buildThreadFeed,
+  deriveThreadFeedPresentation,
+} from "@t3tools/client-runtime/work-log/thread-feed";
 import { withPlans } from "../aski/plan/under";
 import type { RecallAnswer } from "../recall/kit";
 import { withRecall } from "../recall/feed";

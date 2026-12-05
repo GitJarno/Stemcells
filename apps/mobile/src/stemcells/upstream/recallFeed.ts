@@ -5,7 +5,7 @@
 import { MessageId } from "@t3tools/contracts";
 import { resolveUserMessagePresentation } from "@t3tools/client-runtime/user-message";
 
-import type { ThreadFeedEntry } from "../../lib/threadActivity";
+import type { ThreadFeedEntry } from "@t3tools/client-runtime/work-log/thread-feed";
 
 export type { ThreadFeedEntry };
 export type MessageEntry = Extract<ThreadFeedEntry, { readonly type: "message" }>;

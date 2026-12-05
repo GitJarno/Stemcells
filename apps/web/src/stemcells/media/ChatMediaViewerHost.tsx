@@ -3,10 +3,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   attachedPictureResources,
   closeOpenedMedia,
-  scopedThreadKey,
   useAttachedPictureUrls,
+  useChatPlace,
   useOpenedMedia,
   useOwnsChatWindowInput,
+  type AttachPreviewFile,
   type ChatPlace,
   type MediaItem,
   type MediaPreview,
@@ -17,16 +18,17 @@ import { MarkdownSources, chatReel, itemKey, reelAround } from "./reel";
 import { pressedMedia } from "./thumbnails";
 
 /**
- * A chat's media viewer. `ChatView` renders this where it rendered
- * upstream's preview host (a seam): every thumbnail in the chat still opens
- * through upstream's `openExpandedImagePreview`, and the viewer steps
- * through the whole chat, as its timeline draws it (`chatEntries.ts`).
+ * A chat's media viewer, in place of upstream's preview host (the `ExpandedImageDialog`
+ * substitute): every thumbnail in the chat still opens through upstream's
+ * `openExpandedImagePreview`, and the viewer steps through the whole chat, as its timeline
+ * draws it (`chatEntries.ts`).
  */
 export function ChatMediaViewerHost(props: {
-  threadRef: Pick<ChatPlace, "environmentId" | "threadId">;
-  cwd: string | null | undefined;
+  readonly threadKey: string;
+  readonly onAttachFile?: AttachPreviewFile | undefined;
 }) {
-  const threadKey = scopedThreadKey(props.threadRef);
+  const { threadKey } = props;
+  const place = useChatPlace(threadKey);
   const preview = useOpenedMedia(threadKey);
   const ownsWindowInput = useOwnsChatWindowInput();
   const anchorRef = useRef<HTMLSpanElement>(null);
@@ -50,13 +52,12 @@ export function ChatMediaViewerHost(props: {
   return (
     <>
       <span ref={anchorRef} hidden />
-      {preview && clicked ? (
+      {preview && clicked && place ? (
         <OpenedMedia
           key={`${itemKey(clicked)}:${preview.index}`}
           preview={preview}
           clicked={clicked}
-          place={props.threadRef}
-          cwd={props.cwd ?? undefined}
+          place={place}
           threadKey={threadKey}
           scope={scope}
           ownsWindowInput={ownsWindowInput}
@@ -70,8 +71,7 @@ export function ChatMediaViewerHost(props: {
 function OpenedMedia(props: {
   preview: MediaPreview;
   clicked: MediaItem;
-  place: Pick<ChatPlace, "environmentId" | "threadId">;
-  cwd: string | undefined;
+  place: ChatPlace;
   threadKey: string;
   scope: Element | null;
   ownsWindowInput: boolean;
@@ -85,7 +85,7 @@ function OpenedMedia(props: {
       opener: focused,
     };
   });
-  const { environmentId, threadId } = props.place;
+  const { environmentId, threadId, cwd } = props.place;
   const entries = useChatEntries(props.threadKey);
   const resources = attachedPictureResources(entries);
   const urls = useAttachedPictureUrls(environmentId, resources);
@@ -98,7 +98,7 @@ function OpenedMedia(props: {
   });
   const reel = chatReel(
     entries,
-    { environmentId, threadId, cwd: props.cwd },
+    { environmentId, threadId, cwd },
     (id) => urlById.get(id),
     sources.of,
   );

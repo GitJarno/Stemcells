@@ -6,4 +6,3 @@
  */
 export { useOwnsChatWindowInput } from "../../../components/chat/chatWindowInput";
 export { CellComposerLine } from "../../composer/CellComposerLine";
-export { ChatMediaViewerHost } from "../../media/ChatMediaViewerHost";

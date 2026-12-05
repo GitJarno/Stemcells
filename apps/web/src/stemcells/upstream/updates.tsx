@@ -8,7 +8,7 @@ import { resolveDesktopUpdateButtonAction } from "../../components/desktopUpdate
 import { openDesktopUpdateReleaseNotes } from "../../components/desktopUpdate.toast";
 import {
   collectProviderUpdateCandidates,
-  hasOneClickUpdateProviderCandidate,
+  canOneClickUpdateProviderCandidate,
   isProviderUpdateActive,
 } from "../../components/ProviderUpdateLaunchNotification.logic";
 import { useProviderUpdates } from "../../components/ProviderUpdatesAction";
@@ -130,7 +130,11 @@ export function useProviderOffers(): ReadonlyArray<ProviderOffer> {
     if (environment.connection.phase !== "connected") return [];
     const providers = providersByEnvironment.get(environment.environmentId) ?? [];
     return collectProviderUpdateCandidates(providers)
-      .filter((candidate) => hasOneClickUpdateProviderCandidate(candidate, providers))
+      .filter(
+        (candidate) =>
+          isProviderUpdateActive(candidate) ||
+          canOneClickUpdateProviderCandidate(candidate, providers),
+      )
       .map((candidate): ProviderOffer => {
         const state = candidate.updateState;
         const failed = state?.status === "failed" || state?.status === "unchanged";

@@ -5,7 +5,10 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 
 import {
   hasUnseenCompletion,
-  resolveSidebarThreadStatus,
+  resolveThreadListStatus,
+} from "@t3tools/client-runtime/state/thread-status";
+
+import {
   resolveThreadLastVisitedAt,
   resolveThreadStatusPill,
   type ThreadStatusPill,
@@ -91,5 +94,5 @@ const isCellStatus = (label: string | undefined): label is CellStatus =>
 
 /** Whether the chat's worktree is still being set up, where upstream's row says "Setting up". */
 export function isSettingUp(shell: EnvironmentThreadShell): boolean {
-  return resolveSidebarThreadStatus(shell) === "preparing";
+  return resolveThreadListStatus(shell) === "preparing";
 }

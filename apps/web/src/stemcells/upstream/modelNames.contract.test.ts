@@ -4,7 +4,7 @@
  * `stemcells/models/names.ts`, a substitute or the seam, not in the views.
  */
 import { ProviderDriverKind } from "@t3tools/contracts";
-import { formatCodexModelName, formatModelSlugName } from "@t3tools/shared/model";
+import { formatModelSlugName } from "@t3tools/shared/model";
 import { describe, expect, it } from "vite-plus/test";
 
 import providerModelsSectionSource from "../../components/settings/ProviderModelsSection.tsx?raw";
@@ -36,10 +36,8 @@ describe("concise model names' contracts with upstream", () => {
     // Views fall back to these when a model isn't in the provider's list.
     expect(conciseModelName(formatModelSlugName("claude-opus-5-5"))).toBe("Opus 5.5");
     expect(conciseModelName(formatModelSlugName("gpt-6.1-sol"))).toBe("Sol 6.1");
-    expect(conciseModelName(formatCodexModelName("gpt-5.5"))).toBe("GPT 5.5");
     expect(conciseModelName(formatModelSlugName("gemini-3.8-flash-high"))).toBe("Flash 3.8 High");
     expect(conciseModelName(formatModelSlugName("gpt-5.3-codex-spark"))).toBe("Codex Spark 5.3");
-    expect(conciseModelName(formatCodexModelName("gpt-5.3-codex-spark"))).toBe("Codex Spark 5.3");
   });
 
   it("the display funnel writes concise names, after dropping a sub-provider prefix", () => {

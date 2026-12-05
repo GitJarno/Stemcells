@@ -1,5 +1,6 @@
 import { MessageId, RunId } from "@t3tools/contracts";
-import { isValidElement } from "react";
+import { createElement, isValidElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vite-plus/test";
 
 import rootRoute from "../../routes/__root.tsx?raw";
@@ -9,7 +10,7 @@ import {
   computeStableMessagesTimelineRows,
   workEntryDisplayLabel,
 } from "../../components/chat/MessagesTimeline.logic";
-import { usageLimitRecoveryBannerItem as upstreamBannerItem } from "../../components/chat/UsageLimitRecoveryBanner";
+import { useUsageLimitRecoveryBannerItem as useUpstreamBannerItem } from "../../components/chat/UsageLimitRecoveryBanner";
 import type { TimelineEntry } from "../../session-logic";
 import {
   CARRIES_ON,
@@ -23,7 +24,7 @@ import sidebarSubstitute from "./substitutes/Sidebar.tsx?raw";
 import cellWorkspace from "../tabs/CellWorkspace.tsx?raw";
 import { CONTINUE_LINE } from "./limitResume";
 import { deriveMessagesTimelineRowsWithState } from "./substitutes/MessagesTimeline.logic";
-import { usageLimitRecoveryBannerItem } from "./substitutes/UsageLimitRecoveryBanner";
+import { useUsageLimitRecoveryBannerItem } from "./substitutes/UsageLimitRecoveryBanner";
 
 /**
  * Upstream behaviour a Cell's resume after a usage limit relies on, on the
@@ -101,6 +102,25 @@ describe("the limit banner", () => {
     onChange: async () => {},
   };
 
+  /** What a banner hook hands its row, read from one render: upstream keeps the item's builder to itself. */
+  const itemOf = (
+    useItem: typeof useUpstreamBannerItem,
+    recovery: Parameters<typeof useUpstreamBannerItem>[0],
+  ) => {
+    let item: ReturnType<typeof useUpstreamBannerItem> = null;
+    function Probe() {
+      item = useItem(recovery);
+      return null;
+    }
+    renderToStaticMarkup(createElement(Probe));
+    expect(item).not.toBeNull();
+    return item!;
+  };
+  type Recovery = NonNullable<Parameters<typeof useUpstreamBannerItem>[0]>;
+  const upstreamBannerItem = (recovery: Recovery) => itemOf(useUpstreamBannerItem, recovery);
+  const usageLimitRecoveryBannerItem = (recovery: Recovery) =>
+    itemOf(useUsageLimitRecoveryBannerItem, recovery);
+
   /** The `CarriesOnLine` in `item.children`, whatever upstream put there. */
   const findLine = (item: { children?: unknown }) =>
     isValidElement<{ children?: unknown }>(item.children)
@@ -115,12 +135,17 @@ describe("the limit banner", () => {
   it("is upstream's, with Continue before upstream's actions and a line of ours under it", () => {
     const theirs = upstreamBannerItem(props);
     const ours = usageLimitRecoveryBannerItem(props);
-    // Upstream's line stays theirs, the reset time, whole.
-    expect({ ...ours, actions: null, children: null }).toEqual({
-      ...theirs,
-      actions: null,
-      children: null,
-    });
+    // Upstream's line stays theirs, the reset time, whole; each render owns its own elements.
+    const plain = (item: object) =>
+      Object.fromEntries(
+        Object.entries(item).map(([key, value]) => [
+          key,
+          isValidElement(value) ? { type: value.type, props: value.props } : value,
+        ]),
+      );
+    expect(plain({ ...ours, actions: null, children: null })).toEqual(
+      plain({ ...theirs, actions: null, children: null }),
+    );
     expect(isValidElement(ours.actions) && ours.actions.type).toBe(LimitActions);
     const actions = ours.actions as { props: { upstream: unknown } };
     // Upstream's actions, whatever is scheduled: re-arm, cancel, snooze.

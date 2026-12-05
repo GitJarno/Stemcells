@@ -50,7 +50,15 @@ function slot() {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   const host = document.createElement("div");
   const root = createRoot(host);
-  act(() => root.render(<ThreadUndoNotice visible onOpenThread={() => undefined} />));
+  act(() =>
+    root.render(
+      <ThreadUndoNotice
+        visible
+        onOpenThread={() => undefined}
+        onClearanceChange={() => undefined}
+      />,
+    ),
+  );
   return { host, [Symbol.dispose]: () => act(() => root.unmount()) };
 }
 

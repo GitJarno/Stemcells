@@ -267,7 +267,7 @@ export const KEPT: ReadonlyArray<Kept> = [
     previews:`,
   ),
   ...keep(
-    /^apps\/mobile\/src\/lib\/mobileTheme\.ts$/,
+    /^packages\/shared\/src\/mobileTheme\.ts$/,
     `${T3S_OWN}: T3's theme`,
     `label: "T3 Code" },
   { id: "material-you"`,
@@ -283,9 +283,15 @@ export const KEPT: ReadonlyArray<Kept> = [
     "# Added by T3 Code",
   ),
   ...keep(
-    /^apps\/mobile\/src\/lib\/saveImageToLibrary\.ts$/,
-    `${ON_DISK}: Android's folder of saved pictures, named by upstream's native module`,
+    /^apps\/mobile\/src\/state\/mediaActions\.ts$/,
+    `${ON_DISK}: Android's folders of saved pictures and videos, named by upstream's native module`,
+    "Movies/T3 Code",
     "Pictures/T3 Code",
+  ),
+  ...keep(
+    /^apps\/mobile\/src\/lib\/saveToMediaLibrary\.ts$/,
+    `${ON_DISK}: Android's folders of saved pictures and videos, named by upstream's native module`,
+    "Movies/T3 Code",
   ),
   ...keep(
     /^apps\/web\/src\/components\/settings\/SnapShotSetupDialog\.tsx$/,

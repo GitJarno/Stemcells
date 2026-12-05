@@ -128,8 +128,8 @@ export const WORD_TABLE: ReadonlyArray<Swap> = [
     within("accessibilityHint={gt`Opens this turn's subagents`}", "subagents", SUBCELL.many),
   ),
   ...inFile(
-    `${PHONE}/threads/threadOrder.ts`,
-    // What a drag onto or off the Settled shelf says it does.
+    "packages/client-runtime/src/state/threadOrder.ts",
+    // What a drag onto or off the Settled shelf says it does, on the phone and the Mac.
     within('resolve(msg({ context: "verb, thread action" })`Settle`)', "Settle", SLEEP),
     within('resolve(msg({ context: "verb, thread action" })`Unsettle`)', "Unsettle", WAKE),
   ),

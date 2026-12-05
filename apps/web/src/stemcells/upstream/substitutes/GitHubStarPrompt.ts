@@ -5,3 +5,5 @@
 import type * as Upstream from "../../../components/GitHubStarPrompt";
 
 export const recordPromptSent: typeof Upstream.recordPromptSent = () => Promise.resolve();
+
+export const startGitHubStarPromptSync: typeof Upstream.startGitHubStarPromptSync = () => () => {};

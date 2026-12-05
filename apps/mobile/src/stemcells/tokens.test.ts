@@ -3,7 +3,8 @@ import * as NodeFS from "node:fs";
 
 import { describe, expect, it } from "vite-plus/test";
 
-import { DATA_HUES, DIFF, DONE, ERROR, GLOW, INK, NEEDS_YOU, TONES, WORKING } from "./tokens";
+import { INK } from "../../../../stemcells/brand/phoneLook.ts";
+import { DATA_HUES, DIFF, DONE, ERROR, GLOW, NEEDS_YOU, TONES, WORKING } from "./tokens";
 
 const web = (path: string) =>
   NodeFS.readFileSync(new URL(`../../../web/src/${path}`, import.meta.url), "utf8");

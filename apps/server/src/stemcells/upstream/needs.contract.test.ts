@@ -1,8 +1,11 @@
+// @effect-diagnostics nodeBuiltinImport:off - reads the Claude adapter's source on disk.
 /**
  * Upstream shapes Aski's needs list reads. A failure here after a sync
  * names what moved: a request kind with no card, a run status the list
  * doesn't place, or a shell field the fixtures no longer match.
  */
+import * as NodeFS from "node:fs";
+
 import {
   CheckpointId,
   CheckpointRef,
@@ -32,7 +35,6 @@ import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
 import { describe, expect, it } from "vite-plus/test";
 
-import { claudeUserInputQuestions } from "../../orchestration-v2/Adapters/ClaudeAdapterV2.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as OrchestrationEventStore from "../../persistence/OrchestrationEventStore.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
@@ -59,6 +61,10 @@ import {
 } from "./needs.fixture.ts";
 
 const decodeQuestion = Schema.decodeUnknownSync(OrchestrationV2UserInputQuestion);
+const claudeAdapter = NodeFS.readFileSync(
+  new URL("../../orchestration-v2/Adapters/ClaudeAdapterV2.ts", import.meta.url),
+  "utf8",
+);
 
 describe("upstream's thread shell, as the needs list reads it", () => {
   it("has a card for every kind of runtime request", () => {
@@ -94,19 +100,21 @@ describe("upstream's thread shell, as the needs list reads it", () => {
   });
 
   it("carries a question's option preview from Claude's tool to the wire", () => {
-    const [question] = claudeUserInputQuestions({
-      questions: [
-        {
-          question: "Which layout?",
-          options: [{ label: "Wide", description: "Two columns", preview: "[ a | b ]" }],
-        },
-      ],
-    });
-    expect(question?.options[0]?.preview).toBe("[ a | b ]");
+    // Upstream keeps Claude's question reader to itself; it copies each option's preview.
+    expect(claudeAdapter).toMatch(
+      /function claudeUserInputQuestions[\s\S]*?typeof optionRecord\.preview === "string"\s*\?\s*\{ preview: optionRecord\.preview \}/,
+    );
+    const question = {
+      id: "Which layout?",
+      header: "Question 1",
+      question: "Which layout?",
+      options: [{ label: "Wide", description: "Two columns", preview: "[ a | b ]" }],
+      multiSelect: false,
+    };
     // Decoding keeps only what the schema names: a wire with no `preview` drops it here.
     const [option] = decodeQuestion({
       ...question,
-      options: question?.options.map((sent) => ({ ...sent, own: 1 })),
+      options: question.options.map((sent) => ({ ...sent, own: 1 })),
     }).options;
     expect(option).toEqual({ label: "Wide", description: "Two columns", preview: "[ a | b ]" });
   });

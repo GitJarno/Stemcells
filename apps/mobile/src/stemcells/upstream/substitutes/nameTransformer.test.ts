@@ -124,7 +124,7 @@ describe("the phone's build says Stemcells", () => {
   });
 
   it("keeps what the list keeps: T3's own theme", async () => {
-    expect(await built("src/lib/mobileTheme.ts")).toContain('label: "T3 Code"');
+    expect(await built("../../packages/shared/src/mobileTheme.ts")).toContain('label: "T3 Code"');
   });
 
   it("fails a bundle whose code says T3's name outside a kept line's words", async () => {
@@ -155,7 +155,10 @@ describe("the phone's build says Stemcells", () => {
     // from another file are not.
     const theme = '[{id:a,label:"T3 Code"},{id:"material-you",label:"Material You"}]';
     await expect(
-      serialize({ "src/lib/mobileTheme.ts": theme, "src/b.ts": `x("${APP_NAME}")` }),
+      serialize({
+        "../../packages/shared/src/mobileTheme.ts": theme,
+        "src/b.ts": `x("${APP_NAME}")`,
+      }),
     ).resolves.toBe("the bundle");
     await expect(serialize({ "src/lib/otherTheme.ts": theme })).rejects.toThrow(/otherTheme\.ts/);
     // The WebView scripts, already built and checked by module, are checked

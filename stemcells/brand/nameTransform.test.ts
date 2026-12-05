@@ -206,7 +206,7 @@ describe("a build's output", () => {
         "apps/web/src/components/settings/ThemePreviewCircles.tsx",
         "WH=[{id:`default`,label:`T3 Code`,previews:[`light`,`dark`].map(e=>e)}]",
       ],
-      ["apps/mobile/src/lib/mobileTheme.ts", '[{id:a,label:"T3 Code"},{id:"material-you"}]'],
+      ["packages/shared/src/mobileTheme.ts", '[{id:a,label:"T3 Code"},{id:"material-you"}]'],
       // An escaped quote, an escaped character.
       [
         "packages/contracts/src/t3ProjectFile.ts",

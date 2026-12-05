@@ -7,6 +7,6 @@ export {
   type AttachmentPreviewFile,
   downloadAttachmentForPreview,
 } from "../../lib/attachmentDownload";
-export { formatBytes } from "../../lib/formatBytes";
+export { formatBytes } from "@t3tools/shared/formatBytes";
 export { AppText } from "../../components/ui/AppText";
 export { OverlayPortal } from "../../components/ui/OverlayPortal";

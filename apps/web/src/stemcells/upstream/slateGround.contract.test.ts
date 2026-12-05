@@ -67,7 +67,9 @@ describe("a chat paints nothing over the slate", () => {
     );
     expect(threadTimeline).toMatch(/return \(\s*<MessagesTimeline [^>]*\/>\s*\);/);
     expect(threadFind).toContain("<ChatCanvas {...canvasProps} />");
-    expect(chatCanvas).toMatch(/data-chat-canvas[\s\S]*?\{children\}\s*<\/div>/);
+    expect(chatCanvas).toMatch(
+      /data-chat-canvas[\s\S]*?<ChatCanvasTimelineContext value=\{timelineContext\}>\{children\}<\/ChatCanvasTimelineContext>\s*<\/div>/,
+    );
   });
 });
 

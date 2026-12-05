@@ -48,18 +48,18 @@ describe("Settings lists our pages in upstream's groups", () => {
   // Upstream's sidebar lists only what its groups name, and once took a path of ours for a
   // page of its own: each of our pages stands in the list once, beside all of upstream's.
   it("every page of ours, once, and every page of upstream's", () => {
-    const listed = settingsNavGroups(true).flatMap((group) => group.paths);
+    const listed = settingsNavGroups(true, true).flatMap((group) => group.paths);
     for (const path of Object.keys(STEMCELLS_SETTINGS_LABELS)) {
       expect(
         listed.filter((page) => page === path),
         path,
       ).toHaveLength(1);
     }
-    for (const path of Upstream.settingsNavGroups(true).flatMap((group) => group.paths)) {
+    for (const path of Upstream.settingsNavGroups(true, true).flatMap((group) => group.paths)) {
       expect(listed, path).toContain(path);
     }
-    expect(settingsNavGroups(false).map((group) => group.heading)).toEqual(
-      Upstream.settingsNavGroups(false).map((group) => group.heading),
+    expect(settingsNavGroups(false, false).map((group) => group.heading)).toEqual(
+      Upstream.settingsNavGroups(false, false).map((group) => group.heading),
     );
   });
 });

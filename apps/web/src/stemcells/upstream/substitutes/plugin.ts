@@ -156,6 +156,8 @@ export const SUBSTITUTES: Readonly<Record<string, string>> = {
   // the composer and in a sent message, says its label, not its file's name.
   "apps/web/src/components/composerContextPresentation.tsx": "composerContextPresentation.tsx",
   "apps/web/src/components/chat/UserMessageContextChips.tsx": "UserMessageContextChips.tsx",
+  // A chat's pictures and videos open in our viewer, which steps through the whole chat.
+  "apps/web/src/components/chat/ExpandedImageDialog.tsx": "ExpandedImageDialog.tsx",
 };
 
 /**
@@ -164,6 +166,8 @@ export const SUBSTITUTES: Readonly<Record<string, string>> = {
  * here would ship upstream's module (`substitutes.contract.test.ts` holds it there).
  */
 export const UPSTREAM_TESTS_OF_UPSTREAM: ReadonlyArray<string> = [
+  // The preview dialog our viewer stands in for.
+  "apps/web/src/components/chat/ExpandedImageDialog.browser.test.tsx",
   // The star prompt our substitute never shows.
   "apps/web/src/components/GitHubStarPrompt.test.ts",
   // The settle and snooze undo our substitute lets go as each lands.
