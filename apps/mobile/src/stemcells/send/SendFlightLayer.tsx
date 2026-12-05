@@ -371,7 +371,8 @@ function Flight(props: {
     // On one line both ways the message's words come in over the typed ones, which go once
     // covered; words that wrap differently cross over.
     const covered = oneLine && to !== null && to.height <= sentLine * 1.5;
-    const filled = within(ms, SEND_FLIGHT.fill, flight);
+    const tall = to !== null && sentLine > 0 && to.height > sentLine * 1.5;
+    const filled = within(ms, tall ? SEND_FLIGHT.fillTall : SEND_FLIGHT.fill, flight);
     const firsts = clock.picturesThen;
     const shifted = places.map((at) => (at === null ? null : shift(at)));
     const starts = shifted.map((at, index) => firsts[index] ?? at);

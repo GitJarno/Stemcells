@@ -18,12 +18,17 @@ import { KeyboardController } from "react-native-keyboard-controller";
 
 import { FAR_SEND, isDipped, isFar, useFarSend } from "../../send/farSend";
 import { feedReady, feedScrollRef } from "../../send/feedScrollRef";
-import { launchesNow, subscribeLaunch, takeLaunch } from "../../send/launch";
+import { launchesNow, type SentMessage, subscribeLaunch, takeLaunch } from "../../send/launch";
 import { sentMessageOf } from "../sentRows";
 import {
+  expectedPin,
+  freePin,
   movedPin,
+  pinFree,
   pinOf,
   pinSpacer,
+  pinStirred,
+  pinTo,
   sayPinSpace,
   spaceOf,
   standOf,
@@ -52,9 +57,20 @@ interface Live {
   readonly inset: number;
   readonly under: { readonly get: () => number } | undefined;
   readonly viewport: number;
+  readonly sending: boolean;
 }
 const lives = new WeakMap<LegendListRef, Live>();
-const ownEnds = new WeakMap<LegendListRef, LegendListRef["scrollToEnd"]>();
+
+/** The list's own scrolls, as they were before its handle was made ours, and its end told anew. */
+interface Own {
+  readonly toEnd: LegendListRef["scrollToEnd"];
+  readonly toOffset: LegendListRef["scrollToOffset"];
+  readonly endNow: () => void;
+}
+const owns = new WeakMap<LegendListRef, Own>();
+
+/** A jump to a row the person asked for (upstream's jump to a message) goes through these. */
+const JUMPS = ["scrollToIndex", "scrollToItem", "scrollIndexIntoView", "scrollItemIntoView"];
 
 type Insets = { readonly bottom?: number } | null | undefined;
 
@@ -87,6 +103,39 @@ function freshEnd(list: LegendListRef, most: () => number | null): () => void {
   };
 }
 
+/** Makes the list's handle ours: its end is told fresh, a dip keeps upstream's scroll out, and a jump frees the pin. */
+function ours(node: LegendListRef): Own {
+  const endNow = freshEnd(node, () => {
+    const now = lives.get(node);
+    const space = now ? spaceOf(now.dataKey) : null;
+    // With the keyboard up the scroll view's inset is the keyboard's to say, but not while a
+    // send takes it down: the reports then fall to the room frames behind the rows, and a row
+    // measuring meanwhile sent the feed to an end that far too low.
+    const keyboard = now?.sending ? 0 : KeyboardController.state().height;
+    if (!now || space === null || keyboard !== 0) return null;
+    return now.inset + Math.min(now.viewport, Math.max(space, now.under?.get() ?? 0));
+  });
+  const toEnd = node.scrollToEnd;
+  const toOffset = node.scrollToOffset;
+  // Upstream scrolls to the end as a send's keyboard closes: a dipped feed is put there.
+  node.scrollToEnd = (options) =>
+    isDipped(lives.get(node)?.dataKey) ? Promise.resolve() : toEnd.call(node, options);
+  const handle = node as unknown as Record<string, unknown>;
+  for (const name of JUMPS) {
+    const jump = handle[name];
+    if (typeof jump !== "function") continue;
+    handle[name] = (...asked: Array<unknown>) => {
+      freePin(lives.get(node)?.dataKey);
+      return jump.call(node, ...asked);
+    };
+  }
+  return {
+    toEnd: (options) => toEnd.call(node, options),
+    toOffset: (options) => toOffset.call(node, options),
+    endNow,
+  };
+}
+
 // Upstream anchors a chat's first message at the top with a spacer below it; ours is there
 // already. The spacer lands a commit after the rows it pads, and the end follow between them
 // moves the message as a row under it grows.
@@ -113,32 +162,15 @@ function ChatList<ItemT>({
   const inset = props.contentInset?.bottom ?? 0;
   const attach = useCallback(
     (node: LegendListRef | null) => {
-      const fresh =
-        node &&
-        freshEnd(node, () => {
-          const now = lives.get(node);
-          const space = now ? spaceOf(now.dataKey) : null;
-          // With the keyboard up the scroll view's inset is the keyboard's to say.
-          if (!now || space === null || KeyboardController.state().height !== 0) return null;
-          return now.inset + Math.min(now.viewport, Math.max(space, now.under?.get() ?? 0));
-        });
-      if (node) {
-        // Upstream scrolls to the end as a send's keyboard closes: a dipped feed is put there.
-        const own = node.scrollToEnd;
-        ownEnds.set(node, (options) => own.call(node, options));
-        node.scrollToEnd = (options) =>
-          isDipped(lives.get(node)?.dataKey) ? Promise.resolve() : own.call(node, options);
-      }
+      // Once a handle: a ref handed in anew attaches the same list again.
+      if (node && !owns.has(node)) owns.set(node, ours(node));
+      const fresh = node ? (owns.get(node)?.endNow ?? null) : null;
       setEndNow(() => fresh);
       setList(node);
       handOn(handed, node);
     },
     [handed],
   );
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The list's handle is asked for its end long after the render that attached it: what it reads then is kept beside it.
-  useLayoutEffect(() => {
-    if (list) lives.set(list, { dataKey, inset, under, viewport });
-  }, [list, dataKey, inset, under, viewport]);
   const listen = useCallback(
     (notify: () => void) => (list ? list.getState().listen("isFollowingEnd", notify) : () => {}),
     [list],
@@ -152,6 +184,10 @@ function ChatList<ItemT>({
   const sending = useSyncExternalStore(subscribeLaunch, () =>
     launchesNow().some((made) => made.threadKey === dataKey),
   );
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The list's handle is asked for its end long after the render that attached it: what it reads then is kept beside it.
+  useLayoutEffect(() => {
+    if (list) lives.set(list, { dataKey, inset, under, viewport, sending });
+  }, [list, dataKey, inset, under, viewport, sending]);
   const follow = props.maintainScrollAtEnd;
   // The list sizes an undrawn row by its kind's average, so a turn's new rows moved every undrawn
   // row above and the scroll caught up frames later, a blank flash. Rows that come in while the
@@ -159,11 +195,13 @@ function ChatList<ItemT>({
   const [opened, setOpened] = useState<{ key: unknown; rows: ReadonlySet<string> } | null>(null);
   if (data !== undefined && data.length > 0 && keyExtractor && opened?.key !== dataKey)
     setOpened({ key: dataKey, rows: new Set(data.map(keyExtractor)) });
+  // From the first row the chat did not open with: a row that comes and goes under one name (a
+  // turn's live row) is among the rows it opened with, and among every later turn's too.
   let newFrom = Infinity;
   if (data !== undefined && keyExtractor !== undefined && opened) {
-    newFrom = data.length;
-    while (newFrom > 0 && !opened.rows.has(keyExtractor(data[newFrom - 1]!, newFrom - 1)))
-      newFrom -= 1;
+    const rows = opened.rows;
+    const first = data.findIndex((row, index) => !rows.has(keyExtractor(row, index)));
+    newFrom = first === -1 ? data.length : first;
   }
   const ownType = props.getItemType;
   // The message the person just sent here stands at the top, the room for its reply under it:
@@ -171,16 +209,30 @@ function ChatList<ItemT>({
   // the bar's height as the scroll indicator's inset, and stands its own first message this far
   // under it.
   const pinnedId = useSyncExternalStore(subscribePins, () => pinOf(dataKey));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A message sent while the person reads further up is under the screen, where the list draws no row to take its send: the newest of the feed's rows does, so it is pinned and brought up all the same.
+  // The composer says a send is on its way (`expectPin`), flown or not; the next message of the
+  // person's own to come into these rows is the one: no clock is compared, and no row need draw.
+  const expecting = useSyncExternalStore(subscribePins, () => expectedPin(dataKey));
+  let newest: SentMessage | null = null;
+  if ((expecting !== null || sending) && data !== undefined) {
+    for (let index = data.length - 1; index >= 0 && newest === null; index -= 1)
+      newest = sentMessageOf(data[index]);
+  }
+  const newestId = newest?.id ?? null;
+  const [awaited, setAwaited] = useState<{ send: number; before: string | null } | null>(null);
+  if (expecting !== null && awaited?.send !== expecting)
+    setAwaited({ send: expecting, before: newestId });
+  const come =
+    expecting !== null && awaited?.send === expecting && newestId !== awaited.before
+      ? newestId
+      : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The pin lives outside this list, for the hold on the UI thread to read.
   useEffect(() => {
-    if (!sending || data === undefined) return;
-    for (let index = data.length - 1; index >= 0; index -= 1) {
-      const message = sentMessageOf(data[index]);
-      if (message === null) continue;
-      takeLaunch(message);
-      return;
-    }
-  }, [data, sending]);
+    if (come !== null && typeof dataKey === "string") pinTo(dataKey, come);
+  }, [come, dataKey]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A message sent while the person reads further up is under the screen, where the list draws no row to take its send's flight: the newest of the feed's rows does.
+  useEffect(() => {
+    if (sending && newest !== null) takeLaunch(newest);
+  }, [newest, sending]);
   const [pinnedBefore, setPinnedBefore] = useState(pinnedId);
   if (!sending && pinnedBefore !== pinnedId) setPinnedBefore(pinnedId);
   const drawn = useSyncExternalStore(
@@ -197,11 +249,12 @@ function ChatList<ItemT>({
     place: () => {
       if (!list) return;
       const { scroll, distanceFromEnd } = list.getState();
-      void list.scrollToOffset({
+      const own = owns.get(list);
+      void own?.toOffset({
         offset: Math.max(0, scroll + distanceFromEnd - FAR_SEND.run),
         animated: false,
       });
-      void ownEnds.get(list)?.({ animated: true });
+      void own?.toEnd({ animated: true });
     },
     drawn: drawn && pinnedId !== pinnedBefore,
   });
@@ -248,14 +301,35 @@ function ChatList<ItemT>({
     subscribePins,
     () => typeof dataKey === "string" && (standOf(dataKey)?.space ?? 0) > 0,
   );
-  const [touched, setTouched] = useState<string | null>(null);
-  const still = pinned && roomLeft && touched !== pinnedId;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Puts the list back to following its end, the pinned message's place, when it isn't: sent while the person read further up, the feed glides there; stopped by the hold's undoing, it is there already, and only while it follows does the list place rows and scroll in one frame.
+  const free = useSyncExternalStore(subscribePins, () => pinFree(dataKey));
+  const still = pinned && roomLeft && !free;
+  // The feed has stood at this pin once it has followed its end with it.
+  const [arrived, setArrived] = useState<string | null>(null);
+  if (pinned && following && arrived !== pinnedId) setArrived(pinnedId);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The list stops following its end outside React: when a message is pinned from further up, when the hold undoes a scroll of the list's own, and when somebody scrolls with no finger on the feed.
   useEffect(() => {
-    if (!pinned || touched === pinnedId || list === null || following) return;
+    if (!pinned || free || list === null || following) return;
     if (!follow || isDipped(dataKey)) return;
-    void ownEnds.get(list)?.({ animated: list.getState().distanceFromEnd > FAR });
-  }, [dataKey, following, list, pinned, pinnedId, touched, follow]);
+    const far = list.getState().distanceFromEnd > FAR;
+    // On its way to a message just pinned, the feed is brought, moving when it was off its end:
+    // iOS returns a bar it slid away only to a feed that scrolls on. A send that flies none
+    // (Reduce Motion, a file alone) dips nothing, so it is put a short run before its end first.
+    if (arrived !== pinnedId) {
+      const { scroll, distanceFromEnd } = list.getState();
+      if (far && !sending && distanceFromEnd > FAR_SEND.run)
+        void owns.get(list)?.toOffset({
+          offset: scroll + distanceFromEnd - FAR_SEND.run,
+          animated: false,
+        });
+      return void owns.get(list)?.toEnd({ animated: far });
+    }
+    // Only while the list follows its end does it place rows and scroll in one frame, so a feed
+    // the hold kept by its place follows again.
+    if (!far && pinStirred(dataKey)) return void owns.get(list)?.toEnd({ animated: false });
+    // Moved with the list at rest and no finger down (the status bar's tap, VoiceOver, a jump
+    // to a row): the feed is theirs.
+    freePin(dataKey);
+  }, [dataKey, following, list, pinned, pinnedId, arrived, free, follow, sending]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A chat left pins nothing when it is opened again: it shows its end.
   useEffect(() => () => unpin(dataKey), [dataKey]);
   return (
@@ -295,7 +369,7 @@ function ChatList<ItemT>({
       }}
       onScrollBeginDrag={(event) => {
         props.onScrollBeginDrag?.(event);
-        if (pinnedId !== null) setTouched(pinnedId);
+        freePin(dataKey);
       }}
       refScrollView={feedScrollRef(dataKey, props.refScrollView)}
       onReady={feedReady(dataKey, props.onReady)}

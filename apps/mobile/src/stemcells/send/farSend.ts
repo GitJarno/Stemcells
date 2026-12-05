@@ -53,11 +53,17 @@ export function useFarSend(input: {
   useEffect(() => {
     if (!sending || isDipped(threadKey) || !far()) return;
     dip(threadKey, true);
+    let out = false;
     const timer = setTimeout(() => {
+      out = true;
       place();
       setPlaced(true);
     }, FAR_SEND.out);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      // A send refused or let go before the feed was out of sight: it never was put anywhere.
+      if (!out) dip(threadKey, false);
+    };
   }, [sending, threadKey]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Brings the feed back once the list has drawn the message's row, which only the list knows.
   useEffect(() => {

@@ -19,6 +19,7 @@ import { useRailBleed } from "../../edge/useRailBleed";
 import { Veil } from "../../edge/Veil";
 import { ComposerFlight } from "../../glow/ComposerLight";
 import { launchFromComposer } from "../../send/capture";
+import { expectPin } from "../../send/pin";
 import { useChatAsk } from "../../line/ChatAsk";
 import { attachCell } from "../askiTurn";
 import { cellSelection } from "../cellInstance";
@@ -118,6 +119,8 @@ export const ThreadComposer: typeof Upstream.ThreadComposer = (props) => {
         return sent;
       };
   const onSendMessage: typeof props.onSendMessage = async (followUp, stillSendable) => {
+    // Flown or not, the message this brings stands at the top of its chat (`send/pin.ts`).
+    expectPin(`${props.environmentId}:${thread.id}`);
     const launched = fly();
     // The ghost stands on the words before the send clears them (a frame or so).
     await launched?.ready;
