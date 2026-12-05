@@ -172,12 +172,12 @@ describe("a landing shown", () => {
         data: { runId: "run-1", by: "checks-clean" },
       },
     ]);
-    expect(judged(landingOf("completed", pullRequest("merged", null)))[0]?.data.by).toBe(
-      "pr-merged",
-    );
-    expect(judged(landingOf("completed", pullRequest("open", "passing")))[0]?.data.by).toBe(
-      "pr-checks-passing",
-    );
+    expect(judged(landingOf("completed", pullRequest("merged", null)))).toMatchObject([
+      { data: { by: "pr-merged" } },
+    ]);
+    expect(judged(landingOf("completed", pullRequest("open", "passing")))).toMatchObject([
+      { data: { by: "pr-checks-passing" } },
+    ]);
   });
 
   it("is no fact for a landing on its word alone, or short", () => {
