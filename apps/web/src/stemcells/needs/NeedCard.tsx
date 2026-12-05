@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { SLEEP } from "../../../../../stemcells/words/awake.ts";
+import { SETTLE } from "../../../../../stemcells/words/awake.ts";
 import { keepCard, useAutonomy } from "../autonomy/autonomy";
 import { TakingFuse } from "../autonomy/Cards";
 import { cellNameOf } from "../cell/name";
@@ -193,7 +193,7 @@ function Card(props: NeedCardProps & { disk: DiskFailure; freeSpace: (() => void
         </button>
       ) : null}
       {environmentId !== null ? (
-        // Done with it, asked or not: it stops, then sleeps (upstream/settle.ts). Words that
+        // Done with it, asked or not: it stops, then settles (upstream/settle.ts). Words that
         // say "nothing to do" light it.
         <button
           type="button"
@@ -203,7 +203,7 @@ function Card(props: NeedCardProps & { disk: DiskFailure; freeSpace: (() => void
             void settle({ environmentId, threadId: need.threadId });
           }}
         >
-          {SLEEP}
+          {SETTLE}
         </button>
       ) : null}
       <button

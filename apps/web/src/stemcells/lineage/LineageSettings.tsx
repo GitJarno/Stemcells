@@ -195,7 +195,7 @@ function AvatarTile(props: {
         props.open ? "border-foreground/40" : "border-border"
       }`}
       aria-expanded={props.open}
-      aria-label={`${props.avatar.name}, ${livesWord(props.avatar.lives.length)}${props.awake ? ", awake" : ""}`}
+      aria-label={`${props.avatar.name}, ${livesWord(props.avatar.lives.length)}${props.awake ? ", active" : ""}`}
       onClick={props.onToggle}
     >
       <CellStill
@@ -208,7 +208,7 @@ function AvatarTile(props: {
       <span className="max-w-full truncate text-sm text-foreground">{props.avatar.name}</span>
       <span className="text-xs text-muted-foreground">
         {livesWord(props.avatar.lives.length)}
-        {props.awake ? " · awake" : ""}
+        {props.awake ? " · active" : ""}
       </span>
       {props.avatar.spend !== null ? (
         <span className="text-xs text-muted-foreground tabular-nums">
@@ -279,7 +279,7 @@ function AvatarCard(props: {
               <LifeMarks awards={marks.get(life.key) ?? []} />
             </span>
             <span className="shrink-0 text-xs text-muted-foreground">
-              {isAwake(life, props.now) ? "Awake" : life.archived ? "Archived" : "Resting"}
+              {isAwake(life, props.now) ? "Active" : life.archived ? "Archived" : "Settled"}
             </span>
           </li>
         ))}

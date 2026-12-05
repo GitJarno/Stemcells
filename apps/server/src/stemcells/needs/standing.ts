@@ -1,6 +1,6 @@
 /**
  * The room in words, for Aski (`stemcells_standing`): what needs the person under its cards'
- * numbers, then the Cells at work and the landed ones still awake, every Cell linked. One
+ * numbers, then the Cells at work and the landed ones still active, every Cell linked. One
  * read answers "what needs me?" instead of the persona listing each project's chats. Pure.
  */
 import type { NeedsList } from "./Needs.ts";
@@ -170,7 +170,7 @@ export function standingOf(list: NeedsList, projectTitles: ReadonlyMap<string, s
     }
   }
   if (done.length > 0) {
-    lines.push("", `Landed, awake (${done.length}):`);
+    lines.push("", `Landed, active (${done.length}):`);
     for (const cell of done) {
       lines.push(`${link(cell.title, cell.threadId)} · ${project(cell.projectId)}${landed(cell)}`);
     }

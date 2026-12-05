@@ -376,13 +376,13 @@ function Column() {
 }
 
 describe("the Cells' column", () => {
-  it("opens on every Cell awake, pins first then by the time each row shows, each saying where it stands", async () => {
+  it("opens on every Cell active, pins first then by the time each row shows, each saying where it stands", async () => {
     setup(null);
     await using screen = await render(<Column />);
     await expect
-      .element(screen.getByRole("button", { name: /Awake\s*5/ }))
+      .element(screen.getByRole("button", { name: /Active\s*5/ }))
       .toHaveAttribute("aria-pressed", "true");
-    const awake = screen.getByRole("list", { name: "Awake" });
+    const awake = screen.getByRole("list", { name: "Active" });
     await expect.element(awake.getByText("Chat thread-w")).toBeInViewport();
     await expect.element(awake.getByText("5m").first()).toBeVisible();
     await expect.element(awake.getByText("shop").first()).toBeVisible();
@@ -434,20 +434,20 @@ describe("the Cells' column", () => {
     }
   });
 
-  it("shows the Cells asleep, the latest first, a timed one by when it wakes", async () => {
+  it("shows the settled Cells, the latest first, a timed one by when it wakes", async () => {
     setup(null);
     await using screen = await render(<Column />);
     // Every stage counts: Asleep the 42 here, the 40 the server keeps back among them.
     await expect.element(screen.getByRole("button", { name: /^Input\s*\d+$/ })).toBeVisible();
-    await userEvent.click(screen.getByRole("button", { name: /^Asleep\s*42$/ }));
-    const asleep = screen.getByRole("list", { name: "Asleep" });
+    await userEvent.click(screen.getByRole("button", { name: /^Settled\s*42$/ }));
+    const asleep = screen.getByRole("list", { name: "Settled" });
     await expect.element(asleep.getByText("Nightly report")).toBeVisible();
     await expect.element(asleep.getByText("Wakes in 3h")).toBeVisible();
     await expect.element(asleep.getByText("Bump dependencies")).toBeVisible();
     await expect.element(screen.getByText("40 more · search finds them")).toBeVisible();
   });
 
-  it("sleeps an awake Cell from its row, folding it away at once, and wakes an asleep one", async () => {
+  it("settles an active Cell from its row, folding it away at once, and wakes a settled one", async () => {
     setup(null);
     spies.open.mockClear();
     // Each sleep runs until the test says how it ended.
@@ -457,14 +457,14 @@ describe("the Cells' column", () => {
       .mockImplementation(() => new Promise<boolean>((resolve) => sleeping.push(resolve)));
     spies.wake.mockReset().mockResolvedValue(true);
     await using screen = await render(<Column />);
-    await userEvent.click(screen.getByRole("button", { name: /Awake\s*5/ }));
-    const awake = screen.getByRole("list", { name: "Awake" });
+    await userEvent.click(screen.getByRole("button", { name: /Active\s*5/ }));
+    const awake = screen.getByRole("list", { name: "Active" });
     await userEvent.hover(awake.getByText("Chat thread-l1"));
-    await userEvent.click(awake.getByRole("button", { name: "Sleep", exact: true }).first());
+    await userEvent.click(awake.getByRole("button", { name: "Settle", exact: true }).first());
     expect(spies.settle).toHaveBeenCalledWith({ environmentId: "env", threadId: "thread-l1" });
     // Sleeping isn't opening: the row's own click stays put.
     expect(spies.open).not.toHaveBeenCalled();
-    await expect.element(screen.getByRole("button", { name: /Awake\s*4/ })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /Active\s*4/ })).toBeVisible();
     await vi.waitFor(() =>
       expect(document.querySelector('[data-cells-thread="thread-l1"]')?.clientHeight).toBe(0),
     );
@@ -473,11 +473,11 @@ describe("the Cells' column", () => {
     await act(async () => {
       for (const end of sleeping.splice(0)) end(false);
     });
-    await expect.element(screen.getByRole("button", { name: /Awake\s*5/ })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /Active\s*5/ })).toBeVisible();
     await expect.element(awake.getByText("Chat thread-l1")).toBeVisible();
 
-    await userEvent.click(screen.getByRole("button", { name: /^Asleep\s*\d+$/ }));
-    const asleep = screen.getByRole("list", { name: "Asleep" });
+    await userEvent.click(screen.getByRole("button", { name: /^Settled\s*\d+$/ }));
+    const asleep = screen.getByRole("list", { name: "Settled" });
     await userEvent.hover(asleep.getByText("Nightly report"));
     await userEvent.click(asleep.getByRole("button", { name: "Wake", exact: true }).first());
     // A timed sleep wakes with upstream's unsnooze.
@@ -488,7 +488,7 @@ describe("the Cells' column", () => {
     setup(null);
     spies.open.mockClear();
     await using screen = await render(<Column />);
-    await userEvent.click(screen.getByRole("button", { name: /^Asleep\s*\d+$/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^Settled\s*\d+$/ }));
     await userEvent.click(screen.getByText("Bump dependencies"));
     expect(spies.open).toHaveBeenCalledWith({ environmentId: "env", threadId: "thread-s" });
   });
@@ -513,7 +513,7 @@ describe("the column's project filter", () => {
     // The menu opens in a portal, outside the column.
     await userEvent.click(page.getByRole("menuitemradio", { name: "Shop" }));
 
-    await expect.element(screen.getByRole("button", { name: /Awake\s*5/ })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /Active\s*5/ })).toBeVisible();
     // Shop's two asleep Cells are both listed; Harbor's forty the server keeps back aren't its.
     await expect.element(screen.getByText(/more · search finds them/)).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "New Cell" }));
@@ -541,7 +541,7 @@ describe("the column at another interface size", () => {
     setup(null);
     await using screen = await render(<Column />);
     const search = screen.container.querySelector<HTMLElement>("[data-cells-search]")!;
-    const stage = screen.getByRole("button", { name: /Awake\s*5/ }).element();
+    const stage = screen.getByRole("button", { name: /Active\s*5/ }).element();
     const measure = () => ({
       plate: search.getBoundingClientRect().height,
       inset: Number.parseFloat(getComputedStyle(search).paddingInlineStart),
@@ -562,7 +562,7 @@ describe("the stages in a column too narrow for their words", () => {
     await using screen = await render(<Column />);
     const nav = screen.getByRole("navigation", { name: "Stages" });
     const frame = nav.element().closest("[data-stemcells-cells]")!.parentElement!;
-    const asleep = screen.getByRole("button", { name: /^Asleep\s*\d+$/ });
+    const asleep = screen.getByRole("button", { name: /^Settled\s*\d+$/ });
     await expect.element(nav).toHaveAttribute("data-form", "words");
 
     frame.style.width = "80px";
@@ -590,12 +590,12 @@ describe("swiping the column", () => {
     const open = (name: RegExp) =>
       expect.element(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
 
-    await open(/Awake\s*5/);
+    await open(/Active\s*5/);
     await swipe(column, 1);
-    await open(/^Asleep\s*\d+$/);
+    await open(/^Settled\s*\d+$/);
     await expect.element(screen.getByText("Nightly report")).toBeInViewport();
     await swipe(column, -1);
-    await open(/Awake\s*5/);
+    await open(/Active\s*5/);
     await swipe(column, -1);
     await open(/^Input\s*\d+$/);
 
@@ -732,7 +732,7 @@ describe("a Cell moving along the line", () => {
     ),
   });
 
-  it("counts a Cell a usage limit holds in Awake, in its place, under a head saying what holds it", async () => {
+  it("counts a Cell a usage limit holds in Active, in its place, under a head saying what holds it", async () => {
     setup(null);
     await using screen = await render(<Column />);
     await using stack = new AsyncDisposableStack();
@@ -773,10 +773,10 @@ describe("a Cell moving along the line", () => {
       changes.tell();
     });
     await expect
-      .element(screen.getByRole("button", { name: /Awake\s*1 holding\s*5/ }))
+      .element(screen.getByRole("button", { name: /Active\s*1 holding\s*5/ }))
       .toBeVisible();
     await expect.element(screen.getByText("no reset stated")).toBeVisible();
-    const awake = screen.getByRole("list", { name: "Awake" });
+    const awake = screen.getByRole("list", { name: "Active" });
     await expect.element(awake.getByText("Chat thread-w")).toBeInViewport();
     // Held, it isn't flying: no band, a resting light.
     expect(
@@ -795,10 +795,10 @@ describe("a Cell moving along the line", () => {
       useColumnStore.setState({ stage: "awake" });
     });
     const order = () =>
-      [...document.querySelectorAll<HTMLElement>('[aria-label="Awake"] [data-cells-row]')].map(
+      [...document.querySelectorAll<HTMLElement>('[aria-label="Active"] [data-cells-row]')].map(
         (row) => row.dataset.cellsThread,
       );
-    await expect.element(screen.getByRole("button", { name: /Awake\s*5/ })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /Active\s*5/ })).toBeVisible();
     const was = order();
     await act(() => {
       stream = moved(before, { "thread-w": "done", "thread-l2": "needs-you" });
@@ -824,9 +824,9 @@ describe("a Cell moving along the line", () => {
       clearPlannedRows("plan");
     });
     const rows = () => [
-      ...document.querySelectorAll<HTMLElement>('[aria-label="Awake"] [data-cells-row]'),
+      ...document.querySelectorAll<HTMLElement>('[aria-label="Active"] [data-cells-row]'),
     ];
-    await expect.element(screen.getByRole("button", { name: /Awake\s*5/ })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /Active\s*5/ })).toBeVisible();
     await act(() => setPlannedRows("plan", [planned("thread-new")]));
     await vi.waitFor(() =>
       expect(
@@ -842,7 +842,7 @@ describe("a Cell moving along the line", () => {
     expect(row.querySelector("[data-cells-birth]")).toBeNull();
     expect(row.querySelector("[data-cells-act]")).toBeNull();
     // The plan's Cell is not one of the machine's yet: Awake counts what it lists.
-    await expect.element(screen.getByRole("button", { name: /Awake\s*5/ })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /Active\s*5/ })).toBeVisible();
 
     await act(() => {
       stream = { ...before, cells: [...before.cells, standing("thread-new", "working", "")] };
@@ -858,7 +858,7 @@ describe("a Cell moving along the line", () => {
     expect(row.querySelector("[data-cells-act]")).not.toBeNull();
   });
 
-  it("hops a Cell the person woke into Awake's count, and is gone once it lands", async () => {
+  it("hops a Cell the person woke into Active's count, and is gone once it lands", async () => {
     setup(null);
     spies.wake.mockReset().mockResolvedValue(true);
     useColumnStore.setState({ stage: "asleep" });
@@ -868,14 +868,14 @@ describe("a Cell moving along the line", () => {
     stack.defer(() => {
       stream = before;
     });
-    const asleep = screen.getByRole("list", { name: "Asleep" });
+    const asleep = screen.getByRole("list", { name: "Settled" });
     await userEvent.hover(asleep.getByText("Nightly report"));
     await userEvent.click(asleep.getByRole("button", { name: "Wake", exact: true }).first());
     await act(() => {
       stream = { ...before, cells: [...before.cells, standing("thread-z", "working", "")] };
       changes.tell();
     });
-    await expect.element(screen.getByRole("button", { name: /Awake\s*6/ })).toBeVisible();
+    await expect.element(screen.getByRole("button", { name: /Active\s*6/ })).toBeVisible();
     await vi.waitFor(() => expect(document.querySelector("[data-cells-hop]")).not.toBeNull());
     await vi.waitFor(() => expect(document.querySelector("[data-cells-hop]")).toBeNull());
   });

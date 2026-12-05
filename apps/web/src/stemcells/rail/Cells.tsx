@@ -6,11 +6,9 @@ import {
   FolderPlusIcon,
   ListIcon,
   MessageCircleQuestionIcon,
-  MoonIcon,
   SearchIcon,
   SettingsIcon,
   SquarePenIcon,
-  SunIcon,
 } from "lucide-react";
 import {
   useEffect,
@@ -21,6 +19,7 @@ import {
   type ReactNode,
 } from "react";
 
+import { ActiveIcon, SettledIcon } from "../brand/StageGlyph";
 import { onListOf } from "../needs/CardList";
 import { conditionLineOf } from "../needs/conditionLines";
 import { inputOf, waitingSince } from "../inbox/loop";
@@ -83,7 +82,7 @@ import {
   ACTIVITY_WORDS,
   ALL_CHATS,
   EMPTY_WORDS,
-  SLEEP,
+  SETTLE,
   STAGE_WORDS,
   WAKE,
   wakesWords,
@@ -523,8 +522,12 @@ function ProjectFilter(props: {
 
 const ALL_PROJECTS = "";
 
-/** Each stage's mark: the person's turn, the day and the night, as the phone's. */
-const STAGE_ICONS = { needs: MessageCircleQuestionIcon, awake: SunIcon, asleep: MoonIcon } as const;
+/** Each stage's mark: the person's turn, a bolt and the night, as the phone's. */
+const STAGE_ICONS = {
+  needs: MessageCircleQuestionIcon,
+  awake: ActiveIcon,
+  asleep: SettledIcon,
+} as const;
 
 /**
  * Sets the stages' form (`stageForm.ts`) on their nav as their rows resize, before they paint. A
@@ -546,8 +549,8 @@ function fitStages(nav: HTMLElement | null) {
 
 /**
  * A stage's row at the foot: its icon in the stage's colour, as T3 marks a thread's status, its
- * word and its count; the open one is lit. Asleep counts too: how many have landed and been put
- * away. Where a word would truncate, the rows read their icons and counts.
+ * word and its count; the open one is lit. Settled counts too: how many have landed and been
+ * settled. Where a word would truncate, the rows read their icons and counts.
  */
 function StageRow(props: {
   stage: ColumnStage;
@@ -596,7 +599,7 @@ function Holding(props: { condition: Condition; count: number; now: number }) {
 }
 
 /**
- * Awake's Cells, or Input's, each with Sleep, which stops one at work first
+ * Active's Cells, or Input's, each with Settle, which stops one at work first
  * (`upstream/settle.ts`).
  */
 function AwakeRows(props: {
@@ -652,7 +655,7 @@ function AllClear(props: { cleared: string | null; fact: string | null }) {
   );
 }
 
-/** Every Cell asleep, the latest first, each with Wake. */
+/** Every settled Cell, the latest first, each with Wake. */
 function Asleep(props: {
   cells: ReadonlyArray<AsleepCell>;
   now: number;
@@ -680,7 +683,7 @@ function Asleep(props: {
 
 /**
  * An awake Cell on two lines: its project's mark, its title and where it stands; then its own
- * words and how long it has been like this. Sleep takes the time's place.
+ * words and how long it has been like this. Settle takes the time's place.
  */
 function AwakeCell(props: {
   row: AwakeRow;
@@ -716,7 +719,7 @@ function AwakeCell(props: {
       act={
         row.stage === null
           ? null
-          : { label: SLEEP, icon: <MoonIcon aria-hidden />, run: props.onSleep }
+          : { label: SETTLE, icon: <SettledIcon aria-hidden />, run: props.onSleep }
       }
       onOpened={props.onOpened}
       birth={row.birth ?? null}
@@ -753,7 +756,7 @@ function AsleepCellRow(props: { cell: AsleepCell; now: number }) {
       when={compactAge(cell.since, props.now)}
       act={{
         label: WAKE,
-        icon: <SunIcon aria-hidden />,
+        icon: <ActiveIcon aria-hidden />,
         run: () => {
           setWaking(true);
           void wake(ref, cell.wakesAt !== null).then((woke) => {
@@ -767,7 +770,7 @@ function AsleepCellRow(props: { cell: AsleepCell; now: number }) {
 
 /**
  * One Cell's row on two lines that never leave it: its mark, title and status icon over its own
- * words and time, in the status's colour. Sleep or Wake takes the time's place while pointed at;
+ * words and time, in the status's colour. Settle or Wake takes the time's place while pointed at;
  * leaving, it folds away. Its pieces are the rows' own (`RowParts.tsx`), as the plan's rows are.
  */
 function CellLine(props: {

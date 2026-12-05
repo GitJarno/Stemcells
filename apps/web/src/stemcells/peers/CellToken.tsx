@@ -23,7 +23,7 @@ const WORD: Readonly<Record<Shown, string>> = {
   working: "Flying",
   "needs-you": "Input",
   done: "Landed",
-  settled: "Asleep",
+  settled: "Settled",
 };
 
 export function CellToken(props: {

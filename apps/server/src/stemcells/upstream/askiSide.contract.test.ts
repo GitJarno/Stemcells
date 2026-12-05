@@ -211,15 +211,19 @@ it.effect("stemcells_show answers Aski's own chat and refuses every other caller
     expect(yield* show(fromThread(aski), { settings: "provider-codex" })).toEqual({
       shown: "Shown: Settings › Providers › Codex.",
     });
-    expect(yield* show(fromThread(aski), { stage: "Awake" })).toEqual({
-      shown: "Shown: the home's Awake stage.",
+    expect(yield* show(fromThread(aski), { stage: "Active" })).toEqual({
+      shown: "Shown: the home's Active stage.",
+    });
+    // A chat from before the rename says the stage's old name, and is shown the same stage.
+    expect(yield* show(fromThread(aski), { stage: "Asleep" })).toEqual({
+      shown: "Shown: the home's Settled stage.",
     });
 
     for (const caller of [fromThread(cell), fromThread(earlier)]) {
-      expect((yield* show(caller, { stage: "Awake" })).refused?.code).toBe("capability_denied");
+      expect((yield* show(caller, { stage: "Active" })).refused?.code).toBe("capability_denied");
     }
     // A client outside the app isn't offered it, and its call finds no such tool.
-    const outside = yield* Effect.flip(call(fromOutside, { stage: "Awake" }));
+    const outside = yield* Effect.flip(call(fromOutside, { stage: "Active" }));
     expect(outside.message).toBe("Tool 'stemcells_show' not found");
   }).pipe(Effect.provide(layerTest)),
 );
@@ -233,13 +237,12 @@ it.effect(
         Effect.map(show(fromThread(aski), input), (answer) => answer.refused?.code);
 
       expect(yield* refusal({})).toBe("invalid_request");
-      expect(yield* refusal({ cell, stage: "Awake" })).toBe("invalid_request");
+      expect(yield* refusal({ cell, stage: "Active" })).toBe("invalid_request");
       expect(yield* refusal({ settings: "Settings › Nowhere at all" })).toBe("invalid_request");
       expect(yield* refusal({ cell: deleted })).toBe("thread_not_found");
       expect(yield* refusal({ cell: "thread:aski-side:never" })).toBe("thread_not_found");
-      // A stage by its wire name never reaches the tool: upstream's schema refuses it.
-      const unknown = yield* Effect.flip(call(fromThread(aski), { stage: "working" }));
-      expect(unknown.message).toContain("Invalid parameters for tool 'stemcells_show'");
+      // A stage by its wire name is none the person reads.
+      expect(yield* refusal({ stage: "working" })).toBe("invalid_request");
     }).pipe(Effect.provide(layerTest)),
 );
 
@@ -272,10 +275,10 @@ it.effect("New Aski pins a fresh chat as Aski's and settles the one before by ha
     ]);
 
     // The chat before shows nothing now; the fresh one does.
-    expect((yield* show(fromThread(aski), { stage: "Awake" })).refused?.code).toBe(
+    expect((yield* show(fromThread(aski), { stage: "Active" })).refused?.code).toBe(
       "capability_denied",
     );
-    expect((yield* show(fromThread(threadId), { stage: "Awake" })).shown).toBeDefined();
+    expect((yield* show(fromThread(threadId), { stage: "Active" })).shown).toBeDefined();
   }).pipe(Effect.provide(layerTest)),
 );
 

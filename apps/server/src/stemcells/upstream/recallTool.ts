@@ -11,6 +11,7 @@ import * as McpSchema from "effect/ai/McpSchema";
 import * as Tool from "effect/ai/Tool";
 import * as Toolkit from "effect/ai/Toolkit";
 
+import { recallStateOf } from "../../../../../stemcells/recall/card.ts";
 import type { toolkitRegistration } from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
@@ -23,7 +24,7 @@ const LIMIT = 12;
 
 const RecallTool = Tool.make("stemcells_recall", {
   description:
-    'What Cells did, from the card each keeps: what the person asked it, its own close-out, how it landed (checks, pull request, lines changed), when, and whether it is awake or asleep. Use it for any question about past work ("where was the chat about the film page two days ago", "what did we do in Harbor this week") before reading any transcript. Pass the person\'s question as query: the time ("two days ago", "last week", "on Tuesday", "in March") and the project, by ear, are read from it by code, and the rest is searched as free words. Each Cell comes back as a link. Aski reads every project; any other Cell reads its own repository\'s Cells. Read only.',
+    'What Cells did, from the card each keeps: what the person asked it, its own close-out, how it landed (checks, pull request, lines changed), when, and whether it is active or settled. Use it for any question about past work ("where was the chat about the film page two days ago", "what did we do in Harbor this week") before reading any transcript. Pass the person\'s question as query: the time ("two days ago", "last week", "on Tuesday", "in March") and the project, by ear, are read from it by code, and the rest is searched as free words. Each Cell comes back as a link. Aski reads every project; any other Cell reads its own repository\'s Cells. Read only.',
   parameters: Schema.Struct({
     query: Schema.String.check(Schema.isMaxLength(2000)).annotate({
       description:
@@ -43,9 +44,10 @@ const RecallTool = Tool.make("stemcells_recall", {
         description: "A project's name, when the query doesn't say it. Near spellings are fine.",
       }),
     ),
+    // A string, not literals: a chat from before the rename still says awake or asleep.
     state: Schema.optional(
-      Schema.Literals(["awake", "asleep", "both"]).annotate({
-        description: "Awake Cells, asleep Cells, or both (the default).",
+      Schema.String.annotate({
+        description: "Which Cells: active, settled or both (the default).",
       }),
     ),
     limit: Schema.optional(
@@ -110,13 +112,20 @@ const handlers = McpToolAccess.toLayer(
               message: "The calling Cell's chat is gone.",
             });
           }
+          const state = recallStateOf(input.state ?? "both");
+          if (state === null) {
+            return yield* new OrchestratorMcpFailure({
+              code: "invalid_request",
+              message: "state is active, settled or both.",
+            });
+          }
           const answer = yield* recall
             .search({
               query: input.query,
               from: timeOf(input.from),
               to: timeOf(input.to),
               project: input.project ?? null,
-              state: input.state ?? "both",
+              state,
               limit: input.limit ?? LIMIT,
               scope: own === null ? "all" : { projectId: own.projectId },
             })

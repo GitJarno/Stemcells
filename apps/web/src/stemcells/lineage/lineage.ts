@@ -122,7 +122,7 @@ export function spotlightOf(avatars: readonly Avatar[]): Avatar | undefined {
 
 const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
-/** "12 names · 31 lives · 2 awake · $184 spent". */
+/** "12 names · 31 lives · 2 active · $184 spent". */
 export function tallyOf(avatars: readonly Avatar[], now: number): string {
   const lives = avatars.flatMap((avatar) => avatar.lives);
   const awake = lives.filter((life) => isAwake(life, now)).length;
@@ -130,7 +130,7 @@ export function tallyOf(avatars: readonly Avatar[], now: number): string {
   return [
     counted(avatars.length, "name", "names"),
     counted(lives.length, "life", "lives"),
-    `${awake} awake`,
+    `${awake} active`,
     ...(spend === null ? [] : [`${spentOf(spend)} spent`]),
   ].join(" · ");
 }
