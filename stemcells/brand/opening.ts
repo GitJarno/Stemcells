@@ -78,33 +78,102 @@ export const OPENING_MOTION = {
 /** With no wordmark to land on, the word has faded by this share of the bloom's progress. */
 export const BLOOM_WORD_GONE = 0.7;
 
-/** How soft the bloom's edge is once open, in points (CSS pixels on the Mac). */
-export const BLOOM_FEATHER = 48;
+/**
+ * The share of the bloom's disc its edge softens over. It grows with the disc, so the ground parts
+ * softly from the first frame rather than as a hard-edged hole while the disc is still small.
+ */
+export const BLOOM_SOFT = 0.3;
 
 /** How far each sheet reaches into the disc's ground, in points, so their edges never part. */
 export const BLOOM_SEAM = 1;
 
 /**
- * The bloom from `middle`: a disc of ground, `radius` at full size and clear out to `clear` of it,
- * scaled by progress, and four sheets of ground `edgeAt(progress)` from the middle past its sides.
- * At 0 the sheets meet over the middle; at 1 the clear middle reaches the window's farthest corner.
+ * Between these shares of the bloom's progress the ground the disc hasn't opened yet thins away,
+ * so every part of the first screen, its corners too, has come before the word lands.
+ */
+export const BLOOM_THIN = { from: 0.3, to: 0.8 } as const;
+
+/**
+ * The word's own ground: as far as `pad` past its box, softening over `feather` more, in points at
+ * its standing size (it scales with the word). The bloom opens around it, so nothing of the app
+ * ever shows under the word. It goes as the word lands, from `lands` of the bloom, or once the word
+ * has faded where it stands, from `fades`.
+ */
+export const WORD_GROUND = { pad: 14, feather: 24, lands: 0.92, fades: BLOOM_WORD_GONE } as const;
+
+/**
+ * How much wider than tall the bloom starts: as wide as the word's own ground, so the ground parts
+ * all around the word at once rather than as a round hole beside it. It rounds out as it opens.
+ */
+export const BLOOM_WIDE =
+  ((OPENING_BOX.width * OPENING_HEIGHT) / OPENING_BOX.height +
+    2 * (WORD_GROUND.pad + WORD_GROUND.feather)) /
+  (OPENING_HEIGHT + 2 * (WORD_GROUND.pad + WORD_GROUND.feather));
+
+type Point = { readonly x: number; readonly y: number };
+
+/** How much of `[from, to]` is still ahead of `progress`: 1 before it, 0 past it. */
+function ahead(progress: number, from: number, to: number): number {
+  "worklet";
+  return Math.min(1, Math.max(0, (to - progress) / (to - from)));
+}
+
+/** How much of the ground the disc hasn't opened still shows at `progress`. */
+export function groundAt(progress: number): number {
+  "worklet";
+  return ahead(progress, BLOOM_THIN.from, BLOOM_THIN.to);
+}
+
+/** How much of the word's own ground shows at `progress`, as it lands or where it fades. */
+export function wordGroundAt(progress: number, lands: boolean): number {
+  "worklet";
+  return ahead(progress, lands ? WORD_GROUND.lands : WORD_GROUND.fades, 1);
+}
+
+/**
+ * The bloom, out of the word's middle as it flies from `from` to `to`: a disc of ground with a
+ * clear, softly edged middle, and four sheets of ground past its sides. The disc is drawn once,
+ * `radius` at its drawn size, clear out to `clear` of it; `full` is the scale at which its clear
+ * middle passes the farthest corner from `to`.
  */
 export function bloomOf(
   window: { readonly width: number; readonly height: number },
-  middle: { readonly x: number; readonly y: number },
+  from: Point,
+  to: Point,
 ) {
   const reach = Math.max(
-    Math.hypot(middle.x, middle.y),
-    Math.hypot(window.width - middle.x, middle.y),
-    Math.hypot(middle.x, window.height - middle.y),
-    Math.hypot(window.width - middle.x, window.height - middle.y),
+    Math.hypot(to.x, to.y),
+    Math.hypot(window.width - to.x, to.y),
+    Math.hypot(to.x, window.height - to.y),
+    Math.hypot(window.width - to.x, window.height - to.y),
   );
-  const radius = Math.ceil(reach + BLOOM_FEATHER);
+  const radius = Math.ceil(Math.hypot(window.width, window.height));
+  const clear = 1 - BLOOM_SOFT;
   return {
     radius,
-    clear: reach / radius,
-    /** A sheet's inner edge from the middle: a point inside the disc's square, so no seam shows. */
-    edgeAt: (progress: number) => radius * progress - BLOOM_SEAM,
+    clear,
+    full: reach / (radius * clear),
+    from,
+    to,
+  };
+}
+
+/**
+ * The bloom at `progress`: its middle, on the word's own path; the disc's scale across and down,
+ * wide at first and round at the end; and how far past the middle the sheets' inner edges stand
+ * across and down, inside the disc's box, so no seam shows. At 0 the sheets meet over the middle.
+ */
+export function bloomAt(shape: ReturnType<typeof bloomOf>, progress: number) {
+  "worklet";
+  const scaleY = shape.full * progress;
+  const scaleX = scaleY * (1 + (BLOOM_WIDE - 1) * (1 - progress));
+  return {
+    x: shape.from.x + (shape.to.x - shape.from.x) * progress,
+    y: shape.from.y + (shape.to.y - shape.from.y) * progress,
+    scaleX,
+    scaleY,
+    edgeX: shape.radius * scaleX - BLOOM_SEAM,
+    edgeY: shape.radius * scaleY - BLOOM_SEAM,
   };
 }
 

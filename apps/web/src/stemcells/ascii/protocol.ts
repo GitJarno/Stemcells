@@ -29,6 +29,8 @@ export interface PageSetup {
   /** The scene to open on (else the pond), and how many casual chats came before: a star each. */
   readonly scene?: SceneName;
   readonly past?: number;
+  /** Comes whole, with no arrival: it opens with the app, under the opening's ground. */
+  readonly whole?: boolean;
 }
 
 /** What the host says. */

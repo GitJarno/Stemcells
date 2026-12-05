@@ -16,6 +16,7 @@ import { createPortal } from "react-dom";
 import { channels } from "../aski/stage/colour";
 import { toneTokenOf } from "../glow/light";
 import { type Sight, watchSight } from "../motion/sight";
+import { openingStands } from "../opening/handle";
 import { reducedMotion } from "../tokens/motion";
 import { composerOverlayOf, observeResize } from "../upstream/askiPerch";
 import {
@@ -151,6 +152,7 @@ export function AsciiScene(props: {
     font: FONT,
     scene,
     past,
+    whole: openingStands(),
   }));
   const tellAll = useEffectEvent((scenes: NonNullable<Playing>) => {
     scenes.hear({ type: "hold", on: held });

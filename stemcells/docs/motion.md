@@ -102,11 +102,22 @@ holds its geometry and timings for both).
   300 ms), and the moment it has and the first screen is ready, the app
   blooms out of the word's middle as the word flies into the header's
   wordmark: one gesture, 450 ms on Move's curve. The bloom is a disc of the
-  ground with a clear, softly edged middle, scaled from the word, and four
-  sheets of ground that follow its sides; only transforms move, so it runs on
-  the UI thread and the compositor and nothing repaints once it lands. With
-  no wordmark in sight the word fades where it stands as the app opens;
-  under Reduce Motion everything fades instead (an Enter's curve, 200 ms).
+  ground with a clear middle, centred on the word all along its flight, and
+  four sheets of ground that follow its sides. It starts as wide as the word
+  and rounds out, and its edge softens over a share of the disc, so the
+  ground parts softly from the first frame instead of as a hole beside the
+  word. Only transforms and opacity move, so it runs on the UI thread and the
+  compositor and nothing repaints once it lands. With no wordmark in sight
+  the word fades where it stands as the app opens; under Reduce Motion
+  everything fades instead (an Enter's curve, 200 ms).
+- The word carries its own ground: a soft halo at a steady margin round its
+  letters, which shrinks with it and goes as it lands, so nothing of the app
+  ever shows under the flying word.
+- The first screen arrives in one piece. The ground the disc hasn't opened
+  thins away between 30 and 80 % of the bloom, so the far corners, the
+  header's buttons and the phone's bars have come before the word lands, and
+  nothing arrives after it: a scene that opens with the app comes whole,
+  without its arrival.
 - The first screen is the one last kept, never the network's: each machine's
   Cells, the phone's readings and the Mac's Cells column come from what the
   last launch kept, and the live data comes in place after. Only a first
@@ -115,7 +126,10 @@ holds its geometry and timings for both).
   inset, the creatures) holds the word, by name, and the word goes after
   1.5 s whatever still holds it (on the Mac, from the app's mount). A fix for
   something that jumps after the opening is a hold, or making it ready sooner;
-  never a delay.
+  never a delay. On iOS the `columns` hold, the last to go on a cold launch,
+  waits for UIKit's first layout of the column headers; kept measurements
+  can't stand in for it, since the word lands where that layout puts the
+  native header.
 - On the phone each step advances by frames shown, a held-back frame one step
   at most: the first screen mounts under it, and a busy frame must slow the
   word, not skip it. The decision to go is made outside React, and the home's
