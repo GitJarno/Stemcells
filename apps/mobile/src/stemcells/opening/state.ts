@@ -102,6 +102,7 @@ export function createOpening() {
     fly: () => {
       if (phase !== "standing") return;
       phase = "flying";
+      marks.push(["fly", Date.now() - started]);
       changed();
     },
     fade: () => {

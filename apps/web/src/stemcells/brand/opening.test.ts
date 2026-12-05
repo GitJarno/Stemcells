@@ -3,12 +3,18 @@ import { describe, expect, it } from "vite-plus/test";
 import { WORDMARK } from "../../../../../stemcells/brand/mark.ts";
 import {
   BLOOM_FEATHER,
+  BLOOM_THIN,
+  BLOOM_WORD_GONE,
+  bloomAt,
   bloomOf,
+  groundAt,
   launchStemSvg,
   OPENING_BOX,
   OPENING_EDGE,
   revealAt,
   spanOf,
+  WORD_GROUND,
+  wordGroundAt,
   WORDMARK_CELLS,
   WORDMARK_STEM,
 } from "../../../../../stemcells/brand/opening.ts";
@@ -47,17 +53,48 @@ describe("the opening's word", () => {
 describe("the bloom", () => {
   const window = { width: 400, height: 800 };
   const middle = { x: 200, y: 400 };
+  const header = { x: 50, y: 60 };
 
-  it("starts as all ground: the sheets meet over the middle", () => {
-    const { edgeAt } = bloomOf(window, middle);
-    expect(edgeAt(0)).toBeLessThan(0);
+  it("starts as all ground over the word: the sheets meet over its middle", () => {
+    const start = bloomAt(bloomOf(window, middle, header), 0);
+    expect([start.x, start.y]).toEqual([middle.x, middle.y]);
+    expect(start.edge).toBeLessThan(0);
+    expect(groundAt(0)).toBe(1);
   });
 
-  it("ends with the clear middle past the farthest corner, then the soft edge", () => {
-    const { radius, clear, edgeAt } = bloomOf(window, middle);
-    expect(radius * clear).toBeGreaterThanOrEqual(Math.hypot(200, 400));
-    expect(radius - radius * clear).toBeGreaterThanOrEqual(BLOOM_FEATHER);
-    expect(radius - radius * clear).toBeLessThan(BLOOM_FEATHER + 1);
-    expect(edgeAt(1)).toBeLessThan(radius);
+  it("opens around the word as it flies, and ends clear to the farthest corner from its landing", () => {
+    const shape = bloomOf(window, middle, header);
+    const end = bloomAt(shape, 1);
+    expect([end.x, end.y]).toEqual([header.x, header.y]);
+    const clear = shape.radius * shape.clear * end.scale;
+    expect(clear).toBeGreaterThanOrEqual(Math.hypot(window.width - 50, window.height - 60));
+    expect(end.edge).toBeGreaterThan(clear);
+  });
+
+  it("is drawn big enough for a landing in any corner", () => {
+    expect(bloomOf(window, middle, { x: 0, y: 0 }).full).toBeLessThanOrEqual(1);
+    expect(bloomOf(window, middle, middle).full).toBeLessThan(1);
+    const { radius, clear } = bloomOf(window, middle, middle);
+    expect(radius * (1 - clear)).toBeCloseTo(BLOOM_FEATHER, 6);
+  });
+
+  it("has brought the whole first screen before the word lands", () => {
+    expect(groundAt(BLOOM_THIN.to)).toBe(0);
+    expect(BLOOM_THIN.to).toBeLessThan(1);
+    expect(groundAt(BLOOM_THIN.from)).toBe(1);
+  });
+});
+
+describe("the word's own ground", () => {
+  it("stays whole until the rest of the ground has gone, and is gone as the word lands", () => {
+    expect(WORD_GROUND.lands).toBeGreaterThanOrEqual(BLOOM_THIN.to);
+    expect(wordGroundAt(WORD_GROUND.lands, true)).toBe(1);
+    expect(wordGroundAt(1, true)).toBe(0);
+  });
+
+  it("stays under a word that fades where it stands until the word has gone", () => {
+    expect(WORD_GROUND.fades).toBeGreaterThanOrEqual(BLOOM_WORD_GONE);
+    expect(wordGroundAt(BLOOM_WORD_GONE, false)).toBe(1);
+    expect(wordGroundAt(1, false)).toBe(0);
   });
 });

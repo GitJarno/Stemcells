@@ -16,6 +16,12 @@ export interface OpeningConfig {
   /** With no wordmark to land on, the word has faded by this share of the bloom. */
   readonly wordGone: number;
   readonly seam: number;
+  /** Between these shares of the bloom the ground the disc hasn't opened thins away. */
+  readonly thinFrom: number;
+  readonly thinTo: number;
+  /** From these shares of the bloom the word's own ground goes, as it lands or where it fades. */
+  readonly ownLands: number;
+  readonly ownFades: number;
   readonly fade: number;
   readonly fadeCurve: string;
 }
@@ -36,9 +42,11 @@ export function runOpening(config: OpeningConfig): void {
   const ground = root?.querySelector<HTMLElement>("[data-ground]");
   const bloom = root?.querySelector<HTMLElement>("[data-bloom]");
   const word = root?.querySelector<HTMLElement>("[data-word]");
+  const own = root?.querySelector<HTMLElement>("[data-own]");
+  const ink = root?.querySelector<HTMLElement>("[data-ink]");
   const cells = root?.querySelector<HTMLElement>("[data-cells]");
   const app = document.getElementById("root");
-  if (!root || !ground || !bloom || !word || !cells || !app) return;
+  if (!root || !ground || !bloom || !word || !own || !ink || !cells || !app) return;
   const page = document.documentElement;
   const opening = window as Window & { __stemcellsOpening?: OpeningHandle };
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -70,22 +78,26 @@ export function runOpening(config: OpeningConfig): void {
     }
     return null;
   };
-  // The app opens out of the word's middle: a disc of the ground with a soft clear middle grows
-  // from it while four sheets of ground follow its sides (`bloomOf` in stemcells/brand/opening.ts),
-  // all transforms on the compositor, as the word flies into the wordmark or fades where it is.
+  // The app opens out of the word's middle, the bloom's middle flying with the word's, and the
+  // ground it hasn't opened thins away (`bloomOf`, `bloomAt` in stemcells/brand/opening.ts); the
+  // word keeps a ground of its own until it lands or has faded. Transforms and opacity only.
   const open = (target: DOMRect | null) => {
     const from = word.getBoundingClientRect();
     const x = from.left + from.width / 2;
     const y = from.top + from.height / 2;
+    const toX = target === null ? x : target.left + target.width / 2;
+    const toY = target === null ? y : target.top + target.height / 2;
     const width = innerWidth;
     const height = innerHeight;
     const reach = Math.max(
-      Math.hypot(x, y),
-      Math.hypot(width - x, y),
-      Math.hypot(x, height - y),
-      Math.hypot(width - x, height - y),
+      Math.hypot(toX, toY),
+      Math.hypot(width - toX, toY),
+      Math.hypot(toX, height - toY),
+      Math.hypot(width - toX, height - toY),
     );
-    const radius = Math.ceil(reach + config.feather);
+    const radius = Math.ceil(Math.hypot(width, height) + config.feather);
+    const full = (reach + config.feather) / radius;
+    const edge = radius * full - config.seam;
     const timing = { duration: config.bloom, easing: config.bloomCurve, fill: "forwards" } as const;
     const [disc, ...sheets] = Array.from(bloom.children) as HTMLElement[];
     if (!disc || sheets.length !== 4) return leave(false);
@@ -94,14 +106,20 @@ export function runOpening(config: OpeningConfig): void {
       top: `${y - radius}px`,
       width: `${radius * 2}px`,
       height: `${radius * 2}px`,
-      backgroundImage: `radial-gradient(closest-side, transparent ${((reach / radius) * 100).toFixed(2)}%, var(--opening-ground) 100%)`,
+      backgroundImage: `radial-gradient(closest-side, transparent ${(((radius - config.feather) / radius) * 100).toFixed(2)}%, var(--opening-ground) 100%)`,
     });
-    disc.animate([{ transform: "scale(0.001)" }, { transform: "none" }], timing);
+    disc.animate(
+      [
+        { transform: "scale(0.001)" },
+        { transform: `translate(${toX - x}px, ${toY - y}px) scale(${full})` },
+      ],
+      timing,
+    );
     const edges: Array<readonly [string, number, number]> = [
-      ["translateY", y + config.seam - height, y - radius + config.seam - height],
-      ["translateY", y - config.seam, y + radius - config.seam],
-      ["translateX", x + config.seam - width, x - radius + config.seam - width],
-      ["translateX", x - config.seam, x + radius - config.seam],
+      ["translateY", y + config.seam - height, toY - edge - height],
+      ["translateY", y - config.seam, toY + edge],
+      ["translateX", x + config.seam - width, toX - edge - width],
+      ["translateX", x - config.seam, toX + edge],
     ];
     sheets.forEach((sheet, index) => {
       const [axis, start, done] = edges[index]!;
@@ -110,19 +128,43 @@ export function runOpening(config: OpeningConfig): void {
         timing,
       );
     });
+    const thinning = bloom.animate(
+      [
+        { opacity: 1 },
+        { opacity: 1, offset: config.thinFrom },
+        { opacity: 0, offset: config.thinTo },
+        { opacity: 0 },
+      ],
+      timing,
+    );
+    thinning.onfinish = end;
+    own.animate(
+      [
+        { opacity: 1 },
+        { opacity: 1, offset: target === null ? config.ownFades : config.ownLands },
+        { opacity: 0 },
+      ],
+      timing,
+    );
     // In the same frame the plain ground gives way to the bloom's, which starts closed.
     bloom.hidden = false;
     ground.hidden = true;
-    const flight =
-      target === null
-        ? [{ opacity: 1 }, { opacity: 0, offset: config.wordGone }, { opacity: 0 }]
-        : [
-            { transform: "none" },
-            {
-              transform: `translate(${target.left + target.width / 2 - x}px, ${target.top + target.height / 2 - y}px) scale(${target.height / from.height})`,
-            },
-          ];
-    word.animate(flight, timing).onfinish = end;
+    if (target === null) {
+      ink.animate(
+        [{ opacity: 1 }, { opacity: 0, offset: config.wordGone }, { opacity: 0 }],
+        timing,
+      );
+      return;
+    }
+    word.animate(
+      [
+        { transform: "none" },
+        {
+          transform: `translate(${toX - x}px, ${toY - y}px) scale(${target.height / from.height})`,
+        },
+      ],
+      timing,
+    );
   };
   const leave = (fly: boolean) => {
     standing = false;
