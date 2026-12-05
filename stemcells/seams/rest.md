@@ -12,6 +12,7 @@ line with no padding, so a new row changes no other line.
 <!-- prettier-ignore-start -->
 | File | Change | Why |
 | --- | --- | --- |
+| `.agents/skills/sol-loop/SKILL.md` | New: the `sol-loop` skill, a read-only review by GPT Sol in up to 3 rounds before a change lands, run only when asked | Claude Code finds a project's skills in `.claude/skills/`, which upstream links to `.agents/skills/`; a new folder there never conflicts |
 | `.agents/skills/t3-sync/SKILL.md` | New: the `/t3-sync` skill, the playbook for taking upstream's work (outbound first, then the merge, the gates, what to adopt or retire, the follow-ups) | Claude Code finds a project's skills in `.claude/skills/`, which upstream links to `.agents/skills/`; a new folder there never conflicts |
 | `.github/CONTRIBUTING.md` | New: how outside help lands here (pull requests are read, not run; ideas are rebuilt on our own branches) | GitHub shows `.github/CONTRIBUTING.md` before the root one, so upstream's `CONTRIBUTING.md` stays untouched |
 | `.github/ISSUE_TEMPLATE/bug_report.yml` | One line: ideas are welcome as issues, where upstream's sent them to T3's Discussions | As above |
