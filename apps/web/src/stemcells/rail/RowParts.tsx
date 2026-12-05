@@ -4,10 +4,11 @@
  * (`aski/plan/PlanRow.tsx`) are drawn from them too: a change here carries to both. `cells.css`
  * draws them.
  */
-import { CircleCheckIcon, CircleDashedIcon, CirclePauseIcon, MoonIcon } from "lucide-react";
-import type { CSSProperties, KeyboardEvent, ReactNode } from "react";
+import { CircleCheckIcon, CircleDashedIcon, CirclePauseIcon } from "lucide-react";
+import type { ComponentType, CSSProperties, KeyboardEvent, ReactNode } from "react";
 
 import { LINE_WORDS, STATUS_WORDS } from "../../../../../stemcells/words/awake.ts";
+import { SettledIcon } from "../brand/StageGlyph";
 import type { RowState, RowStatus } from "./awake";
 import { STATUS_ICON } from "./StatusIcon";
 
@@ -17,7 +18,7 @@ export interface RowLight {
   readonly tone: string;
 }
 
-/** A row's one act, in its end: Sleep or Wake in the column, Off or On in a plan. */
+/** A row's one act, in its end: Settle or Wake in the column, Off or On in a plan. */
 export interface RowAct {
   readonly label: string;
   readonly icon: ReactNode;
@@ -115,17 +116,17 @@ function RowStatusIcon(props: { status: RowStatus | null }) {
 /** Where a row's Cell stands, as its mark says: a status in its colour, or a quiet one. */
 export type RowLook = RowStatus | keyof typeof LINE_WORDS;
 
+/** An icon of Lucide's or one of the stages' glyphs, drawn without props of its own. */
+type GlyphIcon = ComponentType<{ "aria-hidden"?: boolean }>;
+
 const status = (look: RowStatus) => ({ ...STATUS_ICON[look], word: STATUS_WORDS[look] });
-const quiet = (Icon: typeof CircleCheckIcon, look: keyof typeof LINE_WORDS) => ({
+const quiet = (Icon: GlyphIcon, look: keyof typeof LINE_WORDS) => ({
   Icon,
   word: LINE_WORDS[look],
 });
 
 const LOOKS: Readonly<
-  Record<
-    RowLook,
-    { readonly Icon: typeof CircleCheckIcon; readonly className?: string; readonly word: string }
-  >
+  Record<RowLook, { readonly Icon: GlyphIcon; readonly className?: string; readonly word: string }>
 > = {
   working: status("working"),
   input: status("input"),
@@ -133,7 +134,7 @@ const LOOKS: Readonly<
   done: status("done"),
   seen: quiet(CircleCheckIcon, "seen"),
   holding: quiet(CirclePauseIcon, "holding"),
-  asleep: quiet(MoonIcon, "asleep"),
+  asleep: quiet(SettledIcon, "asleep"),
   starting: quiet(CircleDashedIcon, "starting"),
 };
 

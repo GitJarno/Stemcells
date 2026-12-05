@@ -63,7 +63,7 @@ it("offers a plan's Cell its model's effort levels alone, and hands back the lev
     return <ComposerEffortColumn traits={traits} />;
   }
   await using _screen = await render(<Column />, { router: false });
-  const effort = page.getByRole("slider", { name: "Thinking" });
+  const effort = page.getByRole("slider", { name: "Effort" });
   await expect.element(effort).toHaveAttribute("aria-valuetext", "Medium");
   expect(document.body.textContent).not.toMatch(/Session Mode|Fast/);
   await userEvent.click(page.getByText("High", { exact: true }));

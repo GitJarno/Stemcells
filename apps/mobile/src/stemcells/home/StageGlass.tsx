@@ -12,6 +12,7 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 
+import { StageGlyph, type StageGlyphName } from "../brand/StageGlyph";
 import { AppText, SymbolView } from "../upstream/cells";
 import { GlassSurface } from "../upstream/footSearch";
 import { stageForm } from "../line/kit";
@@ -24,16 +25,15 @@ const INSET = 4;
 const PAD = 8;
 const ICON = 14;
 
-type StageSymbol = {
-  readonly name: ComponentProps<typeof SymbolView>["name"];
-  readonly tint: string;
-};
+type StageMark =
+  | { readonly symbol: ComponentProps<typeof SymbolView>["name"]; readonly tint: string }
+  | { readonly glyph: StageGlyphName; readonly tint: string };
 
-/** The person's turn, the day and the night: Input's mark is its rows' own. */
-const STAGE_SYMBOLS: Readonly<Partial<Record<string, StageSymbol>>> = {
-  needs: { name: STATUS_SYMBOL.input.name, tint: "accent-stage-input" },
-  awake: { name: "sun.max", tint: "accent-stage-working" },
-  asleep: { name: "moon", tint: "accent-foreground-muted" },
+/** The person's turn, a bolt and the night: Input's mark is its rows' own, the others the web's. */
+const STAGE_MARKS: Readonly<Partial<Record<string, StageMark>>> = {
+  needs: { symbol: STATUS_SYMBOL.input.name, tint: "accent-stage-input" },
+  awake: { glyph: "active", tint: "accent-stage-working" },
+  asleep: { glyph: "settled", tint: "accent-foreground-muted" },
 };
 
 export function StageGlass<Stage extends string>(props: {
@@ -108,7 +108,7 @@ export function StageGlass<Stage extends string>(props: {
         ) : null}
         {props.options.map((option) => {
           const selected = option.value === props.selected;
-          const symbol = STAGE_SYMBOLS[option.value];
+          const mark = STAGE_MARKS[option.value];
           const ink = selected
             ? "shrink font-t3-bold text-foreground"
             : "shrink font-t3-medium text-foreground-muted";
@@ -122,9 +122,11 @@ export function StageGlass<Stage extends string>(props: {
               className="flex-1 flex-row items-center justify-center gap-1 rounded-full active:opacity-70"
               style={{ paddingHorizontal: PAD }}
             >
-              {form === "icons" && symbol !== undefined ? (
-                <SymbolView name={symbol.name} size={icon} tintColorClassName={symbol.tint} />
-              ) : null}
+              {form !== "icons" || mark === undefined ? null : "glyph" in mark ? (
+                <StageGlyph glyph={mark.glyph} size={icon} colorClassName={mark.tint} />
+              ) : (
+                <SymbolView name={mark.symbol} size={icon} tintColorClassName={mark.tint} />
+              )}
               <AppText textRole="footnote" numberOfLines={1} className={ink}>
                 {form === "icons" ? option.count : option.label}
               </AppText>

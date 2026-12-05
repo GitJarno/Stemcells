@@ -2,6 +2,7 @@
  * Stemcells' marks, as paths: SC, the app icon's one layer (`app-icon.icon/Assets/letters.svg`),
  * and the wordmark, `stemcells` (`wordmark.svg`). Both are Outfit SemiBold's own outlines
  * (`README.md`), never redrawn; `apps/web/src/stemcells/brand/mark.test.ts` holds them to the files.
+ * Last, the stages' two glyphs, drawn here: the web and the phone stroke the same paths.
  */
 
 /** The letters S and C, from `letters.svg`, on the icon's 1024 canvas. */
@@ -17,3 +18,14 @@ export const WORDMARK =
 
 /** The wordmark's box, with no air around it. */
 export const WORDMARK_VIEW_BOX = "1.4 27.7 390.6 73.4";
+
+/**
+ * The stages' glyphs on a 24-unit square, stroked 2 units wide with round caps and joins, as
+ * the apps' other light glyphs are. Active is a bolt in one stroke, its two long strokes bowed
+ * alike; Settled a plain crescent, rest after work. Never filled.
+ */
+export const GLYPH_VIEW_BOX = "0 0 24 24";
+export const GLYPH_STROKE = 2;
+export const ACTIVE_GLYPH =
+  "M15.5 2.5C13.9 6.4 10.9 10.2 6.25 13.75L17.75 10.25C15.6 14.1 12.6 17.9 8.5 21.5";
+export const SETTLED_GLYPH = "M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a9 9 0 0 0 10.7 10.7Z";
