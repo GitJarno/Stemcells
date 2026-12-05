@@ -44,6 +44,20 @@ interface Look {
   readonly wordBreak: string;
 }
 
+/**
+ * The typed words: a copy of the editor's own, so they wrap and space as typed. `box` is their
+ * first line where it stands unscrolled, `scroll` how far the editor had scrolled them, `seen`
+ * the editor's box, the only place they showed, and `inset` where the first line sits in the copy.
+ */
+interface Typed {
+  readonly copy: HTMLElement;
+  readonly box: Box;
+  readonly scroll: number;
+  readonly seen: Box;
+  readonly inset: { readonly x: number; readonly y: number };
+  readonly look: Look;
+}
+
 interface Launch {
   readonly form: HTMLElement;
   readonly column: HTMLElement;
@@ -51,8 +65,8 @@ interface Launch {
   /** The editor with its placeholder, which upstream draws beside it in one grid. */
   readonly field: HTMLElement;
   readonly text: string;
-  /** The typed words' box and look, or null for a send of pictures alone. */
-  readonly words: { readonly box: Box; readonly look: Look } | null;
+  /** Null for a send of pictures alone. */
+  readonly words: Typed | null;
   readonly pictures: ReadonlyArray<Picture>;
   readonly before: ReadonlySet<string>;
 }
@@ -115,17 +129,65 @@ function launchFrom(origin: EventTarget | null | undefined): Launch | null {
       radius: getComputedStyle(img).borderRadius,
     }));
   if (text === "" && pictures.length === 0) return null;
-  const line = editor.querySelector("p") ?? editor;
   return {
     form,
     column,
     editor,
     field: fieldOf(editor),
     text,
-    words: text === "" ? null : { box: boxOf(line), look: lookOf(line) },
+    words: text === "" ? null : typedIn(editor),
     pictures,
     before: new Set(userRows(column).map((row) => row.dataset.messageId ?? "")),
   };
+}
+
+function typedIn(editor: HTMLElement): Typed {
+  const line = boxOf(editor.querySelector("p") ?? editor);
+  const seen = boxOf(editor);
+  const scroll = editor.scrollTop;
+  const copy = editor.cloneNode(true) as HTMLElement;
+  for (const name of ["id", "contenteditable", "role", "tabindex", "data-testid"]) {
+    copy.removeAttribute(name);
+  }
+  for (const element of copy.querySelectorAll("[id]")) element.removeAttribute("id");
+  for (const name of [...copy.attributes].map((attribute) => attribute.name)) {
+    if (name.startsWith("aria-")) copy.removeAttribute(name);
+  }
+  // The editor's type is inherited from its composer, which the copy leaves behind.
+  const type = getComputedStyle(editor);
+  Object.assign(copy.style, {
+    font: type.font,
+    letterSpacing: type.letterSpacing,
+    wordSpacing: type.wordSpacing,
+    color: type.color,
+    direction: type.direction,
+    position: "absolute",
+    left: "0",
+    top: "0",
+    margin: "0",
+    width: `${seen.width}px`,
+    height: "auto",
+    minHeight: "0",
+    maxHeight: "none",
+    overflow: "visible",
+  });
+  return {
+    copy,
+    box: { ...line, y: line.y + scroll },
+    scroll,
+    seen,
+    inset: { x: line.x - seen.x, y: line.y + scroll - seen.y },
+    look: lookOf(editor.querySelector("p") ?? editor),
+  };
+}
+
+/** Clips `element`, standing at `at`, to what shows through `window`: nothing outside it. */
+function seenThrough(element: HTMLElement, at: Box, window: Box): void {
+  const top = Math.max(0, window.y - at.y);
+  const left = Math.max(0, window.x - at.x);
+  const bottom = Math.max(0, at.y + at.height - (window.y + window.height));
+  const right = Math.max(0, at.x + at.width - (window.x + window.width));
+  element.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px)`;
 }
 
 /** The grid upstream lays the editor and its placeholder in, one over the other. */
@@ -138,8 +200,12 @@ function fieldOf(editor: HTMLElement): HTMLElement {
 }
 
 /** Each line of words in `element`: where it starts and how wide it is, from its corner. */
-function linesOf(element: HTMLElement): ReadonlyArray<{ x: number; y: number; width: number }> {
-  const origin = element.getBoundingClientRect();
+function linesOf(
+  element: HTMLElement,
+  inset = { x: 0, y: 0 },
+): ReadonlyArray<{ x: number; y: number; width: number }> {
+  const corner = element.getBoundingClientRect();
+  const origin = { left: corner.left + inset.x, top: corner.top + inset.y };
   const lines: Array<{ x: number; y: number; right: number }> = [];
   const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
@@ -163,10 +229,14 @@ function linesOf(element: HTMLElement): ReadonlyArray<{ x: number; y: number; wi
  * Whether the typed words, put at the message body's corner, lie on its words: the same look,
  * wrapped into the same lines. Then they fly as they are, with nothing to give way to.
  */
-function wordsMatch(ghost: HTMLElement, look: Look, body: HTMLElement | null): boolean {
+function wordsMatch(typed: Typed, body: HTMLElement | null): boolean {
   const text = body?.querySelector("p") ?? body;
-  if (!body || !text) return false;
+  // Words the field had scrolled, or the message folds, show other lines than each other.
+  if (!body || !text || typed.scroll > 0 || body.dataset.userMessageCollapsed === "true") {
+    return false;
+  }
   const theirs = lookOf(text);
+  const { look } = typed;
   if (
     theirs.font !== look.font ||
     theirs.letterSpacing !== look.letterSpacing ||
@@ -174,7 +244,7 @@ function wordsMatch(ghost: HTMLElement, look: Look, body: HTMLElement | null): b
   ) {
     return false;
   }
-  const ours = linesOf(ghost);
+  const ours = linesOf(typed.copy, typed.inset);
   const landed = linesOf(body);
   // A hanging space at a wrap may count in one width and not the other.
   const space = Number.parseFloat(getComputedStyle(text).fontSize) / 2;
@@ -244,6 +314,7 @@ class Layer {
   readonly #words: HTMLElement | null;
   readonly #pictures: ReadonlyArray<HTMLImageElement>;
   readonly #launch: Launch;
+  #wordsHeight: number | undefined;
   #ending = false;
 
   constructor(launch: Launch) {
@@ -261,6 +332,8 @@ class Layer {
       // Typed words wider than the bubble stay in their own chat, not over the one beside it.
       clipPath: `xywh(${pane.x}px ${pane.y}px ${pane.width}px ${pane.height}px)`,
     });
+    // In the page first: the typed words' copy is measured as it goes in.
+    document.body.append(root);
     // The words over the pictures, which may cross them on the way.
     this.#pictures = launch.pictures.map((picture) => this.#pictureGhost(picture));
     this.#words = launch.words === null ? null : this.#wordsGhost(launch.words);
@@ -270,7 +343,6 @@ class Layer {
       fieldHolder.set(launch.field, this);
       launch.field.style.opacity = "0";
     }
-    document.body.append(root);
   }
 
   #place(element: HTMLElement, box: Box, sized: boolean): void {
@@ -281,18 +353,25 @@ class Layer {
     }
   }
 
-  #wordsGhost(words: NonNullable<Launch["words"]>): HTMLElement {
-    const ghost = document.createElement("div");
-    ghost.textContent = this.#launch.text;
-    Object.assign(ghost.style, words.look, {
-      position: "absolute",
-      left: "0",
-      top: "0",
-      width: `${words.box.width}px`,
-    });
-    this.#place(ghost, words.box, false);
+  #wordsGhost(words: Typed): HTMLElement {
+    const ghost = words.copy;
     this.#root.append(ghost);
+    this.#typed(words.box, words.seen);
     return ghost;
+  }
+
+  /** The typed words with their first line at `line`, showing only through `window`. */
+  #typed(line: Box, window: Box): void {
+    const typed = this.#launch.words;
+    if (typed === null) return;
+    const at = {
+      x: line.x - typed.inset.x,
+      y: line.y - typed.inset.y - typed.scroll,
+      width: typed.seen.width,
+      height: (this.#wordsHeight ??= typed.copy.offsetHeight),
+    };
+    this.#place(typed.copy, at, false);
+    seenThrough(typed.copy, at, window);
   }
 
   #pictureGhost(picture: Picture): HTMLImageElement {
@@ -331,12 +410,8 @@ class Layer {
     const look = bubble && launch.words ? this.#bubbleGhost(bubble) : null;
     const viewport = boxOf(launch.column);
     const placed = performance.now();
-    let begun: {
-      readonly at: number;
-      readonly flight: Flight;
-      readonly fromBubble: Box;
-      readonly matched: boolean;
-    } | null = null;
+    let begun: { readonly at: number; readonly flight: Flight; readonly matched: boolean } | null =
+      null;
     let rose: number | null = null;
     let at: Box | null = null;
     let body: Box | null = null;
@@ -365,22 +440,9 @@ class Layer {
         begun = {
           at: now,
           flight: flightFor(wayBetween(from, words)),
-          fromBubble: launch.words
-            ? {
-                x: launch.words.box.x - (words.x - at.x),
-                y: launch.words.box.y - (words.y - at.y),
-                width: at.width,
-                height: at.height,
-              }
-            : at,
           matched:
-            this.#words !== null &&
             launch.words !== null &&
-            wordsMatch(
-              this.#words,
-              launch.words.look,
-              row.querySelector<HTMLElement>(FLIGHT_HOOKS.body),
-            ),
+            wordsMatch(launch.words, row.querySelector<HTMLElement>(FLIGHT_HOOKS.body)),
         };
         if (begun.matched) look?.hideWords();
       }
@@ -388,7 +450,7 @@ class Layer {
         this.leave();
         return;
       }
-      const { flight, fromBubble, matched } = begun;
+      const { flight, matched } = begun;
       const elapsed = now - begun.at;
       // A message the timeline has yet to scroll up out from behind the composer: no ghost sinks
       // below where it left on the way to it.
@@ -397,13 +459,28 @@ class Layer {
       if (sunk === 0) rose ??= now;
       this.#showField(rose === null ? 0 : within(now - rose, SEND_FLIGHT.placeholder, flight));
       if (this.#words && launch.words) {
+        // The words show through a window flying from the field to the message's words as they
+        // show, folded or not: never the lines the field had scrolled away or the message folds.
         const to = { ...words, y: words.y - sunk };
-        this.#place(this.#words, flightAt(launch.words.box, to, elapsed, flight), false);
+        this.#typed(
+          flightAt(launch.words.box, to, elapsed, flight),
+          flightAt(launch.words.seen, to, elapsed, flight),
+        );
         if (!matched) {
           this.#words.style.opacity = `${1 - within(elapsed, SEND_FLIGHT.words, flight)}`;
         }
       }
       if (look) {
+        look.follow(row.querySelector<HTMLElement>(FLIGHT_HOOKS.bubble), at);
+        // It leaves the field at the bubble's own size, so it only fills, never grows.
+        const fromBubble = launch.words
+          ? {
+              x: launch.words.box.x - (words.x - at.x),
+              y: launch.words.box.y - (words.y - at.y),
+              width: at.width,
+              height: at.height,
+            }
+          : at;
         const box = flightAt(fromBubble, { ...at, y: at.y - sunk }, elapsed, flight);
         const filled = easedOut(within(elapsed, SEND_FLIGHT.fill, flight));
         this.#place(look.fill, box, true);
@@ -432,7 +509,10 @@ class Layer {
     requestAnimationFrame(step);
   }
 
-  /** The bubble as it will look, its fill apart so the words can arrive before it fills. */
+  /**
+   * The bubble as it will look, its fill apart so the words can arrive before it fills. Copied
+   * again whenever the bubble lays out anew: a long message folds a frame after it shows.
+   */
   #bubbleGhost(bubble: HTMLElement) {
     const style = getComputedStyle(bubble);
     const fill = document.createElement("div");
@@ -444,32 +524,58 @@ class Layer {
       backgroundColor: style.backgroundColor,
       borderRadius: style.borderRadius,
     });
-    const clone = bubble.cloneNode(true) as HTMLElement;
-    clone.removeAttribute("data-user-message-bubble");
-    clone.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
-    clone.querySelectorAll<HTMLElement>("img, video").forEach((media) => {
-      media.style.visibility = this.#launch.pictures.length > 0 ? "hidden" : "";
-    });
-    Object.assign(clone.style, {
-      position: "absolute",
-      left: "0",
-      top: "0",
-      margin: "0",
-      maxWidth: "none",
-      boxSizing: "border-box",
-      background: "transparent",
-      opacity: "0",
-      font: style.font,
-      color: style.color,
-    });
+    let wordsHidden = false;
+    const copyOf = (from: HTMLElement) => {
+      const copy = from.cloneNode(true) as HTMLElement;
+      copy.removeAttribute("data-user-message-bubble");
+      copy.querySelectorAll("[id]").forEach((element) => element.removeAttribute("id"));
+      copy.querySelectorAll<HTMLElement>("img, video").forEach((media) => {
+        media.style.visibility = this.#launch.pictures.length > 0 ? "hidden" : "";
+      });
+      if (wordsHidden) {
+        copy
+          .querySelector<HTMLElement>(FLIGHT_HOOKS.body)
+          ?.style.setProperty("visibility", "hidden");
+      }
+      Object.assign(copy.style, {
+        position: "absolute",
+        left: "0",
+        top: "0",
+        margin: "0",
+        maxWidth: "none",
+        boxSizing: "border-box",
+        overflow: "hidden",
+        background: "transparent",
+        opacity: "0",
+        font: style.font,
+        color: style.color,
+      });
+      return copy;
+    };
+    let clone = copyOf(bubble);
+    let copied = boxOf(bubble);
     // Under the words ghost, which stays on top as the bubble fills in round it.
     this.#root.prepend(fill, clone);
-    const hideWords = () => {
-      clone
-        .querySelector<HTMLElement>(FLIGHT_HOOKS.body)
-        ?.style.setProperty("visibility", "hidden");
+    return {
+      fill,
+      get clone() {
+        return clone;
+      },
+      follow(now: HTMLElement | null, box: Box) {
+        if (!now || (box.width === copied.width && box.height === copied.height)) return;
+        copied = box;
+        const next = copyOf(now);
+        next.style.opacity = clone.style.opacity;
+        clone.replaceWith(next);
+        clone = next;
+      },
+      hideWords() {
+        wordsHidden = true;
+        clone
+          .querySelector<HTMLElement>(FLIGHT_HOOKS.body)
+          ?.style.setProperty("visibility", "hidden");
+      },
     };
-    return { fill, clone, hideWords };
   }
 
   /** The message shows under its ghosts, on Change, and then they go, on Change. */

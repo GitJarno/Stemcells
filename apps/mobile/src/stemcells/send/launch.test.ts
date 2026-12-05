@@ -9,6 +9,7 @@ const fields = {
   fields: ["env:thread"],
   text: "Hello",
   look: null,
+  editor: null,
   pictures: [],
 };
 const at = (ms: number) => new Date(ms).toISOString();

@@ -11,6 +11,13 @@ export interface TypedLook {
   readonly fontFamily: string | undefined;
 }
 
+export interface TypedEditor {
+  readonly width: number;
+  readonly height: number;
+  readonly inset: number;
+  readonly caret: number | null;
+}
+
 export interface Launch {
   readonly id: number;
   readonly threadKey: string;
@@ -23,6 +30,8 @@ export interface Launch {
   readonly text: string;
   /** The typed words' type, or null for a send of pictures alone. */
   readonly look: TypedLook | null;
+  /** The editor they were typed in, its size, inset and caret, or null when none was on screen. */
+  readonly editor: TypedEditor | null;
   readonly pictures: ReadonlyArray<{ readonly key: string; readonly uri: string }>;
   readonly at: number;
 }

@@ -1,11 +1,13 @@
 // Replaces `@legendapp/list/keyboard` (`substitutes.cjs`): a chat starts at its top and follows
-// its end once it fills the screen (`stemcells/docs/motion.md`), and the feed's scroll view and
-// readiness are handed in by its chat for the send's ghosts (`send/feedScrollRef.ts`).
+// its end once it fills the screen, gliding there while a send of its own flies
+// (`stemcells/docs/motion.md`), and the feed's scroll view and readiness are handed in by its chat
+// for the send's ghosts (`send/feedScrollRef.ts`).
 import { useCallback, useRef, useState, useSyncExternalStore, type Ref } from "react";
 import { KeyboardAwareLegendList as PackageList } from "@legendapp/list/keyboard";
 import type { LegendListRef } from "@legendapp/list/react-native";
 
 import { feedReady, feedScrollRef } from "../../send/feedScrollRef";
+import { launchesNow, subscribeLaunch } from "../../send/launch";
 
 export * from "@legendapp/list/keyboard";
 
@@ -53,11 +55,20 @@ function ChatList<ItemT>({
     listen,
     () => !!props.maintainScrollAtEnd && !!list?.getState().isFollowingEnd,
   );
+  // The person's own message comes in at the end as they send: the chat glides up to take it, as
+  // the send's ghosts fly there, where a reply's rows are followed at once, as they stream.
+  const sending = useSyncExternalStore(subscribeLaunch, () =>
+    launchesNow().some((made) => made.threadKey === dataKey),
+  );
+  const follow = props.maintainScrollAtEnd;
   return (
     <PackageList
       {...props}
       ref={attach}
       alignItemsAtEnd={false}
+      maintainScrollAtEnd={
+        sending && typeof follow === "object" ? { ...follow, animated: true } : follow
+      }
       maintainVisibleContentPosition={
         fits || following ? false : props.maintainVisibleContentPosition
       }

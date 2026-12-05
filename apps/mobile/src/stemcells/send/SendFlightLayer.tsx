@@ -3,7 +3,7 @@
 // each picture flies from its tile. Landings are measured every frame and ridden as the feed moves.
 import { Image } from "expo-image";
 import { useEffect, useSyncExternalStore } from "react";
-import { StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, type TextLayoutEvent, View } from "react-native";
 import Animated, {
   measure,
   runOnJS,
@@ -29,6 +29,7 @@ import {
 import { useComposerDraft } from "../upstream/sendFlight";
 import { feedLag, type FeedScroll, useFeedScroll } from "./feedScroll";
 import { feedDrawn, subscribeFeedScrolls } from "./feedScrollRef";
+import { fieldScroll } from "./fieldScroll";
 import { endLaunch, holdLayer, type Launch, launchesNow, stood, subscribeLaunch } from "./launch";
 import { hideField } from "./probes";
 import { type Clock, FLIGHT_CLOCK, FLIGHT_FROM, forgetTargets, useTargets } from "./targets";
@@ -37,9 +38,39 @@ import { type Clock, FLIGHT_CLOCK, FLIGHT_FROM, forgetTargets, useTargets } from
 const PAD = { x: 14, y: 10 };
 const RADIUS = 20;
 const TILE_RADIUS = 14;
+/**
+ * Upstream's fold of a long message (`CollapsibleUserMessageBody.tsx`): words twice its height
+ * or taller show only its height, over a row that opens them.
+ */
+const FOLD = 176;
+const FOLD_ROW = 50;
+
+function folded(words: FlightBox): boolean {
+  "worklet";
+  return words.height >= FOLD * 2;
+}
+
+/**
+ * `box`, no lower than `y`: while the feed brings a message up from behind the composer, no ghost
+ * sinks below where it left on its way there, as on the Mac.
+ */
+function notBelow(box: FlightBox, y: number): FlightBox {
+  "worklet";
+  return box.y > y ? { ...box, y } : box;
+}
+
+/** What shows of the message's words: the ghosts land on it. */
+function showing(words: FlightBox): FlightBox {
+  "worklet";
+  return folded(words) ? { ...words, height: FOLD } : words;
+}
 
 interface Frame {
   readonly shown: number;
+  /** The words show only through this: the editor at first, the message's words as they show. */
+  readonly seen: FlightBox;
+  /** How far the editor had scrolled the typed words. */
+  readonly lift: number;
   readonly typed: FlightBox;
   readonly typedShown: number;
   readonly sent: FlightBox;
@@ -126,6 +157,8 @@ function Flight(props: {
   const typedColor = useResolveClassNames("text-foreground").color;
   const frame = useSharedValue<Frame>({
     shown: 0,
+    seen: NOWHERE,
+    lift: 0,
     typed: NOWHERE,
     typedShown: 1,
     sent: NOWHERE,
@@ -154,6 +187,13 @@ function Flight(props: {
   const slide = useSharedValue({ x: 0, y: 0, at: 0 });
   const fieldBack = useSharedValue(false);
   const finished = useSharedValue(false);
+  // Known once the typed words are laid out at the editor's width; -1 until then.
+  const lift = useSharedValue(launch.editor === null || launch.look === null ? 0 : -1);
+  const typedEditor = launch.editor;
+  const onTypedLayout = (event: TextLayoutEvent) => {
+    if (typedEditor === null) return;
+    lift.set(fieldScroll(event.nativeEvent.lines, typedEditor));
+  };
   const shows = useSharedValue(drawn);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hands the feed's drawing its rows to the flight's frames on the UI thread.
   useEffect(() => shows.set(drawn), [shows, drawn]);
@@ -184,10 +224,21 @@ function Flight(props: {
     const now = info.timestamp;
     if (born.value === 0) born.value = now;
     const origin = { x: here.pageX, y: here.pageY };
+    // The typed words stand once they show the lines the editor showed.
+    if (lift.value < 0) {
+      if (now - born.value > SEND_FLIGHT.longest) {
+        finished.value = true;
+        runOnJS(done)();
+      }
+      return;
+    }
+    const field = left.seen ?? left.words ?? NOWHERE;
     const stand = (shown: number) => {
       frame.value = {
         ...frame.value,
         shown,
+        seen: field,
+        lift: lift.value,
         typed: left.words ?? NOWHERE,
         typedShown: 1,
         pictures: left.pictures,
@@ -230,10 +281,10 @@ function Flight(props: {
     let landing = words === null ? null : inFeed(boxOf(measure(words)));
     if (landing === null) landing = lastWords.value;
     else lastWords.value = landing;
-    const seen = lastPictures.value;
+    const lastSeen = lastPictures.value;
     const places = left.pictures.map((_, index) => {
       const tile = tiles[index];
-      return (tile === undefined ? null : inFeed(boxOf(measure(tile)))) ?? seen[index] ?? null;
+      return (tile === undefined ? null : inFeed(boxOf(measure(tile)))) ?? lastSeen[index] ?? null;
     });
     lastPictures.value = places;
     const place = left.words === null ? (places[0] ?? null) : landing;
@@ -289,8 +340,10 @@ function Flight(props: {
     const shift = (box: FlightBox) => ({ ...box, x: box.x - lag.x, y: box.y - lag.y });
 
     const from = left.words;
-    const to = landing === null ? null : shift(landing);
-    const then = clock.wordsThen ?? to;
+    const below = from === null ? Infinity : from.y;
+    const to = landing === null ? null : notBelow(shift(landing), below);
+    const risen = landing === null || shift(landing).y <= below;
+    const then = clock.wordsThen === null ? to : notBelow(clock.wordsThen, below);
     const typed =
       from === null || to === null || then === null
         ? NOWHERE
@@ -305,6 +358,11 @@ function Flight(props: {
       from === null || to === null || then === null
         ? NOWHERE
         : flightRiding({ ...from, width: to.width, height: to.height }, then, to, ms, flight);
+    const seen =
+      to === null || then === null
+        ? field
+        : flightRiding(field, showing(then), showing(to), ms, flight);
+    const bubble = to === null ? sent.height : folded(to) ? FOLD + FOLD_ROW : to.height;
     const handed = within(ms, SEND_FLIGHT.words, flight);
     // On one line both ways the message's words come in over the typed ones, which go once
     // covered; words that wrap differently cross over.
@@ -314,8 +372,10 @@ function Flight(props: {
     const shifted = places.map((at) => (at === null ? null : shift(at)));
     const starts = shifted.map((at, index) => firsts[index] ?? at);
     const pictures = left.pictures.map((start, index) => {
-      const at = shifted[index] ?? null;
-      const first = starts[index] ?? null;
+      const now = shifted[index] ?? null;
+      const was = starts[index] ?? null;
+      const at = now === null ? null : notBelow(now, start.y);
+      const first = was === null ? null : notBelow(was, start.y);
       return at === null || first === null
         ? start
         : flightRiding(start, first, at, ms - pictureDelay(index), flight);
@@ -324,14 +384,16 @@ function Flight(props: {
       amend(key, { picturesThen: starts });
     }
 
-    // The ghosts land once their flight is over, the screen has stopped sliding under them and
-    // the feed draws its rows: the message shows under them on Change, then they go.
+    // The ghosts land once their flight is over, the screen has stopped sliding under them, the
+    // message has come up to them and the feed draws its rows: it shows under them on Change,
+    // then they go.
     let landedAt = clock.landedAt;
     if (
       landedAt === 0 &&
       ms >= hold &&
       lag.x === 0 &&
       lag.y === 0 &&
+      (risen || ms - hold > DRAWN_WAIT) &&
       (shows.value || ms - hold > DRAWN_WAIT)
     ) {
       landedAt = now;
@@ -340,6 +402,8 @@ function Flight(props: {
     const gone = landedAt === 0 ? 0 : now - landedAt - SEND_FLIGHT.cross;
     frame.value = {
       shown: gone <= 0 ? 1 : Math.max(0, 1 - gone / SEND_FLIGHT.cross),
+      seen,
+      lift: lift.value,
       typed,
       typedShown: covered ? (handed < 1 ? 1 : 0) : 1 - handed,
       sent,
@@ -348,7 +412,7 @@ function Flight(props: {
         x: sent.x - PAD.x,
         y: sent.y - PAD.y,
         width: sent.width + 2 * PAD.x,
-        height: sent.height + 2 * PAD.y,
+        height: bubble + 2 * PAD.y,
       },
       fillShown: from === null ? 0 : 1 - (1 - filled) * (1 - filled),
       pictures,
@@ -378,7 +442,9 @@ function Flight(props: {
           </Ghost>
           <Ghost frame={frame} part="typed">
             <Text
+              onTextLayout={onTypedLayout}
               style={{
+                width: launch.editor?.width,
                 fontSize: typedLook.fontSize,
                 lineHeight: typedLook.lineHeight,
                 fontFamily: typedLook.fontFamily,
@@ -417,20 +483,42 @@ function Ghost(props: {
   const { frame, part } = props;
   const style = useAnimatedStyle(() => {
     const now = frame.value;
-    const box = now[part];
+    const box = part === "fill" ? now.fill : now.seen;
     return {
       opacity: part === "typed" ? now.typedShown : part === "sent" ? now.sentShown : now.fillShown,
       width: box.width,
-      ...(part === "fill" ? { height: box.height } : null),
+      height: box.height,
       transform: [{ translateX: box.x - now.origin.x }, { translateY: box.y - now.origin.y }],
     };
   });
+  // The words stand where they would unclipped, and show only through the window round them.
+  const words = useAnimatedStyle(() => {
+    const now = frame.value;
+    const box = part === "sent" ? now.sent : now.typed;
+    return {
+      ...(part === "sent" ? { width: box.width } : null),
+      transform: [
+        { translateX: box.x - now.seen.x },
+        { translateY: box.y - now.seen.y - (part === "typed" ? now.lift : 0) },
+      ],
+    };
+  });
   return (
-    <Animated.View style={[{ position: "absolute", left: 0, top: 0 }, style]}>
-      {props.children}
+    <Animated.View
+      style={[{ position: "absolute", left: 0, top: 0 }, part === "fill" ? null : CLIPS, style]}
+    >
+      {part === "fill" ? (
+        props.children
+      ) : (
+        <Animated.View style={[{ position: "absolute", left: 0, top: 0 }, words]}>
+          {props.children}
+        </Animated.View>
+      )}
     </Animated.View>
   );
 }
+
+const CLIPS = { overflow: "hidden" } as const;
 
 function PictureGhost(props: {
   readonly frame: SharedValue<Frame>;

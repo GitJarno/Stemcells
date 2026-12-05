@@ -118,14 +118,20 @@ The chat is where these meet, on both surfaces.
   reference send on a phone), so the words lean toward their side, then rise
   into place. The typed words give way to the message's own and its bubble
   fills in round them on the way, never growing; each picture flies from its
-  tile in the tray to its tile in the message, a beat apart. The ghosts ride
+  tile in the tray to its tile in the message, a beat apart. The words show
+  only through a window flying from the field to the message's words as they
+  show: the lines the field showed as Send was pressed, never those it had
+  scrolled away, and a long message lands at upstream's fold, its bubble at
+  its folded size. While the feed brings the message up from behind the
+  composer, no ghost sinks below where it left. The ghosts ride
   their landing: when the feed moves on its own (following its end, a row
   placed again), they move with it and fly only their own way. The message
   shows under them once they land, on Change, then they go. A send that makes
   no message here (queued, refused) lets its ghost go where it stands, on
   Leave; under Reduce Motion the message enters.
   - The Mac: the composer's send hands over (`send/flight.ts`); the ghost
-    is a copy of the bubble, so it lands looking exactly as the message.
+    is a copy of the bubble, so it lands looking exactly as the message, and
+    is copied again as the message folds, a frame after it shows.
   - The phone: probes over upstream's editor and tray give the start, the
     message's own words and pictures give the landing, and the feed hands
     the person's message to `Stemcells.sent` (`upstream/seams/ThreadFeed.ts`),
@@ -135,7 +141,11 @@ The chat is where these meet, on both surfaces.
     the list's own events (`send/feedScroll.ts`), and slide through a jump on
     UIKit's curve for the scroll it animates. A new feed keeps its rows hidden
     until it has placed them, so the ghosts land only once it says it shows
-    them (`send/feedScrollRef.ts`).
+    them (`send/feedScrollRef.ts`). The editor keeps its caret in sight, so
+    the typed words, laid out at its width, give the lines it showed
+    (`send/fieldScroll.ts`). Upstream's list follows its end at once, for a
+    streaming reply; while a send of its own flies, it glides there instead
+    (`upstream/substitutes/legendapp-list-keyboard.tsx`).
 - Each reply enters as it arrives: the phone's feed hands its entrances to
   `Stemcells.entering`, which returns the enter.
 - Rows that stream in under the message add below it; nothing above them
@@ -178,7 +188,7 @@ Phone:
   (`ThreadFeed.tsx`) and the measuring is LegendList's, so a fix lands
   there or waits for an extension point.
 - A send in a long chat scrolls to the end on UIKit's own animated scroll,
-  not on `move`: `features/threads/ThreadDetailScreen.tsx:1389`, `:1466`
+  not on `move`: `features/threads/ThreadDetailScreen.tsx:1427`, `:1502`
   (upstream's).
 - A row's light: `glow/RowLight.tsx:19-20` (200 ms in, 400 ms out), and the
   band's end in `glow/Wave.tsx:68` (400 ms).
