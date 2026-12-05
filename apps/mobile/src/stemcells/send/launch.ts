@@ -4,6 +4,7 @@
 // (`targets.ts`, `FLIGHT_FROM`).
 import { SEND_FLIGHT } from "../line/kit";
 import { shownWords } from "../upstream/sentWords";
+import { pinTo } from "./pin";
 
 export interface TypedLook {
   readonly fontSize: number;
@@ -65,7 +66,8 @@ export function launch(fields: Omit<Launch, "id" | "at">, at = Date.now()): Laun
 
 /**
  * The launch a new message takes, by that message alone: the oldest fresh send whose words it
- * carries, else the oldest fresh send made before it. A row drawn again takes its own again.
+ * carries, else the oldest fresh send made before it. A row drawn again takes its own again. Its
+ * chat pins the message it took (`pin.ts`).
  */
 export function takeLaunch(message: SentMessage, now = Date.now()): Launch | null {
   const own = launches.find((made) => takenBy.get(made.id) === message.id);
@@ -79,7 +81,10 @@ export function takeLaunch(message: SentMessage, now = Date.now()): Launch | nul
   );
   const taken =
     open.find((candidate) => candidate.text === shownWords(message.text)) ?? open[0] ?? null;
-  if (taken !== null) takenBy.set(taken.id, message.id);
+  if (taken !== null) {
+    takenBy.set(taken.id, message.id);
+    pinTo(taken.threadKey, message.id);
+  }
   return taken;
 }
 

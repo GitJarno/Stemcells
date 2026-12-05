@@ -2,7 +2,14 @@
 // Duo's columns, a scroll view draws no band under the header (`edge/headerEdge.ts`) and the page
 // blurs at the edges instead (`edge/ScreenVeils.tsx`). A stage's list rests under one inset,
 // scrolls clear of the stages' pill and carries the title up (`home/StagePages.tsx`).
-import { cloneElement, isValidElement, type ComponentProps, type Ref, use } from "react";
+import {
+  cloneElement,
+  isValidElement,
+  type ComponentProps,
+  type Ref,
+  use,
+  useSyncExternalStore,
+} from "react";
 import { type ScrollViewInstance, type ScrollViewProps, StyleSheet } from "react-native";
 
 import { PaneContext } from "../../../components/ui/Pane";
@@ -20,6 +27,7 @@ import { ScreenVeils } from "../../edge/ScreenVeils";
 import { useStageScrollView } from "../../home/stageScroll";
 import { usePillFoot } from "../../home/pillPlace";
 import { NoHeaderBand, StagePageContext, useFootRoom } from "../../home/state";
+import { launchesNow, subscribeLaunch } from "../../send/launch";
 import { useHomeSidebar } from "../home";
 
 export * from "../../../native/NativeScrollViewMarker";
@@ -75,12 +83,22 @@ export function NativeScrollViewMarker(
       : props.children;
   const chat = useChatInView();
   const place = useKeepsPlace(child?.props.ref, child?.props.onScroll ?? undefined);
-  const reads = useReadsBack(chat?.threadId ?? null, {
-    onScroll: place.onScroll,
-    onScrollBeginDrag: child?.props.onScrollBeginDrag ?? undefined,
-    onScrollEndDrag: child?.props.onScrollEndDrag ?? undefined,
-    onMomentumScrollEnd: child?.props.onMomentumScrollEnd ?? undefined,
-  });
+  const sending = useSyncExternalStore(
+    subscribeLaunch,
+    () =>
+      chat !== null &&
+      launchesNow().some((made) => made.threadKey === `${chat.environmentId}:${chat.threadId}`),
+  );
+  const reads = useReadsBack(
+    chat?.threadId ?? null,
+    {
+      onScroll: place.onScroll,
+      onScrollBeginDrag: child?.props.onScrollBeginDrag ?? undefined,
+      onScrollEndDrag: child?.props.onScrollEndDrag ?? undefined,
+      onMomentumScrollEnd: child?.props.onMomentumScrollEnd ?? undefined,
+    },
+    sending,
+  );
   const kept =
     chat !== null && child !== null && !noBand
       ? cloneElement(child, { ...place, ...reads })

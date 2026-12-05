@@ -144,6 +144,41 @@ The chat is where these meet, on both surfaces.
     kind's average size, often a whole reply, and scrolled to that end for a
     frame before the row measured, a few hundred points off.
   - The Mac: the timeline has always laid out from its top.
+- A sent message stands at the top of its chat, under the bar, with the
+  room for its reply below it, on both surfaces: the keyboard goes, the
+  words fly there, and the reply grows into the room with the message
+  standing still. Once the reply outgrows the room the chat follows its end
+  as before. A message taller than half the feed shows its end, so the reply
+  always has the other half.
+  - The phone (`send/pin.ts`): the list's own spacer, which upstream keeps to
+    a chat's first message, is put under every message sent from here. Four
+    traps, each of which moved the feed or blanked it:
+    - The scroll view reports its insets, the spacer among them, back to the
+      list a frame or more after the list changed the spacer, and the list
+      takes the larger for its end. Each new row of the reply sent the feed
+      to an end that far too low, and back. The substitute caps a report at
+      the spacer as it is now, and tells the list the moment it changes.
+    - What strays remain are undone on the UI thread, in the frame they
+      happen (`send/PinHold.ts`), while no finger is on the feed and the
+      keyboard is down. The hold measures the row itself: the list's own
+      figure for it leaves out the content's padding.
+    - The list sizes an undrawn row by its kind's average. A turn's new rows
+      moved the average, so every undrawn row above was placed again, and the
+      scroll caught up frames later: a blank flash. Rows that come in while a
+      chat is open are kinds of their own.
+    - Holding rows in place and following the end fight under the hold, so
+      rows are held only once the person has scrolled the feed.
+  - A message sent from further up the chat: its row is under the screen, so
+    no row's render takes the send; the list's rows do
+    (`upstream/sentRows.ts`). Within a screen of the end the feed glides
+    there. From further, nothing on screen is on screen afterwards, and
+    scrolling there passes the whole chat as rows not yet drawn: the feed
+    dips out, is put a short run before its end unseen, and comes back
+    scrolling that run as the words land (`send/farSend.ts`). The run is a
+    real scroll because iOS brings back a bar it slid away for reading back
+    only as the feed scrolls on. The dip is drawn on the feed's own rows
+    (`send/FarSendVeil.ts`): a view around the list stands between the
+    screen's scroll marker and its scroll view.
 - The send flies (`motion/sendFlight.ts`). What the person typed stands
   where it was typed from the tap, so the field never blinks, while the
   keyboard takes the composer down. Once the message is placed, it leaves:

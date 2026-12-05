@@ -20,13 +20,20 @@ export const READING_FORWARD: Reading = { back: false, turn: 0 };
 
 /**
  * The reading after the feed stands at `offset`, `end` its newest. Only a person's scroll turns
- * it back: a feed scrolled by the app to a new turn reads forward once it rests at its end.
+ * it back: a feed scrolled by the app to a new turn reads forward once it rests at its end, and
+ * a message sent from wherever the feed stood reads forward at once (`sending`): its feed is put
+ * at the new turn, whose end the scroll view may say a moment late.
  */
 export function readOn(
   reading: Reading,
-  at: { readonly offset: number; readonly end: number; readonly touched: boolean },
+  at: {
+    readonly offset: number;
+    readonly end: number;
+    readonly touched: boolean;
+    readonly sending?: boolean;
+  },
 ): Reading {
-  if (at.offset >= at.end - AT_END) return { back: false, turn: at.offset };
+  if (at.sending || at.offset >= at.end - AT_END) return { back: false, turn: at.offset };
   if (!at.touched) return { ...reading, turn: at.offset };
   if (reading.back)
     return at.offset > reading.turn + TRAVEL
@@ -67,9 +74,17 @@ export function useReadsBack(
     readonly onScrollEndDrag: Scrolled;
     readonly onMomentumScrollEnd: Scrolled;
   },
+  sending = false,
 ) {
   const reading = useRef(READING_FORWARD);
   const touched = useRef(false);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a send starts outside the feed (`send/launch.ts`), and brings the bar back before the feed next scrolls
+  useLayoutEffect(() => {
+    if (threadId === null || !sending) return;
+    reading.current = { back: false, turn: reading.current.turn };
+    touched.current = false;
+    setReadingBack(threadId, false);
+  }, [threadId, sending]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a chat that leaves stops reading back, so its bar never comes back hidden
   useLayoutEffect(() => {
     if (threadId === null) return;
@@ -83,6 +98,7 @@ export function useReadsBack(
           offset: contentOffset.y,
           end: contentSize.height + (contentInset?.bottom ?? 0) - layoutMeasurement.height,
           touched: touched.current,
+          sending,
         });
         setReadingBack(threadId, reading.current.back);
       }

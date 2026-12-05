@@ -20,9 +20,16 @@ vi.mock("@legendapp/list/keyboard", () => ({
   useKeyboardScrollToEnd: () => null,
 }));
 
+// The keyboard's native side can't load in Node either: it is down throughout.
+vi.mock("react-native-keyboard-controller", () => ({
+  KeyboardController: { state: () => ({ height: 0 }) },
+}));
+
 const { KeyboardAwareLegendList } = await import("./legendapp-list-keyboard");
 const { feedDrawn } = await import("../../send/feedScrollRef");
-const { endLaunch, launch } = await import("../../send/launch");
+const { endLaunch, launch, takeLaunch } = await import("../../send/launch");
+const { isDipped } = await import("../../send/farSend");
+const { CHAT_LIST_ANCHOR_OFFSET } = await import("@t3tools/shared/chatList");
 
 const KEY = "env-1:thread-1";
 const SPACER = { anchorIndex: 0, anchorOffset: 16 };
@@ -32,7 +39,7 @@ function shown(props: Record<string, unknown> = {}) {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  const render = () =>
+  const render = (next: Record<string, unknown> = {}) =>
     act(() =>
       root.render(
         // oxlint-disable-next-line t3code/require-registered-list-scroll -- the package's list is a stub here; only the props handed to it count.
@@ -45,6 +52,7 @@ function shown(props: Record<string, unknown> = {}) {
           anchoredEndSpace={SPACER}
           contentInset={{ top: 100 }}
           {...props}
+          {...next}
         />,
       ),
     );
@@ -181,4 +189,133 @@ it("glides to its end while the person's own send flies to it, and follows a rep
     endLaunch(elsewhere);
   });
   expect(last().maintainScrollAtEnd).toBe(follow);
+});
+
+// Rows as upstream's feed hands them: a reply's, and the person's own message.
+const reply = (id: string) => ({ type: "work", id });
+// A message is a send's own only if made after it: no clock is read to say so.
+const LATER = "2999-01-01T00:00:00.000Z";
+const said = (id: string, text: string, createdAt = LATER) => ({
+  type: "message",
+  id,
+  message: { id, role: "user", text, createdAt },
+});
+const feed = {
+  keyExtractor: (row: { id: string }) => row.id,
+  getItemType: (row: { type: string }) => row.type,
+  scrollIndicatorInsets: { top: 60 },
+  maintainScrollAtEnd: { animated: false, onDataChange: true },
+};
+const sent = (text: string) =>
+  launch({
+    threadKey: KEY,
+    draftKey: KEY,
+    fields: [KEY],
+    text,
+    look: null,
+    editor: null,
+    pictures: [],
+  });
+
+it("stands the message just sent at the top, under the bar, with the reply's room below it", () => {
+  const rows = [said("m1", "Earlier", "2020-01-01T00:00:00.000Z"), reply("r1")];
+  const list = shown({ ...feed, data: rows });
+  list.measure(600, 2000);
+  let id = 0;
+  act(() => {
+    id = sent("Hello").id;
+  });
+  // The earlier message is no send of this one: nothing is pinned until the new row comes.
+  expect(last().anchoredEndSpace).toBe(SPACER);
+  const mine = said("m2", "Hello");
+  const next = [...rows, mine, reply("r2")];
+  act(() => void takeLaunch(mine.message));
+  list.render({ data: next });
+  const top = 60 + CHAT_LIST_ANCHOR_OFFSET;
+  expect(last().anchoredEndSpace).toMatchObject({
+    anchorIndex: 2,
+    anchorOffset: top,
+    anchorMaxSize: Math.round((600 - top) / 2),
+  });
+  act(() => endLaunch(id));
+});
+
+it("pins a message sent from further up, whose row the list never drew", async () => {
+  const rows = [said("m1", "Earlier", "2020-01-01T00:00:00.000Z"), reply("r1")];
+  const list = shown({ ...feed, dataKey: "env-1:thread-3", data: rows });
+  list.measure(600, 2000);
+  let id = 0;
+  act(() => {
+    id = launch({
+      threadKey: "env-1:thread-3",
+      draftKey: "d",
+      fields: ["d"],
+      text: "From up there",
+      look: null,
+      editor: null,
+      pictures: [],
+    }).id;
+  });
+  // No row's render takes the send: the list's rows do, once the message is among them.
+  list.render({ data: [...rows, said("m9", "From up there")] });
+  await act(async () => {});
+  expect(last().anchoredEndSpace).toMatchObject({ anchorIndex: 2 });
+  act(() => endLaunch(id));
+});
+
+it("sizes the rows that come in while a chat is open apart from the rows it opened with", () => {
+  const rows = [reply("r1"), reply("r2")];
+  const list = shown({ ...feed, dataKey: "env-1:thread-4", data: rows });
+  const kind = (data: ReadonlyArray<unknown>, index: number) =>
+    (last().getItemType as (row: unknown, index: number) => string)(data[index], index);
+  expect(kind(rows, 1)).toBe("work");
+  const more = [...rows, reply("r3")];
+  list.render({ data: more });
+  expect([kind(more, 1), kind(more, 2)]).toEqual(["work", "work:new"]);
+});
+
+it("dips the feed for a send made far from its end, and leaves upstream's scroll out meanwhile", () => {
+  vi.useFakeTimers();
+  const key = "env-1:thread-5";
+  const scrollToEnd = vi.fn((_: { animated: boolean }) => Promise.resolve());
+  const scrollToOffset = vi.fn();
+  const node = {
+    scrollToEnd,
+    scrollToOffset,
+    getState: () => ({
+      isFollowingEnd: false,
+      distanceFromEnd: 5000,
+      scroll: 1000,
+      listen: () => () => {},
+      elementAtIndex: () => null,
+    }),
+  };
+  const list = shown({ ...feed, dataKey: key, data: [reply("r1")] });
+  act(() => last().ref(node));
+  list.measure(600, 9000);
+  let id = 0;
+  act(() => {
+    id = launch({
+      threadKey: key,
+      draftKey: "d",
+      fields: ["d"],
+      text: "x",
+      look: null,
+      editor: null,
+      pictures: [],
+    }).id;
+  });
+  expect(isDipped(key)).toBe(true);
+  // Upstream's own scroll to the end, as the keyboard closes, would cross the whole chat in sight.
+  void node.scrollToEnd({ animated: true });
+  expect(scrollToEnd).not.toHaveBeenCalled();
+  act(() => void vi.advanceTimersByTime(100));
+  // Put a short run before the end, and scrolled the rest.
+  expect(scrollToOffset).toHaveBeenCalledWith({ offset: 6000 - 160, animated: false });
+  expect(scrollToEnd).toHaveBeenCalledWith({ animated: true });
+  // A send that adds no row: the feed comes back after its wait.
+  act(() => void vi.advanceTimersByTime(500));
+  expect(isDipped(key)).toBe(false);
+  act(() => endLaunch(id));
+  vi.useRealTimers();
 });
