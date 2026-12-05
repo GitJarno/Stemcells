@@ -18,7 +18,7 @@ import {
   shellFixture,
   threadId,
 } from "../upstream/needs.fixture.ts";
-import type { Judged } from "../ledger/facts.ts";
+import { judgementOf, type Judged } from "../ledger/facts.ts";
 import type { RunRecords } from "./evidence.ts";
 import { make, type NeedsList } from "./Needs.ts";
 
@@ -473,11 +473,74 @@ it.effect("hands each done Cell's judged landing to the ledger, with the run it 
         runId: "run-1",
         landedAt: DateTime.formatIso(at(-10 * MINUTE)),
         landing: { verdict: "shown", proof: "checks-clean" },
+        acted: false,
+        pending: false,
       });
-      // On its word alone: handed in, and the ledger keeps nothing of it (`provenOf`).
+      // On its word alone, and worked on nothing: handed in, and the ledger keeps nothing of it.
       assert.deepStrictEqual(judged.get("wren")?.landing, { verdict: "claimed", proof: "word" });
       // A run stopped by hand didn't land.
       assert.isFalse(judged.has("otter"));
+    }),
+  ),
+);
+
+it.effect("hands the ledger no proof for a Cell's answer after its pull request merged", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      const fake = yield* fakeSource;
+      const merged = {
+        host: "github.com",
+        repository: "example/harbor",
+        number: 12,
+        url: "https://github.com/example/harbor/pull/12",
+        source: "agent" as const,
+        linkedAt: "2026-10-21T11:00:00.000Z",
+        snapshot: {
+          state: "merged" as const,
+          title: "Header tokens",
+          headBranch: "header-tokens",
+          baseBranch: "main",
+          isDraft: false,
+          updatedAt: null,
+          syncedAt: "2026-10-21T11:30:00.000Z",
+          checksState: "passing" as const,
+        },
+        stack: null,
+      };
+      // The run that made the pull request: it changed a file and merged it.
+      fake.put(shellFixture({ id: "pip", pullRequests: [merged] }));
+      fake.replies.set("pip", "Merged it.\n\n**Done:** #12 is merged");
+      fake.recorded.set("pip", {
+        told: [{ text: "Move the header tokens into the theme file, please", news: false }],
+        ran: [
+          { command: "git push -u origin header-tokens", failed: false },
+          { command: "/bin/zsh -lc 'gh pr merge 12 --squash'", failed: false },
+        ],
+        files: [{ path: "theme.css", additions: 12, deletions: 3 }],
+      });
+      // A later run in a Cell whose pull request merged: a question answered, nothing changed.
+      fake.put(shellFixture({ id: "wren", pullRequests: [merged] }));
+      fake.replies.set("wren", "It uses the theme's tokens.\n\n**Done:** answered");
+      fake.recorded.set("wren", {
+        told: [{ text: "Which tokens does the header read from now?", news: false }],
+        ran: [{ command: "git log --oneline -5", failed: false }],
+        files: [],
+      });
+      const handed: Array<ReadonlyArray<Judged>> = [];
+      const needs = yield* make(fake.source, undefined, (judged) =>
+        Effect.sync(() => void handed.push(judged)),
+      );
+      const cells = new Map((yield* needs.list).cells.map((cell) => [cell.threadId, cell]));
+      // The screen still stands both on the merged pull request: it is the Cell's, and merged.
+      assert.deepStrictEqual(cells.get("wren")?.landing, { verdict: "shown", proof: "pr-merged" });
+
+      const kept = handed.at(-1)!.flatMap(judgementOf);
+      assert.deepStrictEqual(
+        kept.map((fact) => fact.key),
+        ["proven:run-1"],
+      );
+      assert.strictEqual(kept[0]?.threadId, "pip");
     }),
   ),
 );

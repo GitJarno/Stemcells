@@ -44,7 +44,11 @@ export type Measure =
   | "quiet"
   /** Landings shown by a fact: a check passed, a pull request merged or passing. */
   | "proven"
-  /** The most landings with Done in a row that were each shown; a landing with no Done is passed over. */
+  /**
+   * The most landings with Done in a row that were each shown. Only one judged and not shown
+   * breaks the row; a landing with no Done, or never judged (a fork, one woken again first), is
+   * passed over.
+   */
   | "sure"
   /** Providers Cells were born on. */
   | "drivers"
@@ -264,12 +268,14 @@ export function featsOf(
   };
 
   const timed: Timed[] = [];
-  /** The runs whose landing was shown: a proof can be kept after the landing it shows. */
+  /** The runs whose landing was judged, shown or not: a judgement is kept after its landing. */
   const shown = new Set<string>();
+  const unshown = new Set<string>();
   for (const fact of facts) {
     const ms = Date.parse(fact.at);
     if (!Number.isNaN(ms)) timed.push({ ms, fact });
     if (fact.kind === "proven") shown.add(fact.data.runId);
+    if (fact.kind === "unproven") unshown.add(fact.data.runId);
   }
   timed.sort((a, b) => a.ms - b.ms);
 
@@ -301,10 +307,10 @@ export function featsOf(
         if (clean) tally("alone").raise(aloneMs, at, threadId);
         quiet = clean ? quiet + 1 : 0;
         tally("quiet").raise(quiet, at, threadId);
-        if (closeOut === "done") {
-          sure = shown.has(fact.data.runId) ? sure + 1 : 0;
+        if (closeOut === "done" && shown.has(fact.data.runId)) {
+          sure += 1;
           tally("sure").raise(sure, at, threadId);
-        }
+        } else if (closeOut === "done" && unshown.has(fact.data.runId)) sure = 0;
         if (closeOut === "done" && ran > 0 && ran < QUICK_MS)
           tally("quick").raise(tally("quick").value + 1, at, threadId);
         const life = (lives.get(threadId) ?? 0) + 1;

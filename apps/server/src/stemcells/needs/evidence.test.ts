@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { GOAL_CAP, changedOf, checkKindOf, checksOf, goalOf } from "./evidence.ts";
+import {
+  GOAL_CAP,
+  actedOf,
+  changedOf,
+  checkKindOf,
+  checksOf,
+  goalOf,
+  handsOverWork,
+} from "./evidence.ts";
 
 const told = (...texts: string[]) => texts.map((text) => ({ text, news: false }));
 
@@ -105,4 +113,39 @@ it("counts a file changed twice once, its lines summed", () => {
     ]),
   ).toEqual({ files: 2, additions: 7, deletions: 10 });
   expect(changedOf([])).toBeNull();
+});
+
+describe("a run that worked on what a pull request shows", () => {
+  it("pushed, opened or merged one, however the command was written", () => {
+    expect(handsOverWork("git push -u origin header-tokens")).toBe(true);
+    expect(handsOverWork("git -C apps/web push")).toBe(true);
+    expect(handsOverWork("git add -A && git commit -m 'Header tokens' && git push")).toBe(true);
+    expect(handsOverWork("/bin/zsh -lc 'gh pr create --title \"Header\" --body x'")).toBe(true);
+    expect(handsOverWork("gh -R example/harbor pr merge 12 --squash")).toBe(true);
+  });
+
+  it("only read, or only said so", () => {
+    expect(handsOverWork("git log --oneline -5")).toBe(false);
+    expect(handsOverWork("git commit -m 'git push later'")).toBe(false);
+    expect(handsOverWork("gh pr view 12")).toBe(false);
+    expect(handsOverWork("gh pr checks 12")).toBe(false);
+    expect(handsOverWork("grep -rn 'git push' docs")).toBe(false);
+    expect(handsOverWork("cat <<EOF > notes.md\ngit push\nEOF")).toBe(false);
+  });
+
+  it("changed a file, or handed work over with a command that didn't fail", () => {
+    const records = (ran: Array<{ command: string; failed: boolean }>, files = 0) => ({
+      told: [],
+      ran,
+      files: Array.from({ length: files }, (_, index) => ({
+        path: `file-${index}.ts`,
+        additions: 1,
+        deletions: 0,
+      })),
+    });
+    expect(actedOf(records([], 1))).toBe(true);
+    expect(actedOf(records([{ command: "gh pr merge 12 --squash", failed: false }]))).toBe(true);
+    expect(actedOf(records([{ command: "git push", failed: true }]))).toBe(false);
+    expect(actedOf(records([{ command: "pnpm test", failed: false }]))).toBe(false);
+  });
 });
