@@ -75,13 +75,45 @@ gate_lint() { pnpm lint; }
 # Our layer: each app's tests run with its own config, which carries our
 # substitutes for upstream modules. Upstream's React Compiler coverage holds
 # our components too, beyond what lint sees, so it runs here, on every pull
-# request, rather than first in a night's upstream suites.
+# request, rather than first in a night's upstream suites. So do our web
+# browser tests (under a minute), and the phone's whole suite (two minutes):
+# its React project runs our .tsx tests, and upstream's own phone tests catch
+# what our seams and adapters break beside them (an import loop, a mock that
+# lacks a new export), as its compiler coverage catches our components.
 gate_ours() {
-  pnpm --filter @t3tools/web exec vp test run --project unit src/stemcells src/reactCompilerCoverage.test.ts &&
-    pnpm --filter @t3tools/mobile exec vp test run --project unit src/stemcells &&
-    pnpm exec vp test run apps/server/src/stemcells &&
-    pnpm --filter @t3tools/desktop exec vp test run src/stemcells &&
-    pnpm exec vp test run --project root stemcells scripts/build-desktop-artifact.test.ts
+  local skip
+  skip=$(skip_pattern) || return 1
+  tests apps/web --project unit -- src/stemcells src/reactCompilerCoverage.test.ts &&
+    tests apps/web --project browser -- src/stemcells &&
+    upstream_env tests apps/mobile -t "$skip" &&
+    tests apps/server -- src/stemcells &&
+    tests apps/desktop -- src/stemcells &&
+    tests . --project root -- stemcells scripts/build-desktop-artifact.test.ts
+}
+# `tests DIR OPTION… -- FILTER…` runs Vitest in DIR. On a loaded Mac a
+# CPU-bound test (a build, an art check) can pass its 15 s budget, and a
+# browser test its waits: when every failure is a timeout, the files that
+# failed run again, alone, and decide. A real break fails again alone.
+tests() {
+  local dir=$1 options=() out code files
+  shift
+  while [ $# -gt 0 ] && [ "$1" != -- ]; do
+    options+=("$1")
+    shift
+  done
+  if [ $# -gt 0 ]; then shift; fi
+  out=$(mktemp)
+  # Bash 3.2, a Mac's own, calls an empty array unbound under `set -u`.
+  (cd "$dir" && pnpm exec vp test run ${options[@]+"${options[@]}"} "$@") 2>&1 | tee "$out"
+  code=${PIPESTATUS[0]}
+  if [ "$code" != 0 ] && files=$(node stemcells/scripts/timed-out.ts < "$out"); then
+    echo "tests: only timeouts, at load $(uptime | sed 's/.*averages*: //'); running alone: ${files//$'\n'/ }"
+    # shellcheck disable=SC2086 # one file a word
+    (cd "$dir" && VITEST_MAX_WORKERS=1 pnpm exec vp test run ${options[@]+"${options[@]}"} $files)
+    code=$?
+  fi
+  rm -f "$out"
+  return "$code"
 }
 # Upstream's suites, as its CI splits them: every package but the server and
 # the web, then the web (unit and browser), then the server. They run as on
@@ -89,20 +121,25 @@ gate_ours() {
 # without a GitHub token in the environment, which its source-control tests
 # would take for a signed-in account (the nightly's job carries one).
 upstream_env() {
-  env -u GH_TOKEN -u GITHUB_TOKEN -u GH_ENTERPRISE_TOKEN -u GITHUB_ENTERPRISE_TOKEN \
-    GIT_CONFIG_GLOBAL=/dev/null "$@"
+  (
+    unset GH_TOKEN GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
+    export GIT_CONFIG_GLOBAL=/dev/null
+    "$@"
+  )
 }
 # We never edit upstream's tests: one a change of ours breaks is left out by
 # name (stemcells/upstream-skips.txt). Prints Vitest's -t pattern that runs
 # every test but the list's, and any more named here (a Mac's own).
 skip_pattern() {
-  local list=stemcells/upstream-skips.txt file
+  local list=stemcells/upstream-skips.txt file gone=""
+  # Every gone file at once: the gates stop at this, so one a run would cost a run each.
   while IFS= read -r file; do
-    [ -e "$file" ] || {
-      echo "sync: $list names $file, which is gone: drop its line" >&2
-      return 1
-    }
+    [ -e "$file" ] || gone="$gone $file"
   done < <(grep -v -E '^[[:space:]]*(#|$)' "$list" | awk -F' [|] ' '{print $1}' | sort -u)
+  if [ -n "$gone" ]; then
+    echo "sync: $list names files that are gone: drop their lines:$gone" >&2
+    return 1
+  fi
   # shellcheck disable=SC2016 # regular expressions, not shell's own
   {
     grep -v -E '^[[:space:]]*(#|$)' "$list" | awk -F' [|] ' '{print $2}'
@@ -136,11 +173,12 @@ gate_upstream_packages() {
       "findAvailablePort skips a port a LAN listener holds for wildcard host") || return 1
     upstream_env pnpm exec vp run --parallel --concurrency-limit 4 --filter '!t3' \
       --filter '!@t3tools/monorepo' --filter '!@t3tools/web' --filter '!@t3tools/desktop' \
-      test -t "$skip" &&
+      --filter '!@t3tools/mobile' test -t "$skip" &&
       upstream_env pnpm --filter @t3tools/desktop exec vp test run --passWithNoTests -t "$mac"
   else
     upstream_env pnpm exec vp run --parallel --concurrency-limit 4 --filter '!t3' \
-      --filter '!@t3tools/monorepo' --filter '!@t3tools/web' test -t "$skip"
+      --filter '!@t3tools/monorepo' --filter '!@t3tools/web' --filter '!@t3tools/mobile' \
+      test -t "$skip"
   fi
 }
 gate_upstream_web() {

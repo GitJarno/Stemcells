@@ -304,6 +304,13 @@ function useShownFrames(
 ): { readonly at: SharedValue<number>; readonly start: () => void } {
   const at = useSharedValue(0);
   const run = useSharedValue(0);
+  // The running callback, set as it starts: the worklet's `finish` can't name `frames` itself.
+  const running = useRef<{ readonly setActive: (active: boolean) => void } | null>(null);
+  function finish() {
+    running.current?.setActive(false);
+    running.current = null;
+    done();
+  }
   const frames = useFrameCallback((frame) => {
     "worklet";
     if (run.get() >= 1) return;
@@ -315,11 +322,10 @@ function useShownFrames(
     at.set(ease(next));
     if (next === 1) runOnJS(finish)();
   }, false);
-  function finish() {
-    frames.setActive(false);
-    done();
-  }
-  const start = useCallback(() => frames.setActive(true), [frames]);
+  const start = useCallback(() => {
+    running.current = frames;
+    frames.setActive(true);
+  }, [frames]);
   return { at, start };
 }
 
