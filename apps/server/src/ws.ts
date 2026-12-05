@@ -1,3 +1,4 @@
+import * as Stemcells from "./stemcells/upstream/sent.ts";
 import {
   AgentToolsListError,
   GitCommandError,
@@ -1587,6 +1588,7 @@ export const layerWsRpc = (
             command.type === "message.dispatch"
               ? analytics.record("client.turn.requested", originProps)
               : Effect.void,
+            Stemcells.heard(command, originProps),
             usage === undefined
               ? Effect.void
               : analytics.record("feature.used", {
@@ -2428,6 +2430,7 @@ export const layerWsRpc = (
                             workspaceStrategy: input.workspaceStrategy.type,
                           })
                           .pipe(
+                            Effect.andThen(Stemcells.launched(input, result, originProps)),
                             Effect.andThen(
                               input.initialMessage === undefined
                                 ? Effect.void

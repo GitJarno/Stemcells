@@ -1,3 +1,4 @@
+import * as Stemcells from "../../stemcells/devices/usagePage";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { usesChatGptSharing } from "@t3tools/shared/usageLimits";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
@@ -316,6 +317,7 @@ export function UsagePage() {
 
   const refreshWindow = () => {
     if (refreshingRef.current) return;
+    if (metric === "devices") return Stemcells.refreshDevices();
 
     if (showingLimits) {
       refreshingRef.current = true;
@@ -531,7 +533,9 @@ export function UsagePage() {
 
         <ScrollArea className="min-h-0 flex-1" observeContent>
           <WorkspacePageContainer width="wide">
-            {accessPrompts.length > 0 ? (
+            {metric === "devices" ? (
+              <Stemcells.UsageDevices days={windowDays} />
+            ) : accessPrompts.length > 0 ? (
               <UsageAccessQuestion prompts={accessPrompts} />
             ) : selectedEnvironments.length === 0 ? (
               <p className="text-sm text-muted-foreground">
