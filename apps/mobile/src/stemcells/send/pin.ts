@@ -1,7 +1,7 @@
 // A sent message stands at the top of its chat with the reply's room under it
 // (`stemcells/docs/motion.md`, The send): which message each chat pins, the room the feed's list
 // keeps under it, and where the list says the feed stands then, for the hold that keeps it there
-// (`PinHold.tsx`). Apart from it, so the list's substitute loads no Reanimated.
+// (`PinHold.ts`). Apart from it, so the list's substitute loads no Reanimated.
 
 /** The room under a pinned message, as the list takes it (LegendList's `anchoredEndSpace`). */
 export interface PinSpacer {
@@ -28,6 +28,36 @@ export interface PinStand {
 
 /** A message taller than this share of the feed under its bar shows its end: the reply keeps the rest. */
 const MESSAGE_SHARE = 0.5;
+/** A send that has brought no message this long after (ms) pins none: queued, refused, lost. */
+const EXPECTED_FOR = 8000;
+/**
+ * The list is rearranging its end for this long (ms) after it changes the room: a scroll then,
+ * no further than the room changed by, is its own, to an end it took a frame early or late. Any
+ * other is somebody's.
+ */
+export const STIR = 600;
+/** The feed has arrived at its pinned place within this (px), and has left it once further off than `OFF`. */
+const ARRIVED = 1;
+const OFF = 0.5;
+
+/**
+ * What the hold does with a feed `off` its place (px): it holds a feed that arrived, and undoes
+ * a scroll no further than the room `stirred` by (px, 0 with the list at rest): the list's own,
+ * which is a row's growth each time. A scroll further is somebody's (the status bar's tap,
+ * VoiceOver), and lets the feed go.
+ */
+export function holdStep(
+  holding: boolean,
+  off: number,
+  stirred: number,
+): { readonly holding: boolean; readonly undo: boolean } {
+  "worklet";
+  const far = Math.abs(off);
+  if (!holding) return { holding: far <= ARRIVED, undo: false };
+  if (far <= OFF) return { holding: true, undo: false };
+  const undo = stirred > 0 && far <= stirred + ARRIVED;
+  return { holding: undo, undo };
+}
 
 /**
  * The room a list `viewport` tall keeps under the row `index`, `top` under the list's own top:
@@ -42,44 +72,121 @@ export function pinSpacer(index: number, viewport: number, top: number): PinSpac
   };
 }
 
-const pins = new Map<string, string>();
+interface Pin {
+  readonly messageId: string;
+  /** The person has moved the feed since: it is theirs, and the pin only keeps the room. */
+  readonly free: boolean;
+}
+
+let sends = 0;
+const expected = new Map<string, { readonly send: number; readonly at: number }>();
+const pins = new Map<string, Pin>();
 const watched = new Map<string, { list: PinList; spacer: PinSpacer }>();
 const spaces = new Map<string, number>();
 const stands = new Map<string, PinStand>();
+/** Chats whose pin has had room under it. */
+const roomed = new Set<string>();
+/** Chats whose send is taking the keyboard down, and when the hold last moved each one's feed. */
+const closing = new Set<string>();
+const helds = new Map<string, number>();
+const stirred = new Map<string, Set<(by: number) => void>>();
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
 
+/**
+ * The person sends a message in the chat `threadKey`: the next message of theirs to come into its
+ * feed is pinned. Said by the composer for every send, flown or not (Reduce Motion flies none).
+ */
+export function expectPin(threadKey: string, at = Date.now()): number {
+  for (const [key, waiting] of expected) if (at - waiting.at > EXPECTED_FOR) expected.delete(key);
+  expected.set(threadKey, { send: ++sends, at });
+  closing.add(threadKey);
+  changed();
+  return sends;
+}
+
+/** The send `send` made no message (refused, an alert, a command): the chat expects none of it. */
+export function cancelPin(threadKey: string, send: number): void {
+  if (expected.get(threadKey)?.send !== send) return;
+  expected.delete(threadKey);
+  closing.delete(threadKey);
+  changed();
+}
+
+/** Whether a send of the chat's is taking the keyboard down still, as far as anyone has said. */
+export const sendClosing = (threadKey: unknown): boolean =>
+  typeof threadKey === "string" && closing.has(threadKey);
+
+/** The keyboard is down, or on its way up again: no send is taking it down. */
+export function keyboardSettled(): void {
+  closing.clear();
+}
+
+/** The send the chat still expects a message of, by its number; null with none. */
+export function expectedPin(threadKey: unknown, now = Date.now()): number | null {
+  const waiting = typeof threadKey === "string" ? expected.get(threadKey) : undefined;
+  return waiting === undefined || now - waiting.at > EXPECTED_FOR ? null : waiting.send;
+}
+
 /** The chat `threadKey` pins the message `messageId`: the one the person just sent there. */
 export function pinTo(threadKey: string, messageId: string): void {
-  if (pins.get(threadKey) === messageId) return;
-  pins.set(threadKey, messageId);
-  // A message is pinned as its row first draws: the list hears once that render is done.
-  queueMicrotask(changed);
+  expected.delete(threadKey);
+  if (pins.get(threadKey)?.messageId === messageId) return;
+  pins.set(threadKey, { messageId, free: false });
+  roomed.delete(threadKey);
+  spaces.delete(threadKey);
+  changed();
 }
 
 export const pinOf = (threadKey: unknown): string | null =>
-  typeof threadKey === "string" ? (pins.get(threadKey) ?? null) : null;
+  typeof threadKey === "string" ? (pins.get(threadKey)?.messageId ?? null) : null;
+
+/** Whether the person has taken the feed from its pin: nothing puts it back. */
+export const pinFree = (threadKey: unknown): boolean =>
+  typeof threadKey === "string" && pins.get(threadKey)?.free === true;
+
+/** The person moved the feed, by hand or by a jump they asked for: the pin lets it go. */
+export function freePin(threadKey: unknown): void {
+  if (typeof threadKey !== "string") return;
+  const pin = pins.get(threadKey);
+  if (pin === undefined || pin.free) return;
+  pins.set(threadKey, { ...pin, free: true });
+  stands.delete(threadKey);
+  changed();
+}
 
 /** The chat's list has gone: its next visit follows its end again. */
 export function unpin(threadKey: unknown): void {
   if (typeof threadKey !== "string") return;
-  const had = pins.delete(threadKey);
+  expected.delete(threadKey);
+  closing.delete(threadKey);
   watched.delete(threadKey);
+  if (drop(threadKey)) changed();
+}
+
+/** Forgets the chat's pin; whether there was anything to forget. */
+function drop(threadKey: string): boolean {
+  const had = pins.delete(threadKey);
+  roomed.delete(threadKey);
   spaces.delete(threadKey);
-  if (stands.delete(threadKey) || had) changed();
+  helds.delete(threadKey);
+  return stands.delete(threadKey) || had;
 }
 
 function stand(threadKey: string): void {
   const now = watched.get(threadKey);
   const space = spaces.get(threadKey);
-  if (now === undefined || space === undefined) return;
-  const { anchorIndex, anchorOffset, anchorMaxSize } = now.spacer;
-  const row = now.list.getState().elementAtIndex(anchorIndex) ?? null;
-  const was = stands.get(threadKey);
-  if (row === null) {
+  const held = pins.get(threadKey)?.free === false;
+  const row =
+    now === undefined || space === undefined || !held
+      ? null
+      : (now.list.getState().elementAtIndex(now.spacer.anchorIndex) ?? null);
+  if (now === undefined || space === undefined || row === null) {
     if (stands.delete(threadKey)) changed();
     return;
   }
+  const { anchorOffset, anchorMaxSize } = now.spacer;
+  const was = stands.get(threadKey);
   if (
     was?.row === row &&
     was.top === anchorOffset &&
@@ -94,21 +201,56 @@ function stand(threadKey: string): void {
 /** The chat's list pins with `spacer`: where it stands is read from `list`, until this is undone. */
 export function watchPin(threadKey: unknown, list: PinList, spacer: PinSpacer): () => void {
   if (typeof threadKey !== "string") return () => {};
-  watched.set(threadKey, { list, spacer });
+  const watching = { list, spacer };
+  watched.set(threadKey, watching);
   stand(threadKey);
   return () => {
-    if (watched.get(threadKey)?.spacer !== spacer) return;
+    if (watched.get(threadKey) !== watching) return;
     watched.delete(threadKey);
     if (stands.delete(threadKey)) changed();
   };
 }
 
-/** The list keeps `space` under the pinned message's turn; null once it pins none. */
+/**
+ * The list keeps `space` under the pinned message's turn; null once it pins none. A reply that
+ * has taken all the room it had ends the pin: the list draws every row from a pinned one on, so
+ * a pin kept would keep all that follows drawn.
+ */
 export function sayPinSpace(threadKey: unknown, space: number | null): void {
   if (typeof threadKey !== "string") return;
-  if (space === null) spaces.delete(threadKey);
-  else spaces.set(threadKey, space);
+  if (space === null) {
+    spaces.delete(threadKey);
+    return stand(threadKey);
+  }
+  if (space === 0 && roomed.has(threadKey)) {
+    if (drop(threadKey)) changed();
+    return;
+  }
+  if (space > 0) roomed.add(threadKey);
+  const by = Math.abs(space - (spaces.get(threadKey) ?? space));
+  if (by > 0) stirred.get(threadKey)?.forEach((listener) => listener(by));
+  spaces.set(threadKey, space);
   stand(threadKey);
+}
+
+/** The hold moved the chat's feed back to its place: the scroll the list sees next is no one's. */
+export function heldPin(threadKey: string, now = Date.now()): void {
+  if (pins.has(threadKey)) helds.set(threadKey, now);
+}
+
+/** Whether the hold moved the chat's feed within `STIR`. */
+export const pinHeld = (threadKey: unknown, now = Date.now()): boolean =>
+  typeof threadKey === "string" && now - (helds.get(threadKey) ?? -Infinity) < STIR;
+
+/** Hears each change of the room under the chat's pin, and by how much (px), as the list makes it. */
+export function onPinStir(threadKey: string, listener: (by: number) => void): () => void {
+  const heard = stirred.get(threadKey) ?? new Set();
+  stirred.set(threadKey, heard);
+  heard.add(listener);
+  return () => {
+    heard.delete(listener);
+    if (heard.size === 0) stirred.delete(threadKey);
+  };
 }
 
 /** The room the list keeps under the pinned message's turn now, as it last said; null with none. */

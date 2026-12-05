@@ -19,6 +19,7 @@ import { useRailBleed } from "../../edge/useRailBleed";
 import { Veil } from "../../edge/Veil";
 import { ComposerFlight } from "../../glow/ComposerLight";
 import { launchFromComposer } from "../../send/capture";
+import { cancelPin, expectPin } from "../../send/pin";
 import { useChatAsk } from "../../line/ChatAsk";
 import { attachCell } from "../askiTurn";
 import { cellSelection } from "../cellInstance";
@@ -31,7 +32,7 @@ const OVER = 24;
 
 /** The flight lands with the message it carried, or goes back when none was sent. */
 async function landedOrCancelled<T>(
-  launched: { readonly cancel: () => void } | null,
+  launched: { readonly cancel: () => void },
   send: () => Promise<T | null>,
 ): Promise<T | null> {
   let sent: T | null = null;
@@ -39,7 +40,7 @@ async function landedOrCancelled<T>(
     sent = await send();
     return sent;
   } finally {
-    if (sent === null) launched?.cancel();
+    if (sent === null) launched.cancel();
   }
 }
 
@@ -118,10 +119,19 @@ export const ThreadComposer: typeof Upstream.ThreadComposer = (props) => {
         return sent;
       };
   const onSendMessage: typeof props.onSendMessage = async (followUp, stillSendable) => {
+    // Flown or not, the message this brings stands at the top of its chat (`send/pin.ts`).
+    const threadKey = `${props.environmentId}:${thread.id}`;
+    const send = expectPin(threadKey);
     const launched = fly();
     // The ghost stands on the words before the send clears them (a frame or so).
     await launched?.ready;
-    return landedOrCancelled(launched, () => sendMessage(followUp, stillSendable));
+    const undone = {
+      cancel: () => {
+        launched?.cancel();
+        cancelPin(threadKey, send);
+      },
+    };
+    return landedOrCancelled(undone, () => sendMessage(followUp, stillSendable));
   };
   const onChangeDraftMessage: typeof props.onChangeDraftMessage = !plans
     ? props.onChangeDraftMessage

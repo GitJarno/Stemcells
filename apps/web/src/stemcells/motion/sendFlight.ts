@@ -33,6 +33,8 @@ export const SEND_FLIGHT = {
   staggered: 6,
   /** The bubble fills in from once the words are nearly across; it never grows, only fills. */
   fill: [90, 360] as Share,
+  /** Words taller than a line fly over the feed's own text: their bubble is under them at once. */
+  fillTall: [0, 90] as Share,
   /** Typed words that look unlike the message's give way to them here. */
   words: [40, 240] as Share,
   /** The composer's placeholder comes back once the words are off the field. */
