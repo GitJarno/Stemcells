@@ -8,6 +8,7 @@ import { WORDMARK_VIEW_BOX } from "../../../../../stemcells/brand/mark.ts";
 import {
   BLOOM_FEATHER,
   BLOOM_SEAM,
+  BLOOM_WORD_GONE,
   OPENING_BOX,
   OPENING_EDGE,
   OPENING_HEIGHT,
@@ -34,6 +35,7 @@ const CONFIG: OpeningConfig = {
   bloom: OPENING_MOTION.bloom,
   bloomCurve: curve(OPENING_MOTION.bloomCurve),
   feather: BLOOM_FEATHER,
+  wordGone: BLOOM_WORD_GONE,
   seam: BLOOM_SEAM,
   fade: OPENING_MOTION.fade,
   fadeCurve: curve(OPENING_MOTION.fadeCurve),

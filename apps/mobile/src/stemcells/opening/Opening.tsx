@@ -18,6 +18,7 @@ import Svg, { Path } from "react-native-svg";
 
 import { WORDMARK_VIEW_BOX } from "../../../../../stemcells/brand/mark.ts";
 import {
+  BLOOM_WORD_GONE,
   bloomOf,
   LAUNCH_LOOKS,
   OPENING_BOX,
@@ -129,7 +130,7 @@ function Word(props: { readonly standing: boolean }) {
     const y = target === null ? 0 : (target.y + target.height / 2 - middle.y) * p;
     return {
       // With no wordmark to land on, the word fades in place as the app opens out of it.
-      opacity: (1 - faded.get()) * (target === null ? 1 - p : 1),
+      opacity: (1 - faded.get()) * (target === null ? Math.max(0, 1 - p / BLOOM_WORD_GONE) : 1),
       transform: [
         { translateX: ((1 - reveal.at.get()) * TUCK) / 2 + x },
         { translateY: y },

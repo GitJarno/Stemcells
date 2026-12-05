@@ -11,8 +11,7 @@ import { machineConnectionOf, type SavedRemoteConnection } from "../upstream/mac
 import { useSavedRemoteConnections } from "../upstream/push";
 import { forgetCollectionOf, readCollectionOf } from "../collection/read";
 import { forgetRenewalsOf, readRenewalsOf } from "../limits/renewals";
-import { type NeedsList, needsListOf } from "./kit";
-import { readNeeds, type Reading } from "./read";
+import { keptText, readingsKept, readNeeds, type Reading } from "./read";
 
 /** After a chat changes: its machine derives the asks from the same change. */
 const BEAT_MS = 400;
@@ -22,39 +21,11 @@ const GAP_MS = 1_500;
 /** Each machine's last list, kept between launches, so the first screen stands as they last did. */
 const KEPT = "readings.json";
 
-function keptReadings(): ReadonlyMap<string, Reading> {
-  try {
-    const lists = JSON.parse(readKept(KEPT) ?? "{}") as Record<string, unknown>;
-    const kept = new Map<string, Reading>();
-    for (const [id, value] of Object.entries(lists)) {
-      const list = needsListOf(value);
-      if (list !== null) kept.set(id, { state: "unreachable", list, kept: true });
-    }
-    return kept;
-  } catch {
-    return new Map();
-  }
-}
-
 function keep(map: ReadonlyMap<string, Reading>) {
-  const lists: Record<string, NeedsList> = {};
-  for (const [id, reading] of map)
-    if (reading.state !== "none" && reading.list !== null) lists[id] = reading.list;
-  void writeKept(KEPT, JSON.stringify(lists));
+  void writeKept(KEPT, keptText(map));
 }
 
-/** Whether every one of `machines` has answered this launch: its asks can be counted. */
-export function answeredAll(
-  readings: ReadonlyMap<string, Reading>,
-  machines: ReadonlyArray<string>,
-): boolean {
-  return machines.every((id) => {
-    const reading = readings.get(id);
-    return reading !== undefined && !(reading.state === "unreachable" && reading.kept === true);
-  });
-}
-
-let readings: ReadonlyMap<string, Reading> = keptReadings();
+let readings: ReadonlyMap<string, Reading> = readingsKept(readKept(KEPT));
 const connections = new Map<string, SavedRemoteConnection>();
 const reading = new Map<string, Promise<Reading>>();
 const waiting = new Map<string, ReturnType<typeof setTimeout>>();

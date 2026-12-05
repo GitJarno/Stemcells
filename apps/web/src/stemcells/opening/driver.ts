@@ -13,6 +13,8 @@ export interface OpeningConfig {
   readonly bloom: number;
   readonly bloomCurve: string;
   readonly feather: number;
+  /** With no wordmark to land on, the word has faded by this share of the bloom. */
+  readonly wordGone: number;
   readonly seam: number;
   readonly fade: number;
   readonly fadeCurve: string;
@@ -113,7 +115,7 @@ export function runOpening(config: OpeningConfig): void {
     ground.hidden = true;
     const flight =
       target === null
-        ? [{ opacity: 1 }, { opacity: 0 }]
+        ? [{ opacity: 1 }, { opacity: 0, offset: config.wordGone }, { opacity: 0 }]
         : [
             { transform: "none" },
             {

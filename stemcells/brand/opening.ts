@@ -75,6 +75,9 @@ export const OPENING_MOTION = {
   fadeCurve: [0, 0, 0.58, 1],
 } as const;
 
+/** With no wordmark to land on, the word has faded by this share of the bloom's progress. */
+export const BLOOM_WORD_GONE = 0.7;
+
 /** How soft the bloom's edge is once open, in points (CSS pixels on the Mac). */
 export const BLOOM_FEATHER = 48;
 

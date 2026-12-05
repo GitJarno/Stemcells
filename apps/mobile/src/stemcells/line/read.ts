@@ -47,3 +47,37 @@ export async function readNeeds(
     clearTimeout(timer);
   }
 }
+
+/** Each machine's last list, as kept between launches: what it said before, not yet asked again. */
+export function readingsKept(text: string | null): ReadonlyMap<string, Reading> {
+  const kept = new Map<string, Reading>();
+  try {
+    const lists = JSON.parse(text ?? "{}") as Record<string, unknown>;
+    for (const [id, value] of Object.entries(lists)) {
+      const list = needsListOf(value);
+      if (list !== null) kept.set(id, { state: "unreachable", list, kept: true });
+    }
+  } catch {
+    // A torn file: the first screen waits for each machine's own answer, as with none kept.
+  }
+  return kept;
+}
+
+/** What to keep of the readings for the next launch: each machine's last list. */
+export function keptText(readings: ReadonlyMap<string, Reading>): string {
+  const lists: Record<string, NeedsList> = {};
+  for (const [id, reading] of readings)
+    if (reading.state !== "none" && reading.list !== null) lists[id] = reading.list;
+  return JSON.stringify(lists);
+}
+
+/** Whether every one of `machines` has answered this launch: its asks can be counted. */
+export function answeredAll(
+  readings: ReadonlyMap<string, Reading>,
+  machines: ReadonlyArray<string>,
+): boolean {
+  return machines.every((id) => {
+    const reading = readings.get(id);
+    return reading !== undefined && !(reading.state === "unreachable" && reading.kept === true);
+  });
+}

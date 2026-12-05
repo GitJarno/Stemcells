@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { askMachine, MachineConnection } from "../upstream/machines";
 import { cardOf, type NeedsList } from "./kit";
-import { readNeeds } from "./read";
+import { answeredAll, keptText, readingsKept, readNeeds } from "./read";
 
 // What asks the machine is the adapter's, with its own test; each case here passes its own.
 vi.mock("../upstream/machines", () => ({ askMachine: null }));
@@ -99,5 +99,20 @@ describe("what a machine says of its asks", () => {
   it("takes only a list with the fields the line reads", async () => {
     for (const body of [{ needs: [{ key: "k" }], cells: [] }, { needs: [], cells: [{}] }, null])
       expect(await readNeeds(mac, null, answering(200, body).request)).toEqual({ state: "none" });
+  });
+});
+
+describe("each machine's last reading, kept between launches", () => {
+  it("comes back as what the machine said before, not yet an answer this launch", () => {
+    const kept = readingsKept(keptText(new Map([["m1", { state: "read", list }]])));
+    expect(kept.get("m1")).toEqual({ state: "unreachable", list, kept: true });
+    expect(answeredAll(kept, ["m1"])).toBe(false);
+    expect(answeredAll(new Map([["m1", { state: "read", list }]]), ["m1"])).toBe(true);
+  });
+
+  it("keeps nothing of a machine with no line, and starts empty from a torn file", () => {
+    expect(keptText(new Map([["m1", { state: "none" }]]))).toBe("{}");
+    expect(readingsKept("{torn").size).toBe(0);
+    expect(readingsKept(null).size).toBe(0);
   });
 });
