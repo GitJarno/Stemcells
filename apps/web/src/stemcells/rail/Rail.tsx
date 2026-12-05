@@ -1,11 +1,5 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import {
-  ChartNoAxesColumnIcon,
-  ChevronsRightIcon,
-  SearchIcon,
-  SettingsIcon,
-  SquarePenIcon,
-} from "lucide-react";
+import { ChevronsRightIcon, SearchIcon, SettingsIcon, SquarePenIcon } from "lucide-react";
 import { useLayoutEffect } from "react";
 
 import { openNewCellPane } from "../tabs/commands";
@@ -22,7 +16,7 @@ import { useColumnStore } from "./column";
 import { litFor } from "./lit";
 import { Machines } from "./Machines";
 import { PlanRing } from "./PlanRing";
-import { RailButton } from "./RailParts";
+import { RailButton, UsageButton } from "./RailParts";
 import { RailProjects } from "./RailProjects";
 import { useRailUndoNotice } from "./undoNotice";
 import "../tokens/stemcells.css";
@@ -86,9 +80,7 @@ export function Rail() {
         >
           <SettingsIcon />
         </RailButton>
-        <RailButton label="Usage" on={onUsage} onClick={() => void navigate({ to: "/usage" })}>
-          <ChartNoAxesColumnIcon />
-        </RailButton>
+        <UsageButton on={onUsage} />
         <Machines on={lit === "disk"} place="rail" />
         <PlanRing on={onUsage} place="rail" />
         <RailButton label="Widen the column" onClick={() => setWidth("cells")}>

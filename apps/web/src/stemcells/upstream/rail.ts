@@ -19,6 +19,7 @@ import { openCommandPalette } from "../../commandPaletteBus";
 import type { ProjectFaviconProject } from "../../components/ProjectFavicon";
 import { barColor } from "../../components/usage/UsageLimits";
 import { PROVIDER_PRESENTATION } from "../../components/usage/usageProviders";
+import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { useSidebarProjectGroups } from "../../hooks/useSidebarProjectGroups";
 import { shortcutLabelForCommand } from "../../keybindings";
 import { useQuietThreadShell, useThreadShells } from "../../state/entities";
@@ -118,6 +119,12 @@ export function useCellProjectKey(cell: CellRef | null): string | null {
 export function useShortcutLabel(command: KeybindingCommand): string | null {
   const keybindings = useAtomValue(primaryServerKeybindingsAtom);
   return shortcutLabelForCommand(keybindings, command);
+}
+
+/** Whether Usage stands in the column's foot: Settings › General › Navigation entries can hide it. */
+export function useUsageEntryShown(): boolean {
+  const [hidden] = useHiddenNavigationEntries();
+  return !hidden.includes("usage");
 }
 
 /** Upstream's search: the command palette, which finds chats and projects. */

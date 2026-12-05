@@ -1,5 +1,8 @@
+import { useNavigate } from "@tanstack/react-router";
+import { ChartNoAxesColumnIcon } from "lucide-react";
 import type { ReactElement, ReactNode } from "react";
 
+import { useUsageEntryShown } from "../upstream/rail";
 import { Tooltip, TooltipPopup, TooltipTrigger } from "../upstream/ui";
 
 /**
@@ -45,6 +48,17 @@ export function RailButton(props: {
         </button>
       }
     />
+  );
+}
+
+/** Usage's button in the column's foot, unless the person hid it in Settings. */
+export function UsageButton(props: { on: boolean }) {
+  const navigate = useNavigate();
+  if (!useUsageEntryShown()) return null;
+  return (
+    <RailButton label="Usage" on={props.on} onClick={() => void navigate({ to: "/usage" })}>
+      <ChartNoAxesColumnIcon />
+    </RailButton>
   );
 }
 

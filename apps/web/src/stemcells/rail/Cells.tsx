@@ -1,6 +1,5 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
-  ChartNoAxesColumnIcon,
   ChevronDownIcon,
   ChevronsLeftIcon,
   FolderPlusIcon,
@@ -101,7 +100,7 @@ import { litFor } from "./lit";
 import { Machines } from "./Machines";
 import { useArrivalPlays } from "./Planned";
 import { PlanRing } from "./PlanRing";
-import { RailButton } from "./RailParts";
+import { RailButton, UsageButton } from "./RailParts";
 import {
   type RowAct,
   RowCell,
@@ -380,9 +379,7 @@ export function Cells() {
           >
             <SettingsIcon />
           </RailButton>
-          <RailButton label="Usage" on={onUsage} onClick={() => void navigate({ to: "/usage" })}>
-            <ChartNoAxesColumnIcon />
-          </RailButton>
+          <UsageButton on={onUsage} />
           <span data-cells-foot-gap="" />
           <RailButton label={ALL_CHATS} onClick={() => setWidth("list")}>
             <ListIcon />

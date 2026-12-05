@@ -246,6 +246,7 @@ vi.mock("../upstream/rail", () => ({
   SidebarHostPressureWarning: () => <div data-testid="upstream-load-warning" />,
   SidebarUpdatePill: () => <li data-testid="upstream-update-pill" />,
   useShortcutLabel: () => "⌘K",
+  useUsageEntryShown: () => true,
   useRailProjects: () => [
     {
       key: "harbor",
