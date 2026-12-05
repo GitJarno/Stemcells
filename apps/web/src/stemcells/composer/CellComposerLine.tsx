@@ -1,8 +1,9 @@
 /* oxlint-disable shadcn/no-unknown-classes -- Stemcells' classes live in its own stylesheet (composer-line.css), outside upstream's Tailwind entry. */
-import { CornerLeftUpIcon, FolderGit2Icon, MoonIcon } from "lucide-react";
+import { CornerLeftUpIcon, FolderGit2Icon } from "lucide-react";
 import { type CSSProperties, use, useLayoutEffect, useRef } from "react";
 
-import { SLEEP } from "../../../../../stemcells/words/awake.ts";
+import { SETTLE } from "../../../../../stemcells/words/awake.ts";
+import { SettledIcon } from "../brand/StageGlyph";
 import { poke, stroke } from "../cell/acting";
 import { clockSeconds } from "../cell/blink";
 import { POINTS_PER_PIXEL } from "../cell/look";
@@ -250,11 +251,11 @@ export function CellComposerLine() {
             <button
               type="button"
               className="composer-line-settle composer-line-act"
-              aria-label={`${SLEEP} ${name}`}
+              aria-label={`${SETTLE} ${name}`}
               onClick={() => void settle(cell)}
             >
-              <MoonIcon aria-hidden />
-              <span>{SLEEP}</span>
+              <SettledIcon aria-hidden />
+              <span>{SETTLE}</span>
             </button>
           ) : null}
           <span ref={stash?.setElement} className="composer-line-stash-slot" />

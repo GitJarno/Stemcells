@@ -1,9 +1,9 @@
 /**
- * The word table: upstream's words a build swaps for ours (Subcell, Flying, Sleep, a casual chat),
+ * The word table: upstream's words a build swaps for ours (Subcell, Flying, Wake, a casual chat),
  * each entry held to its file; a thread only where ours differs or the words aren't a message, as
  * every message says Cell by rule (`cellWords.ts`). Only builds and tests read this file.
  */
-import { ALL_CHATS, SLEEP, WAKE } from "../words/awake.ts";
+import { ALL_CHATS, WAKE } from "../words/awake.ts";
 import { CASUAL_CHAT } from "../words/casualChat.ts";
 import { CELL, FLYING } from "../words/cells.ts";
 import { COPY_CELL } from "../words/copyCell.ts";
@@ -47,6 +47,10 @@ const OPENS_AGENT = "agent's thread";
 const NEW_CHAT_VERB = "do";
 /** On the Mac our column stands in for upstream's sidebar, which shows only once its foot opens it. */
 const IN_ALL_CHATS = `Applies to ${ALL_CHATS}.`;
+/** Upstream's Un-settle and Unsnooze: both are Wake, whether the Cell settled or snoozed. */
+const UN_SETTLE = "Un-settle";
+/** Upstream's verb in its sentences, where ours is the verb's own: "Failed to wake thread". */
+const WAKE_VERB = WAKE.toLowerCase();
 
 export const WORD_TABLE: ReadonlyArray<Swap> = [
   // The phone.
@@ -129,19 +133,24 @@ export const WORD_TABLE: ReadonlyArray<Swap> = [
   ),
   ...inFile(
     "packages/client-runtime/src/state/threadOrder.ts",
-    // What a drag onto or off the Settled shelf says it does, on the phone and the Mac.
-    within('resolve(msg({ context: "verb, thread action" })`Settle`)', "Settle", SLEEP),
+    // What a drag off the Settled shelf says it does, on the phone and the Mac.
     within('resolve(msg({ context: "verb, thread action" })`Unsettle`)', "Unsettle", WAKE),
+    within('resolve(msg({ context: "verb, thread action" })`Unsnooze`)', "Unsnooze", WAKE),
+  ),
+  ...inFile(
+    `${PHONE}/threads/ThreadDetailScreen.tsx`,
+    // A settled chat's status line: Wake, and its wait.
+    within('? gt({ context: "verb, thread action" })`Un-settle`', UN_SETTLE, WAKE),
+    within("? gt`Un-settling...`", "Un-settling", "Waking"),
   ),
   ...inFile(
     `${PHONE}/threads/thread-list-v2-items.tsx`,
-    // The card's menu and swipe: Settle sleeps a Cell, Un-settle wakes it; Snooze stays upstream's.
-    within('title: msg({ context: "verb, thread action" })`Settle`', "Settle", SLEEP),
-    within('title: msg({ context: "verb, thread action" })`Un-settle`', "Un-settle", WAKE),
-    within('label: gt({ context: "verb, thread action" })`Settle`', "Settle", SLEEP),
-    within('label: gt({ context: "verb, thread action" })`Un-settle`', "Un-settle", WAKE),
-    within("gt`Settle ${{", "Settle", SLEEP),
-    within("gt`Un-settle ${{", "Un-settle", WAKE),
+    // The card's menu and swipe: Un-settle is Wake; Settle and Snooze stay upstream's.
+    within('title: msg({ context: "verb, thread action" })`Un-settle`', UN_SETTLE, WAKE),
+    within('label: gt({ context: "verb, thread action" })`Un-settle`', UN_SETTLE, WAKE),
+    within("gt`Un-settle ${{", UN_SETTLE, WAKE),
+    within("Swipe left to un-settle.`", "un-settle", WAKE_VERB),
+    within("Swipe left for un-settle and snooze actions.`", "un-settle", WAKE_VERB),
     within("title: gt`Copy thread`,", "Copy thread", COPY_CELL.action),
     within("title: gt`Copy thread ID`", "thread ID", COPY_CELL.menuId),
   ),
@@ -205,12 +214,30 @@ export const WORD_TABLE: ReadonlyArray<Swap> = [
       `in Appearance. ${IN_ALL_CHATS}`,
     ),
   ),
+  // The web's Un-settle, in a Cell's menu, row, status line and failures: Wake, as for a snooze.
   ...inFile(
     "apps/web/src/components/threadActionMenu.logic.ts",
-    // A Cell's menu: Settle sleeps it, Un-settle and Wake wake it; Snooze stays upstream's.
-    within('resolve(msg("Settle thread"))', "Settle thread", SLEEP),
-    within('resolve(msg("Un-settle thread"))', "Un-settle thread", WAKE),
-    within('resolve(msg("Wake thread"))', "Wake thread", WAKE),
+    within('resolve(msg("Un-settle thread"))', UN_SETTLE, WAKE),
+  ),
+  ...inFile(
+    "apps/web/src/hooks/useThreadActionMenu.ts",
+    within('msg("Failed to un-settle thread")', "un-settle", WAKE_VERB),
+  ),
+  ...inFile(
+    "apps/web/src/components/Sidebar.tsx",
+    within("gt`Failed to un-settle thread`", "un-settle", WAKE_VERB, 2),
+  ),
+  ...inFile(
+    "apps/web/src/components/sidebar/SidebarThreadRow.tsx",
+    within("<T>Un-settle</T>", UN_SETTLE, WAKE),
+    within("aria-label={gt`Un-settle thread`}", UN_SETTLE, WAKE),
+    within("<T>Un-settle thread</T>", UN_SETTLE, WAKE),
+  ),
+  ...inFile(
+    `${CHAT}/useThreadLifecycle.tsx`,
+    within('msg("Failed to un-settle thread")', "un-settle", WAKE_VERB),
+    within("? gt`Un-settling...`", "Un-settling", "Waking"),
+    within(": gt`Un-settle`}", UN_SETTLE, WAKE),
   ),
   ...inFile(
     `${CHAT}/BackgroundWorkDetails.tsx`,
@@ -229,6 +256,7 @@ export const WORD_TABLE: ReadonlyArray<Swap> = [
   ),
   ...inFile(
     "apps/web/src/components/settings/SettingsPanels.tsx",
+    within("gt`Any new activity un-settles a thread", "un-settles", `${WAKE_VERB}s`),
     within("[gt`Open subagents and side chats in`]", "subagents", SUBCELL.many),
     within("aria-label={gt`Open subagents and", "subagents", SUBCELL.many),
     within("title={gt`Subagents and side chats`}", "Subagents", SUBCELL.many),

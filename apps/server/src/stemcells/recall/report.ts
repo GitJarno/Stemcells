@@ -18,7 +18,7 @@ function dayOf(at: string): string {
 const when = (card: RecallCard) => card.landedAt ?? card.bornAt;
 
 function lineOf(card: RecallCard, dated: boolean): string {
-  const stage = card.flying ? "flying" : card.awake ? "awake" : "asleep";
+  const stage = card.flying ? "flying" : card.awake ? "active" : "settled";
   const landed = card.verdict === null || card.proof === null ? [] : [LANDED[card.proof as Proof]];
   const shown = facts({
     goal: null,

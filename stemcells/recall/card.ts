@@ -72,4 +72,17 @@ export interface RecallAnswer {
 
 export type RecallState = "awake" | "asleep" | "both";
 
+const RECALL_STATES: ReadonlyMap<string, RecallState> = new Map([
+  ["active", "awake"],
+  ["settled", "asleep"],
+  ["both", "both"],
+  // As a server or a chat from before the stages were Active and Settled names them.
+  ["awake", "awake"],
+  ["asleep", "asleep"],
+]);
+
+/** The state `words` name (active, settled or both), or null for any other. */
+export const recallStateOf = (words: string): RecallState | null =>
+  RECALL_STATES.get(words.trim().toLowerCase()) ?? null;
+
 export const RECALL_PATH = "/api/stemcells/recall";

@@ -8,7 +8,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
 const isText = (value: unknown): value is string => typeof value === "string" && value.length > 0;
 
-/** The home's stages as both homes' code names them (Input, Awake, Asleep). */
+/** The home's stages as both homes' code names them (Input, Active, Settled). */
 export const SHOW_STAGES = ["needs", "awake", "asleep"] as const;
 export type ShowStage = (typeof SHOW_STAGES)[number];
 
@@ -31,18 +31,19 @@ export interface ShowInput {
   readonly cell?: string;
   /** A place in Settings as Settings words it (`Settings › Providers › Codex`), or a place key. */
   readonly settings?: string;
-  /** A stage as the person reads it. */
-  readonly stage?: "Input" | "Awake" | "Asleep";
+  /** A stage as the person reads it: Input, Active or Settled. */
+  readonly stage?: string;
 }
 
 const STAGE_OF: ReadonlyMap<string, ShowStage> = new Map([
   ["Input", "needs"],
+  ["Active", "awake"],
+  ["Settled", "asleep"],
+  // An older server names the stages Awake and Asleep, or the four-stage line's.
   ["Awake", "awake"],
   ["Asleep", "asleep"],
-  // A server from before the three stages names the four-stage line's.
   ["Flying", "awake"],
   ["Landed", "awake"],
-  ["Settled", "asleep"],
 ]);
 
 /** A Settings place's key from its words or its key, or null when the catalog has no such place. */

@@ -131,13 +131,13 @@ it.effect("Aski recalls across every project; a Cell its own repository alone", 
       more: 2,
       report: [
         "1 Cell matched (words: film page · project: Harbor), and 2 more not shown:",
-        "[Film detail page](t3-thread://v2/environment-recall-test/thread-film) · Harbor · asleep · 2026-11-25",
+        "[Film detail page](t3-thread://v2/environment-recall-test/thread-film) · Harbor · settled · 2026-11-25",
         "  asked: Build the film detail page",
         "  asked last: Also add the release year",
         "  came of it: film detail page shipped · shown: its pull request merged · +160 −8 in 2 files · tests clean · #281 merged",
       ].join("\n"),
     });
-    yield* call("codex", { query: "the film page", state: "asleep", limit: 3 });
+    yield* call("codex", { query: "the film page", state: "settled", limit: 3 });
     // A Subcell of Aski's is a Cell like any.
     yield* call("aski", { query: "the film page" }, true);
     expect(searches.map((search) => [search.scope, search.state, search.limit])).toEqual([

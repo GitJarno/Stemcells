@@ -101,12 +101,12 @@ The fork exists to keep taking upstream's work for free. The reasoning is in
   builds swap it (`stemcells/docs/fork.md`, The name transform). Thread
   needs none in a message: the rule says Cell there.
 - A Cell is thrown at a problem and flies until it lands. The stages a
-  person reads are Awake and Asleep; Flying, Landed and Input are an awake
-  Cell's own states, and an ask is answered in its chat; never Working or
-  Needs you. The verbs are Sleep,
-  Snooze (a sleep with an alarm) and Wake, never Settle or "put to sleep". Code, wire
-  values and text only models read keep `working`, `needs-you`, `done` and
-  `settled`.
+  person reads are Active and Settled: settled is work done, not switched
+  off. Flying, Landed and Input are an active Cell's own states, and an ask
+  is answered in its chat; never Working or Needs you. The verbs are Settle,
+  Snooze (a settle with an alarm) and Wake, never Sleep, Asleep, Unsettle,
+  Unsnooze or "put to sleep". Code and wire values keep `working`,
+  `needs-you`, `done`, `settled` and the stage ids `awake` and `asleep`.
 
 ## In public
 

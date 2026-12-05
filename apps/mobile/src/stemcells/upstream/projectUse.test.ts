@@ -31,7 +31,7 @@ function cell(
 }
 
 describe("a project's row in the phone's new chat list", () => {
-  it("counts its awake Cells and says when the person last wrote to one", () => {
+  it("counts its active Cells and says when the person last wrote to one", () => {
     const shells = [
       cell("awake", 90),
       cell("asleep", 30, { settledOverride: "settled", settledAt: ago(20) }),
@@ -49,7 +49,7 @@ describe("a project's row in the phone's new chat list", () => {
       cell("aski", 2, { providerInstanceId: ProviderInstanceId.make(ASKI_INSTANCE) }),
       cell("elsewhere", 3, {}, shop),
     ];
-    expect(projectSignalOf(shells, [website], NOW)).toBe("2 awake · 30m");
+    expect(projectSignalOf(shells, [website], NOW)).toBe("2 active · 30m");
   });
 
   it("says nothing of a project never used", () => {
@@ -58,7 +58,7 @@ describe("a project's row in the phone's new chat list", () => {
 
   it("reads a group's projects as one", () => {
     const shells = [cell("site", 120), cell("store", 61, {}, shop)];
-    expect(projectSignalOf(shells, [website, shop], NOW)).toBe("2 awake · 1h");
+    expect(projectSignalOf(shells, [website, shop], NOW)).toBe("2 active · 1h");
   });
 
   it("says the time as the phone's Cell rows do", () => {
