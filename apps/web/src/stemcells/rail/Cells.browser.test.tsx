@@ -457,6 +457,13 @@ describe("the Cells' column", () => {
       .mockReset()
       .mockImplementation(() => new Promise<boolean>((resolve) => sleeping.push(resolve)));
     spies.wake.mockReset().mockResolvedValue(true);
+    // A sleep the test never ended would keep its Cell out of Active in the cases after it.
+    await using _ended = {
+      [Symbol.asyncDispose]: () =>
+        act(async () => {
+          for (const end of sleeping.splice(0)) end(false);
+        }),
+    };
     await using screen = await render(<Column />);
     await userEvent.click(screen.getByRole("button", { name: /Active\s*5/ }));
     const awake = screen.getByRole("list", { name: "Active" });
@@ -466,9 +473,12 @@ describe("the Cells' column", () => {
     // Sleeping isn't opening: the row's own click stays put.
     expect(spies.open).not.toHaveBeenCalled();
     await expect.element(screen.getByRole("button", { name: /Active\s*4/ })).toBeVisible();
-    await vi.waitFor(() =>
-      expect(document.querySelector('[data-cells-thread="thread-l1"]')?.clientHeight).toBe(0),
-    );
+    // The fold's end, not its pace: a loaded Mac draws the transition's frames late.
+    const leaving = document.querySelector('[data-cells-thread="thread-l1"]')!;
+    for (const fold of leaving.closest("[data-cells-row]")!.getAnimations({ subtree: true })) {
+      fold.finish();
+    }
+    expect(leaving.clientHeight).toBe(0);
 
     // A sleep that fails puts its Cell back.
     await act(async () => {
