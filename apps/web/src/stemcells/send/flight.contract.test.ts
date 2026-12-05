@@ -33,6 +33,7 @@ describe("what the send flight finds in upstream's chat", () => {
       "data-message-id",
       "data-user-message-bubble",
       "data-user-message-body",
+      "data-user-message-collapsed",
     ]) {
       expect(said).toContain(attribute);
     }

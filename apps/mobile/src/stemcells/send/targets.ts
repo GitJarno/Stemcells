@@ -38,9 +38,13 @@ export interface Clock {
   readonly landedAt: number;
 }
 
-/** Where a send left from, measured on the UI thread as Send was pressed (`capture.ts`). */
+/**
+ * Where a send left from, measured on the UI thread as Send was pressed (`capture.ts`): the typed
+ * words' first line as if unscrolled, and the editor's box, the only place they showed.
+ */
 export interface FlightFrom {
   readonly words: FlightBox | null;
+  readonly seen: FlightBox | null;
   readonly pictures: ReadonlyArray<FlightBox>;
 }
 

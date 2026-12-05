@@ -9,16 +9,23 @@ import { useEditorProbe, useFieldHidden } from "../../send/probes";
 export * from "../../../components/ComposerEditor";
 
 export function ComposerEditor(props: Parameters<typeof Upstream.ComposerEditor>[0]) {
-  const probe = useEditorProbe(
+  const { ref: probe, onLayout } = useEditorProbe(
     props.draftKey ?? undefined,
     props.contentInsetVertical ?? 0,
     props.singleLineCentered ?? false,
+    props.selection?.end ?? null,
   );
   const hidden = useFieldHidden(props.draftKey ?? undefined);
   return (
     <>
       <Upstream.ComposerEditor {...props} style={hidden ? [props.style, UNSEEN] : props.style} />
-      <View ref={probe} collapsable={false} pointerEvents="none" style={StyleSheet.absoluteFill} />
+      <View
+        ref={probe}
+        onLayout={onLayout}
+        collapsable={false}
+        pointerEvents="none"
+        style={StyleSheet.absoluteFill}
+      />
     </>
   );
 }
