@@ -39,11 +39,13 @@ describe("a Cell's face on the phone", () => {
     ).toBe("needsYou");
   });
 
-  it("works while it runs, and waits while it waits on another chat", () => {
-    expect(faceOf(shell(), "working", { now: 0, driver: null })).toEqual({
-      mood: "awake",
-      activity: "thinking",
-    });
+  it("works while it sets up or runs, and waits while it waits on another chat", () => {
+    for (const status of ["preparing", "working"] as const) {
+      expect(faceOf(shell(), status, { now: 0, driver: null })).toEqual({
+        mood: "awake",
+        activity: "thinking",
+      });
+    }
     const blocked = shell({
       runtime: { status: "running" } as never,
       blockedOnThreadWait: true,

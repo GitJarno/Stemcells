@@ -45,6 +45,7 @@ export function faceOf(
     case "failed":
     case "limited":
       return { mood: "crashed" };
+    case "preparing":
     case "working":
       return { mood: "awake", activity: "thinking" };
     default:

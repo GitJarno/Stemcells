@@ -46,6 +46,7 @@ describe("a row's stage", () => {
 
   it("gives what works, what asks you and what is done their stage, and leaves the rest", () => {
     const labels = inStageColours({
+      preparing: label("sky"),
       working: label("sky"),
       approval: label("amber"),
       input: label("indigo"),
@@ -53,6 +54,7 @@ describe("a row's stage", () => {
       failed: label("red"),
     });
     expect(labels.working).toEqual(STAGE_OF_STATUS.working);
+    expect(labels.preparing).toEqual(STAGE_OF_STATUS.working);
     expect(labels.input).toEqual(STAGE_OF_STATUS.input);
     expect(labels.request).toEqual(STAGE_OF_STATUS.request);
     expect(labels.approval).toEqual(label("amber"));
