@@ -13,7 +13,10 @@ import {
   keybindingCaptureProps,
   useAssetUrlRefresh,
   useAssetUrlState,
+  useMediaActions,
+  type AttachPreviewFile,
   type EditedImage,
+  type MediaActionSource,
   type MediaItem,
 } from "../upstream/media";
 import { DrawOnImage } from "./DrawOnImage";
@@ -41,6 +44,8 @@ export function MediaViewer(props: {
   source: MediaElement | null;
   /** What had focus when it opened, for focus to go back to. */
   opener: HTMLElement | null;
+  /** Adds the item showing to the chat's draft; absent when the viewer doesn't offer it. */
+  onAttachFile?: AttachPreviewFile | undefined;
   /** The viewer has put its picture away; unmount it. */
   onClosed: () => void;
 }) {
@@ -181,6 +186,9 @@ export function MediaViewer(props: {
                 Draw
               </button>
             ) : null}
+            {props.onAttachFile && shown && !failed ? (
+              <AddToChat source={actionsOf(shown, resolved.src)} onAttach={props.onAttachFile} />
+            ) : null}
           </div>
           <Dialog.Close data-stemcells-media-close="">Close</Dialog.Close>
           <span className="sr-only" aria-live="polite" aria-atomic="true">
@@ -269,11 +277,7 @@ function OnStage(props: {
   // A picture draws by the first URL it had: a re-signed one would load it again.
   const [drawnSrc, setDrawnSrc] = useState(props.src);
   if (drawnSrc === null && props.src !== null) setDrawnSrc(props.src);
-  // The menu mints the stored file's URL afresh when it acts; with none, it takes the URL now.
-  const actions = {
-    ...(item.actionsSource ?? { kind: item.type === "video" ? "video" : "image", name: item.name }),
-    src: props.src,
-  } as const;
+  const actions = actionsOf(item, props.src);
   if (item.type === "video") {
     // The player keeps its URL while it plays, and moves to the newest when that one fails.
     return (
@@ -316,6 +320,44 @@ function OnStage(props: {
         }
       />
     </MediaActions>
+  );
+}
+
+/**
+ * What upstream's media actions read the item by: its stored file, minted afresh when one acts,
+ * or with none, its URL now.
+ */
+function actionsOf(item: MediaItem, src: string | null): MediaActionSource {
+  return {
+    ...(item.actionsSource ?? { kind: item.type === "video" ? "video" : "image", name: item.name }),
+    src,
+  };
+}
+
+/**
+ * Adds the item showing to the chat's draft, as upstream's viewer does: the chat reads it as a
+ * file and stages it in the composer, which keeps its own focus. Offered only for what this
+ * connection can read; waits out one read before taking another.
+ */
+function AddToChat(props: { source: MediaActionSource; onAttach: AttachPreviewFile }) {
+  const { readAttachmentFile, canReadMedia } = useMediaActions(props.source);
+  const [attaching, setAttaching] = useState(false);
+  if (!canReadMedia || (props.source.src === null && props.source.asset === undefined)) {
+    return null;
+  }
+  return (
+    <button
+      type="button"
+      data-stemcells-media-attach=""
+      aria-disabled={attaching || undefined}
+      onClick={() => {
+        if (attaching) return;
+        setAttaching(true);
+        void props.onAttach(readAttachmentFile).finally(() => setAttaching(false));
+      }}
+    >
+      Add to chat
+    </button>
   );
 }
 

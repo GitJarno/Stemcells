@@ -161,6 +161,17 @@ describe("opening a picture", () => {
     closeOpenedMedia("env:thread-1");
     expect(appAtomRegistry.get(expandedImagePreviewAtom)).toBeNull();
   });
+
+  it("marks what a message's thumbnail opened as the timeline's, which alone may go to the draft", () => {
+    const preview = { images: [{ src: "blob:one", name: "one.png" }], index: 0 };
+    openExpandedImagePreview("env:thread-1", preview, true);
+    expect(appAtomRegistry.get(expandedImagePreviewAtom)).toEqual({
+      threadKey: "env:thread-1",
+      preview,
+      fromTimeline: true,
+    });
+    closeOpenedMedia("env:thread-1");
+  });
 });
 
 describe("drawing on a picture", () => {
@@ -372,6 +383,12 @@ describe("upstream's markup", () => {
   it("marks each timeline row as the viewer looks for it (a picture flies home into the timeline)", () => {
     const attribute = TIMELINE_ROW.slice(1, -1);
     expect(upstreamSource("components/chat/MessagesTimeline.tsx")).toContain(`${attribute}={`);
+  });
+
+  it("hands the chat's preview host what adds a file to the draft (the viewer's Add to chat)", () => {
+    expect(upstreamSource("components/ChatView.tsx")).toMatch(
+      /<ExpandedImageDialogHost\s[^>]*\bonAttachFile=\{/,
+    );
   });
 
   it("lets the root shortcuts stand down for keys inside the viewer (⌘B folded the sidebar behind it)", () => {

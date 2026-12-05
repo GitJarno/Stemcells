@@ -48,7 +48,12 @@ export {
 export { ZoomableImage } from "../../components/chat/ZoomableImage";
 /** Whether this chat's pane is the one that answers the window's keys (the focused pane). */
 export { useOwnsChatWindowInput } from "../../components/chat/chatWindowInput";
-export { MediaActions } from "../../components/media/MediaActions";
+/** The picture's menu; and its hook, whose `readAttachmentFile` reads the item as a `File` for the composer. */
+export {
+  MediaActions,
+  useMediaActions,
+  type MediaActionSource,
+} from "../../components/media/MediaActions";
 export { MediaVideoPlayer } from "../../components/media/MediaVideoPlayer";
 export { isContextMenuOpen } from "../../contextMenuFallback";
 export { windowControlsOverlayHeight } from "../../lib/windowControlsOverlay";
@@ -94,13 +99,16 @@ export function useChatPlace(threadKey: string): ChatPlace | null {
 }
 
 /**
- * What upstream's `openExpandedImagePreview` opened for the chat
- * `threadKey`: every thumbnail in a chat opens through it. Null when nothing
- * is open there.
+ * What upstream's `openExpandedImagePreview` opened for the chat `threadKey`: every thumbnail in
+ * a chat opens through it. `fromTimeline` is true when a message's thumbnail opened it (not the
+ * composer's or a queued message's): only then does upstream offer to add the file to the draft.
+ * Null when nothing is open there.
  */
-export function useOpenedMedia(threadKey: string): MediaPreview | null {
+export function useOpenedMedia(
+  threadKey: string,
+): { readonly preview: MediaPreview; readonly fromTimeline: boolean } | null {
   const opened = useAtomValue(expandedImagePreviewAtom);
-  return opened?.threadKey === threadKey ? opened.preview : null;
+  return opened?.threadKey === threadKey ? opened : null;
 }
 
 /** Closes what is open for `threadKey`, if anything still is. */
