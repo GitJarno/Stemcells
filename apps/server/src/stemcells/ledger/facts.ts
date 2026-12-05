@@ -1,6 +1,6 @@
 // The one deriver: every fact true of a chat now, from upstream's records of it (`factsOf`) and
 // of each run (`landedOf`, a page at a time), run by the live tap and the backfill alike; a
-// landing shown (`provenOf`) is told from the needs list's judgement as it is made. It decides;
+// landing judged (`judgementOf`) is told from the needs list's judgement as it is made. It decides;
 // it reads and writes nothing (`Ledger.ts` keeps what is new).
 
 import * as DateTime from "effect/DateTime";
@@ -97,6 +97,10 @@ export interface Judged {
   /** When the run landed, as an ISO time. */
   readonly landedAt: string;
   readonly landing: Landing;
+  /** The run worked on what a pull request shows: changed files, or pushed, opened or merged one. */
+  readonly acted: boolean;
+  /** Its pull request's checks still run: a landing not shown yet may be once they end. */
+  readonly pending: boolean;
 }
 
 /** What each proof says showed a landing; null for one that shows nothing. */
@@ -114,20 +118,26 @@ const SHOWN_BY: Readonly<Record<Proof, ShownBy | null>> = {
 };
 
 /**
- * The fact of a landing shown, when the needs list judged it so. A landing judged short or on
- * its word alone now may yet be shown (its pull request merges), and is then; one shown stays
- * shown, as every fact does.
+ * How a run that worked on its pull request was judged; a run that only answered counts neither
+ * way, though its own clean checks still show it. Not shown now, it may be once its pull request
+ * merges (shown wins); one whose checks still run waits to be judged.
  */
-export function provenOf(judged: Judged): Fact[] {
-  const by = judged.landing.verdict === "shown" ? SHOWN_BY[judged.landing.proof] : null;
-  if (by === null) return [];
+export function judgementOf(judged: Judged): Fact[] {
+  const { threadId, runId, landedAt: at, landing } = judged;
+  if (landing.verdict === "shown") {
+    const by = SHOWN_BY[landing.proof];
+    return by === null || (!judged.acted && by !== "checks-clean")
+      ? []
+      : [{ key: `proven:${runId}`, kind: "proven", threadId, at, data: { runId, by } }];
+  }
+  if (!judged.acted || judged.pending) return [];
   return [
     {
-      key: `proven:${judged.runId}`,
-      kind: "proven",
-      threadId: judged.threadId,
-      at: judged.landedAt,
-      data: { runId: judged.runId, by },
+      key: `unproven:${runId}`,
+      kind: "unproven",
+      threadId,
+      at,
+      data: { runId, verdict: landing.verdict },
     },
   ];
 }

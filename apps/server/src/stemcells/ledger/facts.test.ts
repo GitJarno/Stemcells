@@ -3,7 +3,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { LedgerRequest, LedgerRun, LedgerThread } from "../upstream/ledger.ts";
 import { landingOf } from "../needs/verdict.ts";
-import { factsOf, landedOf, provenOf } from "./facts.ts";
+import { factsOf, judgementOf, landedOf } from "./facts.ts";
 
 const MINUTE = 60_000;
 const at = (minutes: number) =>
@@ -140,15 +140,25 @@ describe("the facts true of a chat", () => {
   });
 });
 
-describe("a landing shown", () => {
-  const judged = (landing: ReturnType<typeof landingOf>) =>
-    provenOf({ threadId: "thread-pip", runId: "run-1", landedAt: at(30), landing });
+describe("a landing judged", () => {
+  const judged = (landing: ReturnType<typeof landingOf>, acted = true, pending = false) =>
+    judgementOf({
+      threadId: "thread-pip",
+      runId: "run-1",
+      landedAt: at(30),
+      landing,
+      acted,
+      pending,
+    });
   const checks = (ok: boolean) => ({
     goal: null,
     changed: null,
     checks: [{ kind: "test" as const, ok }],
   });
-  const pullRequest = (state: "open" | "merged", checks: "passing" | "failing" | null) => ({
+  const pullRequest = (
+    state: "open" | "merged",
+    checks: "passing" | "failing" | "pending" | null,
+  ) => ({
     goal: null,
     changed: null,
     checks: [],
@@ -180,13 +190,48 @@ describe("a landing shown", () => {
     ]);
   });
 
-  it("is no fact for a landing on its word alone, or short", () => {
-    expect(judged(landingOf("completed", null))).toEqual([]);
-    expect(judged(landingOf("completed", { ...checks(false), pullRequest: null }))).toEqual([]);
-    expect(judged(landingOf("completed", pullRequest("open", "failing")))).toEqual([]);
-    expect(judged(landingOf("completed", { ...checks(true), pullRequest: null }, true))).toEqual(
+  it("shows no run by a pull request it didn't work on, though its own checks still do", () => {
+    // A question answered after the Cell's pull request merged changed nothing and pushed nothing.
+    expect(judged(landingOf("completed", pullRequest("merged", null)), false)).toEqual([]);
+    expect(judged(landingOf("completed", pullRequest("open", "passing")), false)).toEqual([]);
+    expect(judged(landingOf("completed", { ...checks(true), pullRequest: null }), false)).toEqual([
+      {
+        key: "proven:run-1",
+        kind: "proven",
+        threadId: "thread-pip",
+        at: at(30),
+        data: { runId: "run-1", by: "checks-clean" },
+      },
+    ]);
+  });
+
+  it("keeps a run that worked and wasn't shown, with its verdict", () => {
+    expect(judged(landingOf("completed", null))).toEqual([
+      {
+        key: "unproven:run-1",
+        kind: "unproven",
+        threadId: "thread-pip",
+        at: at(30),
+        data: { runId: "run-1", verdict: "claimed" },
+      },
+    ]);
+    expect(judged(landingOf("completed", { ...checks(false), pullRequest: null }))).toMatchObject([
+      { kind: "unproven", data: { verdict: "short" } },
+    ]);
+    expect(judged(landingOf("completed", pullRequest("open", "failing")))).toMatchObject([
+      { kind: "unproven", data: { verdict: "short" } },
+    ]);
+    expect(
+      judged(landingOf("completed", { ...checks(true), pullRequest: null }, true)),
+    ).toMatchObject([{ kind: "unproven", data: { verdict: "short" } }]);
+  });
+
+  it("keeps nothing of a run that only answered, or whose pull request's checks still run", () => {
+    expect(judged(landingOf("completed", null), false)).toEqual([]);
+    expect(judged(landingOf("completed", { ...checks(false), pullRequest: null }), false)).toEqual(
       [],
     );
-    expect(judged(landingOf("interrupted", { ...checks(true), pullRequest: null }))).toEqual([]);
+    expect(judged(landingOf("completed", pullRequest("open", "failing")), false)).toEqual([]);
+    expect(judged(landingOf("completed", pullRequest("open", "pending")), true, true)).toEqual([]);
   });
 });

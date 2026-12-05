@@ -208,6 +208,62 @@ export function checkKindOf(command: string): CheckKind | null {
   return ORDER.find((kind) => kinds.includes(kind)) ?? null;
 }
 
+/** Flags of `git` and `gh` whose next word is their value, not the subcommand. */
+const VALUED = new Set(["-C", "-c", "--git-dir", "--work-tree", "-R", "--repo"]);
+
+/** The program a segment runs and the words after it, past `env`, `sudo` and assignments. */
+function programOf(segment: string): { readonly program: string; readonly args: string[] } | null {
+  const tokens = segment.trim().split(/\s+/).filter(Boolean);
+  const at = tokens.findIndex((token) => !PASSED.has(token) && !/^\w+=/.test(token));
+  if (at === -1) return null;
+  const program = tokens[at]!;
+  return { program: program.slice(program.lastIndexOf("/") + 1), args: tokens.slice(at + 1) };
+}
+
+/** The words a program was told, its flags and their values left out. */
+function subcommandsOf(args: ReadonlyArray<string>): string[] {
+  const words: string[] = [];
+  for (let index = 0; index < args.length; index += 1) {
+    const arg = args[index]!;
+    if (arg.startsWith("-")) {
+      if (VALUED.has(arg)) index += 1;
+      continue;
+    }
+    words.push(arg);
+  }
+  return words;
+}
+
+function handsOverSegment(segment: string): boolean {
+  const run = programOf(segment);
+  if (run === null) return false;
+  const [first, second] = subcommandsOf(run.args);
+  if (run.program === "git") return first === "push";
+  return run.program === "gh" && first === "pr" && (second === "create" || second === "merge");
+}
+
+/**
+ * Whether a command hands work to a pull request: a `git push`, a `gh pr create` or a `gh pr
+ * merge`. A commit message or a heredoc that only says so hands nothing over.
+ */
+export function handsOverWork(command: string): boolean {
+  return scriptOf(command)
+    .replace(HEREDOC_BODY, "\n")
+    .replace(QUOTED, "_")
+    .split(/&&|\|\||[;|\n(){}]/)
+    .some(handsOverSegment);
+}
+
+/**
+ * Whether the run worked on what a pull request shows: it changed files, or pushed, opened or
+ * merged one. A run that only answered stands on its Cell's pull request without having made it.
+ */
+export function actedOf(records: RunRecords): boolean {
+  return (
+    records.files.length > 0 || records.ran.some((ran) => !ran.failed && handsOverWork(ran.command))
+  );
+}
+
 /** Each kind of check the run ran, as its last run of that kind ended. */
 export function checksOf(ran: ReadonlyArray<Ran>): ReadonlyArray<Check> {
   const last = new Map<CheckKind, boolean>();

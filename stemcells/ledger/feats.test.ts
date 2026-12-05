@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Fact, Landed, ShownBy } from "./facts.ts";
+import type { Fact, Landed, ShownBy, Unproven } from "./facts.ts";
 import {
   FEATS,
   type FeatState,
@@ -57,6 +57,31 @@ const settled = (minutes: number, threadId: string): Fact => ({
   data: {},
 });
 
+/**
+ * A landing, and how it was judged: shown by `by`, or not shown with a verdict; kept later, at
+ * the landing's time. Null: never judged, as a fork's landing or one woken again first.
+ */
+const judgedLanding = (
+  minutes: number,
+  closeOut: Landed["closeOut"],
+  by: ShownBy | Unproven["verdict"] | null,
+  threadId = "pip",
+): Fact[] => {
+  const fact = landed(minutes, { closeOut }, threadId);
+  if (fact.kind !== "landed" || by === null) return [fact];
+  const { runId } = fact.data;
+  const judgement: Fact =
+    by === "claimed" || by === "short"
+      ? {
+          key: `unproven:${runId}`,
+          kind: "unproven",
+          threadId,
+          at: fact.at,
+          data: { runId, verdict: by },
+        }
+      : { key: `proven:${runId}`, kind: "proven", threadId, at: fact.at, data: { runId, by } };
+  return [judgement, fact];
+};
 const feats = (facts: ReadonlyArray<Fact>, now = START + DAY) =>
   new Map(featsOf(facts, {}, now, utc).map((state) => [state.id, state]));
 const earned = (states: ReadonlyMap<string, FeatState>) =>
@@ -148,45 +173,74 @@ describe("the feats a crew earned, from the ledger's facts", () => {
   });
 
   it("count the landings shown, and the most landings with Done in a row each shown", () => {
-    /** A landing, and the proof of it when `by` names one: kept later, at the landing's time. */
-    const landing = (minutes: number, closeOut: Landed["closeOut"], by: ShownBy | null) => {
-      const fact = landed(minutes, { closeOut });
-      if (fact.kind !== "landed" || by === null) return [fact];
-      const proof: Fact = {
-        key: `proven:${fact.data.runId}`,
-        kind: "proven",
-        threadId: fact.threadId,
-        at: fact.at,
-        data: { runId: fact.data.runId, by },
-      };
-      return [proof, fact];
-    };
     const facts = [
-      ...landing(0, "done", "pr-merged"),
-      ...landing(1, "done", "checks-clean"),
-      // On its word alone: the row starts again.
-      ...landing(2, "done", null),
-      ...landing(3, "done", "pr-checks-passing"),
-      ...landing(4, "done", "checks-clean"),
+      ...judgedLanding(0, "done", "pr-merged"),
+      ...judgedLanding(1, "done", "checks-clean"),
+      // Judged on its word alone: the row starts again.
+      ...judgedLanding(2, "done", "claimed"),
+      ...judgedLanding(3, "done", "pr-checks-passing"),
+      ...judgedLanding(4, "done", "checks-clean"),
       // No Done: passed over, neither in the row nor breaking it, though it was shown.
-      ...landing(5, "left", "checks-clean"),
-      ...landing(6, null, null),
-      ...landing(7, "done", "checks-clean"),
-      ...landing(8, "done", "pr-merged"),
+      ...judgedLanding(5, "left", "checks-clean"),
+      ...judgedLanding(6, null, null),
+      ...judgedLanding(7, "done", "checks-clean"),
+      ...judgedLanding(8, "done", "pr-merged"),
     ];
     const states = feats(facts);
     expect(states.get("proven-10")).toMatchObject({ have: 7, earned: null });
     expect(states.get("sure-5")).toMatchObject({ have: 4, earned: null });
-    const fifth = [...facts, ...landing(9, "done", "checks-clean")];
+    const fifth = [...facts, ...judgedLanding(9, "done", "checks-clean")];
     expect(feats(fifth).get("sure-5")?.earned).toEqual({ at: iso(9), threadId: "pip" });
     // Every landing shown counts, with a Done or without.
     const ten = feats([
       ...fifth,
-      ...landing(10, null, "pr-merged"),
-      ...landing(11, "left", "checks-clean"),
+      ...judgedLanding(10, null, "pr-merged"),
+      ...judgedLanding(11, "left", "checks-clean"),
     ]);
     expect(ten.get("proven-10")?.earned).toEqual({ at: iso(11), threadId: "pip" });
     expect(ten.get("sure-5")).toMatchObject({ have: 5 });
+  });
+
+  it("break a row of landings shown only on one judged and not shown", () => {
+    const row = [
+      ...judgedLanding(0, "done", "pr-merged"),
+      ...judgedLanding(1, "done", "checks-clean"),
+      // A fork's landing, never judged: passed over.
+      ...judgedLanding(2, "done", null, "pip-fork"),
+      ...judgedLanding(3, "done", "checks-clean"),
+      // Overtaken by a follow-up before it was seen standing done: passed over.
+      ...judgedLanding(4, "done", null),
+      ...judgedLanding(5, "done", "pr-merged"),
+      ...judgedLanding(6, "done", "checks-clean"),
+    ];
+    expect(feats(row).get("sure-5")?.earned).toEqual({ at: iso(6), threadId: "pip" });
+    // Work judged short: the row starts again from it.
+    const broken = feats([
+      ...judgedLanding(0, "done", "pr-merged"),
+      ...judgedLanding(1, "done", "checks-clean"),
+      ...judgedLanding(2, "done", "short"),
+      ...judgedLanding(3, "done", "checks-clean"),
+      ...judgedLanding(4, "done", null),
+      ...judgedLanding(5, "done", "pr-merged"),
+      ...judgedLanding(6, "done", "checks-clean"),
+    ]);
+    expect(broken.get("sure-5")).toMatchObject({ have: 3, earned: null });
+    // Shown later, after it was judged short: shown wins.
+    const later = row.flatMap((fact) =>
+      fact.kind === "landed" && fact.at === iso(5)
+        ? [
+            {
+              key: `unproven:${fact.data.runId}`,
+              kind: "unproven" as const,
+              threadId: fact.threadId,
+              at: fact.at,
+              data: { runId: fact.data.runId, verdict: "claimed" as const },
+            },
+            fact,
+          ]
+        : [fact],
+    );
+    expect(feats(later).get("sure-5")?.earned).toEqual({ at: iso(6), threadId: "pip" });
   });
 
   it("read the rest from the facts that show them", () => {

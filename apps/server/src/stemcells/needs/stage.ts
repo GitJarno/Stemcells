@@ -98,15 +98,20 @@ export function standingsOf(
   return standings.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
 
-/** Each done Cell whose latest run landed, and how that landing was judged: what the ledger keeps a proof of. */
+/**
+ * Each done Cell whose latest run landed, and how that landing was judged: what the ledger keeps
+ * (`judgementOf`). `acted` names the Cells whose run worked on what a pull request shows.
+ */
 export function judgedOf(
   cells: ReadonlyArray<CellStanding>,
   shells: ReadonlyMap<string, Shell>,
+  acted: ReadonlySet<string>,
 ): Judged[] {
   return cells.flatMap((cell): Judged[] => {
     const shell = shells.get(cell.threadId);
     const runId = shell?.latestRunId ?? null;
     const landedAt = shell?.latestRunCompletedAt ?? null;
+    const pullRequest = cell.brief?.pullRequest ?? null;
     if (
       cell.landing === null ||
       shell?.status !== "completed" ||
@@ -120,6 +125,8 @@ export function judgedOf(
         runId,
         landedAt: DateTime.formatIso(landedAt),
         landing: cell.landing,
+        acted: acted.has(cell.threadId),
+        pending: pullRequest?.state === "open" && pullRequest.checks === "pending",
       },
     ];
   });

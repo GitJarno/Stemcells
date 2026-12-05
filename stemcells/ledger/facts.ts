@@ -50,6 +50,16 @@ export interface Proven {
   readonly by: ShownBy;
 }
 
+/**
+ * A run that landed was judged and not shown: on its Cell's word alone, or short. Kept as
+ * `Proven` is, and only for a run that worked on what it was judged by, so a Cell that only
+ * answered breaks no row of landings shown. A run may have both: shown later, it is shown.
+ */
+export interface Unproven {
+  readonly runId: string;
+  readonly verdict: "claimed" | "short";
+}
+
 export interface FactData {
   readonly born: Born;
   readonly landed: Landed;
@@ -57,6 +67,7 @@ export interface FactData {
   readonly settled: Readonly<Record<string, never>>;
   readonly merged: Merged;
   readonly proven: Proven;
+  readonly unproven: Unproven;
 }
 
 export type FactKind = keyof FactData;

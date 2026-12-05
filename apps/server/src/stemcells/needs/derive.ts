@@ -375,6 +375,8 @@ export interface NeedDetail {
   readonly inFlight?: InFlight | null;
   /** What the run's records say; null when they couldn't be read. */
   readonly facts?: RunFacts | null;
+  /** The run worked on what a pull request shows (`actedOf`); false when unread. */
+  readonly acted?: boolean;
 }
 
 /** The card's data: the signal, the detail read for it, its number, and what stands beside it. */

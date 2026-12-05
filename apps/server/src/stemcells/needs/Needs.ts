@@ -15,7 +15,7 @@ import * as UpstreamAsks from "../upstream/asks.ts";
 import * as UpstreamNeeds from "../upstream/needs.ts";
 import { leadOf } from "./brief.ts";
 import { stopOf, type Stop } from "../../../../../stemcells/closeOut/closeOut.ts";
-import { briefOf, factsOf, type Brief } from "./evidence.ts";
+import { actedOf, briefOf, factsOf, type Brief } from "./evidence.ts";
 import {
   needOf,
   signalsOf,
@@ -98,7 +98,7 @@ const UNKEPT: SkipsFile = { load: Effect.succeed([]), save: () => Effect.void };
 export const make = Effect.fn("Needs.make")(function* (
   source: UpstreamNeeds.NeedsSource,
   skipsFile: SkipsFile = UNKEPT,
-  /** Where each list's judged landings go: the ledger keeps the shown ones. */
+  /** Where each list's judged landings go: the ledger keeps those that count (`judgementOf`). */
   prove: (judged: ReadonlyArray<Judged>) => Effect.Effect<void> = () => Effect.void,
 ) {
   const latest = yield* SubscriptionRef.make<NeedsList | null>(null);
@@ -137,15 +137,17 @@ export const make = Effect.fn("Needs.make")(function* (
             : signal.kind === "stuck"
               ? Effect.map(source.inFlight(shell.id, runId), (inFlight) => ({ inFlight }))
               : Effect.succeed({});
-    const facts =
-      runId === ""
-        ? Effect.succeed(null)
-        : Effect.map(source.records(shell.id, runId), (records) =>
-            records === null ? null : factsOf(records),
-          );
-    return Effect.zipWith(read, facts, (detail, facts): NeedDetail => ({ ...detail, facts }), {
-      concurrent: true,
-    }).pipe(
+    const records = runId === "" ? Effect.succeed(null) : source.records(shell.id, runId);
+    return Effect.zipWith(
+      read,
+      records,
+      (detail, records): NeedDetail => ({
+        ...detail,
+        facts: records === null ? null : factsOf(records),
+        acted: records !== null && actedOf(records),
+      }),
+      { concurrent: true },
+    ).pipe(
       Effect.tap((detail) =>
         Effect.sync(() => {
           // A report's verdict is kept like any read: the key changes with the next run.
@@ -210,8 +212,10 @@ export const make = Effect.fn("Needs.make")(function* (
       else later.push({ ...need, until: DateTime.formatIso(DateTime.makeUnsafe(signal.later)) });
     }
     const stops = new Map<string, Stop>();
+    const acted = new Set<string>();
     for (const { signal, detail } of read) {
       if (detail.stop != null) stops.set(signal.shell.id, detail.stop);
+      if (detail.acted === true) acted.add(signal.shell.id);
     }
     settles = settles.filter((settle) => now - settle.at < SETTLES_KEPT_MS);
     // A Cell with an ask is the person's to answer first, whatever else stopped it.
@@ -228,7 +232,7 @@ export const make = Effect.fn("Needs.make")(function* (
       })),
     };
     // Before the list is compared: a landing whose proof wasn't kept yet is handed in again.
-    yield* prove(judgedOf(list.cells, shells));
+    yield* prove(judgedOf(list.cells, shells, acted));
     if (sent !== null && Equal.equals(list, sent)) return;
     sent = list;
     yield* SubscriptionRef.set(latest, list);

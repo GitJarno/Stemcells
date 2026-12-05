@@ -14,7 +14,7 @@ import type { SqlError } from "effect/sql/SqlError";
 
 import type { Fact, LedgerPage } from "../../../../../stemcells/ledger/facts.ts";
 import * as UpstreamLedger from "../upstream/ledger.ts";
-import { factsOf, landedOf, provenOf, type Judged } from "./facts.ts";
+import { factsOf, judgementOf, landedOf, type Judged } from "./facts.ts";
 import { makeStore } from "./store.ts";
 
 export class LedgerReadError extends Schema.TaggedError<LedgerReadError>()("LedgerReadError", {
@@ -52,8 +52,8 @@ export class Ledger extends Context.Service<
     /** Done once every chat from before the ledger has been read into it. */
     readonly backfilled: Effect.Effect<void>;
     /**
-     * The landings the needs list judged: a shown one is kept (`provenOf`), once, if its chat
-     * is a Cell's. Never waits on the ledger's file.
+     * The landings the needs list judged: one that counts is kept (`judgementOf`), once, if its
+     * chat is a Cell's. Never waits on the ledger's file.
      */
     readonly prove: (judged: ReadonlyArray<Judged>) => Effect.Effect<void>;
   }
@@ -418,7 +418,7 @@ export const make = Effect.fn("Ledger.make")(function* (source: UpstreamLedger.L
   const proofs = yield* Queue.unbounded<Fact>();
 
   const prove = Effect.fn("Ledger.prove")(function* (judged: ReadonlyArray<Judged>) {
-    const fresh = judged.flatMap(provenOf).filter((fact) => !offered.has(fact.key));
+    const fresh = judged.flatMap(judgementOf).filter((fact) => !offered.has(fact.key));
     for (const fact of fresh) offered.add(fact.key);
     if (fresh.length > 0) yield* Queue.offerAll(proofs, fresh);
   });
