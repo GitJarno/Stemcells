@@ -88,8 +88,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* A picture the composer holds can be drawn on: its word ends the line. */
-[data-stemcells-media-draw] {
+/* What the viewer can do with the item ends the line, a word each: draw on a picture the
+   composer holds, add a message's picture or video to the draft. */
+:is([data-stemcells-media-draw], [data-stemcells-media-attach]) {
   flex: none;
   padding: 0 var(--sc-space-md);
   border: 1px solid var(--sc-hairline);
@@ -103,8 +104,14 @@
 /* The caption is unseen while the picture is zoomed, and lies under it. */
 [data-stemcells-media-figure][data-zoomed]
   ~ [data-stemcells-media-caption]
-  [data-stemcells-media-draw] {
+  :is([data-stemcells-media-draw], [data-stemcells-media-attach]) {
   pointer-events: none;
+}
+
+/* Reading the file: the word stays, quieter, until the draft has it. */
+[data-stemcells-media-attach][aria-disabled] {
+  opacity: var(--sc-absent);
+  cursor: progress;
 }
 
 /* Close is for the keyboard and screen readers: unseen until focus reaches it. Drawing's
@@ -127,13 +134,18 @@
   pointer-events: none;
 }
 
-:is([data-stemcells-media-draw], [data-stemcells-draw-cancel]):hover {
+:is(
+  [data-stemcells-media-draw],
+  [data-stemcells-media-attach]:not([aria-disabled]),
+  [data-stemcells-draw-cancel]
+):hover {
   color: #fff;
 }
 
 :is(
   [data-stemcells-media-close],
   [data-stemcells-media-draw],
+  [data-stemcells-media-attach],
   [data-stemcells-draw-cancel]
 ):focus-visible {
   outline: 2px solid var(--ring, currentColor);

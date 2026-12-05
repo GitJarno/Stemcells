@@ -25,11 +25,13 @@ import { pressedMedia } from "./thumbnails";
  */
 export function ChatMediaViewerHost(props: {
   readonly threadKey: string;
+  /** Adds to the chat's draft; offered, as upstream's is, only on what a message's thumbnail opened. */
   readonly onAttachFile?: AttachPreviewFile | undefined;
 }) {
   const { threadKey } = props;
   const place = useChatPlace(threadKey);
-  const preview = useOpenedMedia(threadKey);
+  const opened = useOpenedMedia(threadKey);
+  const preview = opened?.preview;
   const ownsWindowInput = useOwnsChatWindowInput();
   const anchorRef = useRef<HTMLSpanElement>(null);
   // The chat's view: this host sits inside it, beside the timeline and the composer.
@@ -61,6 +63,7 @@ export function ChatMediaViewerHost(props: {
           threadKey={threadKey}
           scope={scope}
           ownsWindowInput={ownsWindowInput}
+          onAttachFile={opened?.fromTimeline ? props.onAttachFile : undefined}
           onClosed={() => closeOpenedMedia(threadKey)}
         />
       ) : null}
@@ -75,6 +78,7 @@ function OpenedMedia(props: {
   threadKey: string;
   scope: Element | null;
   ownsWindowInput: boolean;
+  onAttachFile: AttachPreviewFile | undefined;
   onClosed: () => void;
 }) {
   // Read as the click lands, before the dialog takes focus.
@@ -118,6 +122,7 @@ function OpenedMedia(props: {
       scope={props.scope}
       source={opened.source}
       opener={opened.opener}
+      onAttachFile={props.onAttachFile}
       onClosed={props.onClosed}
     />
   );
