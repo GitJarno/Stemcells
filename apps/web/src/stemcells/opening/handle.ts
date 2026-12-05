@@ -11,6 +11,11 @@ function holdOpening(name: string, within?: number): () => void {
   return opening()?.hold(name, within) ?? (() => {});
 }
 
+/** Whether the word still stands over the app: what shows now comes with the first screen. */
+export function openingStands(): boolean {
+  return opening() !== undefined;
+}
+
 /** A ref: the element is a wordmark the word can land on while it is mounted. */
 export function landOpening(element: Element | null): (() => void) | undefined {
   return element === null ? undefined : opening()?.land(element);

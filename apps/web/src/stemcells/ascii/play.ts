@@ -246,7 +246,8 @@ export function play(setup: PageSetup, host: Host) {
     moving = false;
     finger = null;
   };
-  arrive();
+  if (setup.whole) rest(bodies);
+  else arrive();
   draw();
   run();
 
