@@ -6,6 +6,7 @@
  */
 import * as DateTime from "effect/DateTime";
 
+import type { Judged } from "../ledger/facts.ts";
 import { backgroundWorkHolds, isSnoozed, type Shell } from "../upstream/needs.ts";
 import type { Stop } from "../../../../../stemcells/closeOut/closeOut.ts";
 import { ACTIVE_RUN, askiThreadOf, type Need } from "./derive.ts";
@@ -95,4 +96,31 @@ export function standingsOf(
     ];
   });
   return standings.toSorted((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/** Each done Cell whose latest run landed, and how that landing was judged: what the ledger keeps a proof of. */
+export function judgedOf(
+  cells: ReadonlyArray<CellStanding>,
+  shells: ReadonlyMap<string, Shell>,
+): Judged[] {
+  return cells.flatMap((cell): Judged[] => {
+    const shell = shells.get(cell.threadId);
+    const runId = shell?.latestRunId ?? null;
+    const landedAt = shell?.latestRunCompletedAt ?? null;
+    if (
+      cell.landing === null ||
+      shell?.status !== "completed" ||
+      runId === null ||
+      landedAt == null
+    )
+      return [];
+    return [
+      {
+        threadId: cell.threadId,
+        runId,
+        landedAt: DateTime.formatIso(landedAt),
+        landing: cell.landing,
+      },
+    ];
+  });
 }

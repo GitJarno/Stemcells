@@ -43,6 +43,13 @@ const NAMES: Readonly<Record<string, string>> = {
   "quiet-5": "Five without a word",
   "quiet-15": "Fifteen without a word",
   "quiet-30": "Thirty without a word",
+  "proven-10": "Ten shown",
+  "proven-100": "A hundred shown",
+  "proven-1000": "A thousand shown",
+  "proven-5000": "Five thousand shown",
+  "sure-5": "Five shown in a row",
+  "sure-15": "Fifteen shown in a row",
+  "sure-30": "Thirty shown in a row",
   "straight-1": "Straight through",
   "quick-1": "Short hop",
   "crew-3": "Three in flight",
@@ -90,6 +97,10 @@ export function featTakes(feat: Feat): string {
       return "A landing between midnight and five.";
     case "quiet":
       return `${n} landings in a row with Done, and nothing asked.`;
+    case "proven":
+      return `${n} landings shown: a check passed, or a pull request merged or passed its checks.`;
+    case "sure":
+      return `${n} landings in a row with Done, each one shown.`;
     case "drivers":
       return `Cells born on ${n} providers.`;
     case "quick":
@@ -151,6 +162,13 @@ const REWARDS: Readonly<Record<string, string>> = {
   "piece:wizard": "The wizard hat",
   "piece:propeller": "The propeller cap",
   "piece:antennae": "The antennae",
+  "piece:magnifier": "The magnifying glass",
+  "piece:deerstalker": "The deerstalker",
+  "piece:monocle": "The monocle",
+  "piece:wig": "The judge's wig",
+  "piece:star": "The star badge",
+  "piece:frog": "The frog hat",
+  "piece:chain": "The chain of office",
   "act:bow": "The bow",
   "act:flip": "The flip",
   "act:robot": "The robot",
@@ -210,6 +228,8 @@ const LADDERS: Readonly<Partial<Record<Measure, string>>> = {
   settled: "Settled",
   alone: "Longest run alone",
   quiet: "Without a word",
+  proven: "Shown landings",
+  sure: "Shown in a row",
   straight: "Straight through",
   quick: "Short hop",
   crew: "In flight at once",

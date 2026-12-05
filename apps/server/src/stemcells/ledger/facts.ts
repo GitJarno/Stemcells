@@ -1,14 +1,15 @@
-// The one deriver: every fact that is true of a chat now, read from upstream's records of it,
-// its own facts (`factsOf`) and each of its runs' (`landedOf`), since a long chat's runs are
-// read a page at a time. The live tap and the backfill both run it, and the ledger keeps
-// whatever it hasn't yet (`Ledger.ts`). It decides; it reads and writes nothing.
+// The one deriver: every fact true of a chat now, from upstream's records of it (`factsOf`) and
+// of each run (`landedOf`, a page at a time), run by the live tap and the backfill alike; a
+// landing shown (`provenOf`) is told from the needs list's judgement as it is made. It decides;
+// it reads and writes nothing (`Ledger.ts` keeps what is new).
 
 import * as DateTime from "effect/DateTime";
 
 import { aloneIn } from "../../../../../stemcells/ledger/alone.ts";
-import type { Fact } from "../../../../../stemcells/ledger/facts.ts";
+import type { Fact, ShownBy } from "../../../../../stemcells/ledger/facts.ts";
 import { cellNameOf } from "../../../../../stemcells/words/cellNames.ts";
 import { readCloseOut } from "../../../../../stemcells/closeOut/closeOut.ts";
+import type { Landing, Proof } from "../needs/verdict.ts";
 import type { LedgerRun, LedgerThread } from "../upstream/ledger.ts";
 
 /** An ISO time as upstream writes its own; null when the words aren't a time. */
@@ -85,6 +86,48 @@ export function landedOf(run: LedgerRun): Fact[] {
         asks: run.requests.length,
         closeOut: run.reply === null ? null : (readCloseOut(run.reply).closeOut?.kind ?? null),
       },
+    },
+  ];
+}
+
+/** A Cell standing done, and how the needs list judged the landing of its latest run. */
+export interface Judged {
+  readonly threadId: string;
+  readonly runId: string;
+  /** When the run landed, as an ISO time. */
+  readonly landedAt: string;
+  readonly landing: Landing;
+}
+
+/** What each proof says showed a landing; null for one that shows nothing. */
+const SHOWN_BY: Readonly<Record<Proof, ShownBy | null>> = {
+  "pr-merged": "pr-merged",
+  "pr-checks-passing": "pr-checks-passing",
+  "checks-clean": "checks-clean",
+  stopped: null,
+  "rolled-back": null,
+  failed: null,
+  "pr-checks-failing": null,
+  "check-failed": null,
+  left: null,
+  word: null,
+};
+
+/**
+ * The fact of a landing shown, when the needs list judged it so. A landing judged short or on
+ * its word alone now may yet be shown (its pull request merges), and is then; one shown stays
+ * shown, as every fact does.
+ */
+export function provenOf(judged: Judged): Fact[] {
+  const by = judged.landing.verdict === "shown" ? SHOWN_BY[judged.landing.proof] : null;
+  if (by === null) return [];
+  return [
+    {
+      key: `proven:${judged.runId}`,
+      kind: "proven",
+      threadId: judged.threadId,
+      at: judged.landedAt,
+      data: { runId: judged.runId, by },
     },
   ];
 }

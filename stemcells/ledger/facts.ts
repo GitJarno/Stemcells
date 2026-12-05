@@ -36,12 +36,27 @@ export interface Merged {
   readonly number: number;
 }
 
+/** What showed a landing: its pull request merged or passing its checks, or the checks its run ran ending clean. */
+export type ShownBy = "pr-merged" | "pr-checks-passing" | "checks-clean";
+
+/**
+ * A run that landed was shown by a fact, as the needs list judged it while the Cell stood done
+ * (`apps/server/src/stemcells/needs/verdict.ts`); at the landing's own time. Kept from the
+ * moment it is judged on: the judgement reads the pull request's state of that moment, which
+ * upstream doesn't keep, so no landing from before is read into it.
+ */
+export interface Proven {
+  readonly runId: string;
+  readonly by: ShownBy;
+}
+
 export interface FactData {
   readonly born: Born;
   readonly landed: Landed;
   /** It was settled, by the person or by upstream's own rules. */
   readonly settled: Readonly<Record<string, never>>;
   readonly merged: Merged;
+  readonly proven: Proven;
 }
 
 export type FactKind = keyof FactData;
