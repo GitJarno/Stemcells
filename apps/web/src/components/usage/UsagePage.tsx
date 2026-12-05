@@ -1,3 +1,4 @@
+import * as Stemcells from "../../stemcells/devices/usagePage";
 import { ChatGptUsageButton } from "../settings/ChatGptUsageButton";
 import { usesChatGptSharing } from "@t3tools/shared/usageLimits";
 import { RefreshIcon } from "~/components/ui/refresh-icon";
@@ -316,6 +317,7 @@ export function UsagePage() {
 
   const refreshWindow = () => {
     if (refreshingRef.current) return;
+    if (metric === "devices") return Stemcells.refreshDevices();
 
     if (showingLimits) {
       refreshingRef.current = true;
@@ -543,6 +545,8 @@ export function UsagePage() {
                     ? gt`Select an environment to see limits.`
                     : gt`Select an environment to see usage.`}
               </p>
+            ) : metric === "devices" ? (
+              <Stemcells.UsageDevices days={windowDays} />
             ) : showingLimits ? (
               <UsageLimitsSection
                 selectedEnvironmentIds={selectedEnvironmentIds}

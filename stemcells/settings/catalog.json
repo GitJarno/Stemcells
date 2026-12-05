@@ -1107,6 +1107,11 @@
       "page": "/settings/keybindings"
     },
     {
+      "id": "keybinding-usage.devices",
+      "title": "Usage: Devices",
+      "page": "/settings/keybindings"
+    },
+    {
       "id": "keybinding-usage.limits",
       "title": "Usage: Limits",
       "page": "/settings/keybindings"

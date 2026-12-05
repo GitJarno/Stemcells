@@ -11,6 +11,7 @@ export {
 } from "../../components/ui/sidebar";
 export { Tooltip, TooltipPopup, TooltipTrigger } from "../../components/ui/tooltip";
 export { MiddleTruncate } from "../../components/ui/middle-truncate";
+export { Skeleton } from "../../components/ui/skeleton";
 export { Popover, PopoverPopup, PopoverTrigger } from "../../components/ui/popover";
 export {
   PreviewCard,

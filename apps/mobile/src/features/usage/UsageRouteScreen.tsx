@@ -61,12 +61,14 @@ import { UsageLimitsSection } from "./UsageLimitsPooled";
 import type { UsageChartMetric } from "./usageChartData";
 import { PROVIDER_LABEL, useProviderColors, useUsageMixColors } from "./usageProviders";
 import { useCollectionTrophy } from "../../stemcells/collection/trophy";
+import * as StemcellsDevices from "../../stemcells/devices/UsageDevices";
 
-type UsageView = UsageChartMetric | "limits";
+type UsageView = UsageChartMetric | "limits" | "devices";
 const VIEW_OPTIONS = [
   { value: "cost", label: msg({ context: "usage view tab" })`Cost` },
   { value: "tokens", label: msg({ context: "usage view tab" })`Tokens` },
   { value: "limits", label: msg({ context: "usage view tab, subscription limits" })`Limits` },
+  { value: "devices", label: msg({ context: "usage view tab" })`Devices` },
 ] as const satisfies readonly { value: UsageView; label: string | Msg }[];
 
 const WINDOW_OPTIONS = [
@@ -201,6 +203,7 @@ function UsageScreen(props: {
   };
   const refreshWindow = () => {
     if (refreshingRef.current) return;
+    if (view === "devices") return StemcellsDevices.refreshDevices();
     const nextWindow = makeWindow(windowDays, undefined, isPast24Hours ? "hour" : "day");
     if (
       nextWindow.sinceDay !== window.sinceDay ||
@@ -321,6 +324,13 @@ function UsageScreen(props: {
             >
               {accessPrompts.length > 0 ? (
                 <UsageAccessCard prompts={accessPrompts} />
+              ) : view === "devices" ? (
+                <StemcellsDevices.UsageDevices
+                  days={windowDays}
+                  onDays={selectWindow}
+                  periods={wide ? null : windowOptions}
+                  environmentIds={selectedEnvironmentIds}
+                />
               ) : showingLimits ? (
                 <UsageLimitsSection
                   now={limits.now}
