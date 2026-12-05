@@ -9,6 +9,7 @@ import { aloneIn } from "../../../../../stemcells/ledger/alone.ts";
 import type { Fact, ShownBy } from "../../../../../stemcells/ledger/facts.ts";
 import { cellNameOf } from "../../../../../stemcells/words/cellNames.ts";
 import { readCloseOut } from "../../../../../stemcells/closeOut/closeOut.ts";
+import type { Acted } from "../needs/evidence.ts";
 import type { Landing, Proof } from "../needs/verdict.ts";
 import type { LedgerRun, LedgerThread } from "../upstream/ledger.ts";
 
@@ -97,8 +98,8 @@ export interface Judged {
   /** When the run landed, as an ISO time. */
   readonly landedAt: string;
   readonly landing: Landing;
-  /** The run worked on what a pull request shows: changed files, or pushed, opened or merged one. */
-  readonly acted: boolean;
+  /** What the run did toward a pull request (`actedOf`). */
+  readonly acted: Acted;
   /** Its pull request's checks still run: a landing not shown yet may be once they end. */
   readonly pending: boolean;
 }
@@ -118,7 +119,7 @@ const SHOWN_BY: Readonly<Record<Proof, ShownBy | null>> = {
 };
 
 /**
- * How a run that worked on its pull request was judged; a run that only answered counts neither
+ * How a run that worked toward its pull request was judged; a run that only answered counts neither
  * way, though its own clean checks still show it. Not shown now, it may be once its pull request
  * merges (shown wins); one whose checks still run waits to be judged.
  */
@@ -126,11 +127,12 @@ export function judgementOf(judged: Judged): Fact[] {
   const { threadId, runId, landedAt: at, landing } = judged;
   if (landing.verdict === "shown") {
     const by = SHOWN_BY[landing.proof];
-    return by === null || (!judged.acted && by !== "checks-clean")
+    // A pull request shows only the run that handed its work over: edits never pushed aren't in it.
+    return by === null || (judged.acted !== "handed" && by !== "checks-clean")
       ? []
       : [{ key: `proven:${runId}`, kind: "proven", threadId, at, data: { runId, by } }];
   }
-  if (!judged.acted || judged.pending) return [];
+  if (judged.acted === "answered" || judged.pending) return [];
   return [
     {
       key: `unproven:${runId}`,

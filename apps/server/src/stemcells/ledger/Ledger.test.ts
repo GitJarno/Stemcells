@@ -354,7 +354,7 @@ it.layer(NodeServices.layer)("the ledger", (it) => {
         runId,
         landedAt: at(12),
         landing: { verdict: "shown", proof: "pr-merged" },
-        acted: true,
+        acted: "handed",
         pending: false,
       });
       const proven = (threadId: string) =>

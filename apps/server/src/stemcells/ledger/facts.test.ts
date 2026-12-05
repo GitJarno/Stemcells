@@ -141,7 +141,11 @@ describe("the facts true of a chat", () => {
 });
 
 describe("a landing judged", () => {
-  const judged = (landing: ReturnType<typeof landingOf>, acted = true, pending = false) =>
+  const judged = (
+    landing: ReturnType<typeof landingOf>,
+    acted: "answered" | "worked" | "handed" = "handed",
+    pending = false,
+  ) =>
     judgementOf({
       threadId: "thread-pip",
       runId: "run-1",
@@ -191,10 +195,15 @@ describe("a landing judged", () => {
   });
 
   it("shows no run by a pull request it didn't work on, though its own checks still do", () => {
+    // Edits made after the Cell's pull request merged, never pushed, aren't in it.
+    expect(judged(landingOf("completed", pullRequest("merged", null)), "worked")).toEqual([]);
+    expect(judged(landingOf("completed", pullRequest("open", "passing")), "worked")).toEqual([]);
     // A question answered after the Cell's pull request merged changed nothing and pushed nothing.
-    expect(judged(landingOf("completed", pullRequest("merged", null)), false)).toEqual([]);
-    expect(judged(landingOf("completed", pullRequest("open", "passing")), false)).toEqual([]);
-    expect(judged(landingOf("completed", { ...checks(true), pullRequest: null }), false)).toEqual([
+    expect(judged(landingOf("completed", pullRequest("merged", null)), "answered")).toEqual([]);
+    expect(judged(landingOf("completed", pullRequest("open", "passing")), "answered")).toEqual([]);
+    expect(
+      judged(landingOf("completed", { ...checks(true), pullRequest: null }), "answered"),
+    ).toEqual([
       {
         key: "proven:run-1",
         kind: "proven",
@@ -221,17 +230,22 @@ describe("a landing judged", () => {
     expect(judged(landingOf("completed", pullRequest("open", "failing")))).toMatchObject([
       { kind: "unproven", data: { verdict: "short" } },
     ]);
+    expect(judged(landingOf("completed", null), "worked")).toMatchObject([
+      { kind: "unproven", data: { verdict: "claimed" } },
+    ]);
     expect(
       judged(landingOf("completed", { ...checks(true), pullRequest: null }, true)),
     ).toMatchObject([{ kind: "unproven", data: { verdict: "short" } }]);
   });
 
   it("keeps nothing of a run that only answered, or whose pull request's checks still run", () => {
-    expect(judged(landingOf("completed", null), false)).toEqual([]);
-    expect(judged(landingOf("completed", { ...checks(false), pullRequest: null }), false)).toEqual(
+    expect(judged(landingOf("completed", null), "answered")).toEqual([]);
+    expect(
+      judged(landingOf("completed", { ...checks(false), pullRequest: null }), "answered"),
+    ).toEqual([]);
+    expect(judged(landingOf("completed", pullRequest("open", "failing")), "answered")).toEqual([]);
+    expect(judged(landingOf("completed", pullRequest("open", "pending")), "handed", true)).toEqual(
       [],
     );
-    expect(judged(landingOf("completed", pullRequest("open", "failing")), false)).toEqual([]);
-    expect(judged(landingOf("completed", pullRequest("open", "pending")), true, true)).toEqual([]);
   });
 });

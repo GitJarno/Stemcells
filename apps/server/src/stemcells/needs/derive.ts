@@ -21,7 +21,7 @@ import {
   type Shell,
 } from "../upstream/needs.ts";
 import type { Stop } from "../../../../../stemcells/closeOut/closeOut.ts";
-import type { Brief, RunFacts } from "./evidence.ts";
+import type { Acted, Brief, RunFacts } from "./evidence.ts";
 import type { Cue, PreRead } from "../../../../../stemcells/closeOut/preread.ts";
 
 /**
@@ -375,8 +375,8 @@ export interface NeedDetail {
   readonly inFlight?: InFlight | null;
   /** What the run's records say; null when they couldn't be read. */
   readonly facts?: RunFacts | null;
-  /** The run worked on what a pull request shows (`actedOf`); false when unread. */
-  readonly acted?: boolean;
+  /** What the run did toward a pull request (`actedOf`); absent when unread. */
+  readonly acted?: Acted;
 }
 
 /** The card's data: the signal, the detail read for it, its number, and what stands beside it. */

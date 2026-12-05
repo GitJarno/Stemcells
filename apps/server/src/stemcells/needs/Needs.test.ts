@@ -473,7 +473,7 @@ it.effect("hands each done Cell's judged landing to the ledger, with the run it 
         runId: "run-1",
         landedAt: DateTime.formatIso(at(-10 * MINUTE)),
         landing: { verdict: "shown", proof: "checks-clean" },
-        acted: false,
+        acted: "answered",
         pending: false,
       });
       // On its word alone, and worked on nothing: handed in, and the ledger keeps nothing of it.
