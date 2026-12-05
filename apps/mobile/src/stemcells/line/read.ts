@@ -11,8 +11,11 @@ export type Reading =
   | { readonly state: "read"; readonly list: NeedsList }
   /** Not a Stemcells server, or reached through T3's relay. */
   | { readonly state: "none" }
-  /** Out of reach just now; what it said last, if anything, stands. */
-  | { readonly state: "unreachable"; readonly list: NeedsList | null };
+  /**
+   * Out of reach just now; what it said last, if anything, stands. `kept` while that is only what
+   * it said before this launch: it hasn't been asked yet.
+   */
+  | { readonly state: "unreachable"; readonly list: NeedsList | null; readonly kept?: true };
 
 const PATH = "/api/stemcells/needs";
 /** A machine asleep behind its tailnet can hold a request open; the next reason to read tries again. */

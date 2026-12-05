@@ -48,25 +48,62 @@ export function revealAt(progress: number): { readonly word: number; readonly ce
 }
 
 /**
- * The choreography, in milliseconds. The reveal is Move's curve (`stemcells/docs/motion.md`); the
- * flight is a critically damped spring from rest (within 2% of `1 - (1 + 7t)e^(-7t)`), starting
- * gently and settling long into its slot, but ending on a known frame for the hand-off.
+ * The choreography, in milliseconds. Every frame moves: "cells" slides out (a Move,
+ * `stemcells/docs/motion.md`), and the moment it has and the first screen is ready, the app
+ * blooms out of the word's middle while the word flies into the header's wordmark, one gesture
+ * on one Move curve that ends as the word lands.
  */
 export const OPENING_MOTION = {
   /** "cells" slides out and the pair re-centres. */
-  reveal: 420,
+  reveal: 300,
   revealCurve: [0, 0, 0.58, 1],
-  /** The whole word stands at least this long before it flies, so it reads. */
-  rest: 160,
-  /** From the start: the word flies by then, whatever the first screen still waits for. */
+  /**
+   * From the first frame (on the Mac, from the app's mount): the word goes by then, whatever the
+   * first screen still waits for, so a layout that never settles can't keep the app closed.
+   */
   cap: 1500,
-  /** Into the header, the content fading in under it. */
-  flight: 480,
-  flightCurve: [0.2, 0.05, 0.1, 1],
+  /**
+   * The first screen is the last one kept, so it never waits on the network: only a first launch,
+   * with nothing kept, waits for a machine's Cells, at most this long from the first frame.
+   */
+  network: 800,
+  /** The bloom and the flight together: the app opens out of the word as it flies. */
+  bloom: 450,
+  bloomCurve: [0, 0, 0.58, 1],
   /** Reduce Motion: the ground and the word fade out over the first screen (Enter). */
   fade: 200,
   fadeCurve: [0, 0, 0.58, 1],
 } as const;
+
+/** How soft the bloom's edge is once open, in points (CSS pixels on the Mac). */
+export const BLOOM_FEATHER = 48;
+
+/** How far each sheet reaches into the disc's ground, in points, so their edges never part. */
+export const BLOOM_SEAM = 1;
+
+/**
+ * The bloom from `middle`: a disc of ground, `radius` at full size and clear out to `clear` of it,
+ * scaled by progress, and four sheets of ground `edgeAt(progress)` from the middle past its sides.
+ * At 0 the sheets meet over the middle; at 1 the clear middle reaches the window's farthest corner.
+ */
+export function bloomOf(
+  window: { readonly width: number; readonly height: number },
+  middle: { readonly x: number; readonly y: number },
+) {
+  const reach = Math.max(
+    Math.hypot(middle.x, middle.y),
+    Math.hypot(window.width - middle.x, middle.y),
+    Math.hypot(middle.x, window.height - middle.y),
+    Math.hypot(window.width - middle.x, window.height - middle.y),
+  );
+  const radius = Math.ceil(reach + BLOOM_FEATHER);
+  return {
+    radius,
+    clear: reach / radius,
+    /** A sheet's inner edge from the middle: a point inside the disc's square, so no seam shows. */
+    edgeAt: (progress: number) => radius * progress - BLOOM_SEAM,
+  };
+}
 
 /** The phone's launch screen: its image's side, in points, a square with "stem" at its middle. */
 export const LAUNCH_SIDE = 120;

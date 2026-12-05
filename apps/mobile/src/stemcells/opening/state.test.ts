@@ -8,8 +8,8 @@ const window = { width: 400, height: 800 };
 describe("the opening's word", () => {
   it("stands while anything holds it, and a release counts once", () => {
     const opening = createOpening();
-    const rows = opening.hold();
-    const cells = opening.hold();
+    const rows = opening.hold("rows");
+    const cells = opening.hold("cells");
     rows();
     rows();
     expect(opening.complete()).toBe(false);
@@ -20,7 +20,7 @@ describe("the opening's word", () => {
   it("is held by nothing once it has flown", () => {
     const opening = createOpening();
     opening.fly();
-    opening.hold();
+    opening.hold("late");
     expect(opening.complete()).toBe(true);
     expect(opening.phase()).toBe("flying");
   });

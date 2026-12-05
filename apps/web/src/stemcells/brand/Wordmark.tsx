@@ -1,4 +1,5 @@
 import { WORDMARK, WORDMARK_VIEW_BOX } from "../../../../../stemcells/brand/mark.ts";
+import { OPENING_MOTION } from "../../../../../stemcells/brand/opening.ts";
 import { landOpening, useHoldOpening } from "../opening/handle";
 import { useAllEnvironmentShellsBootstrapped } from "../upstream/opening";
 
@@ -8,7 +9,8 @@ import { useAllEnvironmentShellsBootstrapped } from "../upstream/opening";
 
 /** The sidebar's top-left, where the opening's word lands once the sidebar has its rows. */
 export function SidebarWordmark() {
-  useHoldOpening(!useAllEnvironmentShellsBootstrapped());
+  // Each saved machine's Cells, kept or sent: only a machine with none kept waits, and not long.
+  useHoldOpening("shells", !useAllEnvironmentShellsBootstrapped(), OPENING_MOTION.network);
   return (
     <svg
       aria-hidden

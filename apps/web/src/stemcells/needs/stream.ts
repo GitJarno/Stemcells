@@ -69,7 +69,50 @@ export function readEvents(buffer: string): {
   return { lists: values, rest };
 }
 
-let state: NeedsState = { needs: null, cells: null, live: false };
+/**
+ * The last list, kept between loads: the first screen stands as it last did, never waiting on the
+ * server, and the live list comes in place of it.
+ */
+const KEPT = "stemcells.needs.last";
+const KEEP_AFTER_MS = 1_000;
+
+function stateOf(list: NeedsList, live: boolean): NeedsState {
+  return {
+    needs: list.needs,
+    later: list.later ?? [],
+    cells: list.cells ?? [],
+    settles: list.settles ?? [],
+    conditions: list.conditions ?? [],
+    live,
+  };
+}
+
+/** The list kept from the last load, as not live; none kept, nothing known yet. */
+export function keptNeeds(storage: Pick<Storage, "getItem"> | undefined): NeedsState {
+  try {
+    const list: unknown = JSON.parse(storage?.getItem(KEPT) ?? "null");
+    if (isList(list)) return stateOf(list, false);
+  } catch {
+    // A torn or foreign value: start as if none were kept.
+  }
+  return { needs: null, cells: null, live: false };
+}
+
+let keeping: ReturnType<typeof setTimeout> | undefined;
+let toKeep: NeedsList | null = null;
+function keepSoon(list: NeedsList) {
+  toKeep = list;
+  keeping ??= setTimeout(() => {
+    keeping = undefined;
+    try {
+      globalThis.localStorage?.setItem(KEPT, JSON.stringify(toKeep));
+    } catch {
+      // Storage full or refused: the next load waits for the server, as with none kept.
+    }
+  }, KEEP_AFTER_MS);
+}
+
+let state: NeedsState = keptNeeds(globalThis.localStorage);
 const listeners = new Set<() => void>();
 let stop: AbortController | null = null;
 
@@ -132,14 +175,8 @@ const follow = (signal: AbortSignal) =>
     accept: isList,
     take: (lists) => {
       const newest = lists.at(-1)!;
-      publish({
-        needs: newest.needs,
-        later: newest.later ?? [],
-        cells: newest.cells ?? [],
-        settles: newest.settles ?? [],
-        conditions: newest.conditions ?? [],
-        live: true,
-      });
+      publish(stateOf(newest, true));
+      keepSoon(newest);
     },
     dropped: () => {
       if (state.live) publish({ ...state, live: false });

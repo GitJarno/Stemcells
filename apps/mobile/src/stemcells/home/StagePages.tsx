@@ -21,6 +21,7 @@ import { scheduleOnUI } from "react-native-worklets";
 import { ScreenVeils } from "../edge/ScreenVeils";
 import { useContentTopInset, useDuoBarBottom, useHomeSidebar } from "../upstream/home";
 import { useNativeColumnLayoutMetrics } from "../upstream/launch";
+import { useOpeningPhase } from "../opening/state";
 import { useHoldOpening } from "../opening/useHoldOpening";
 import { useOverSearch } from "../upstream/overSearch";
 import { SKY_AT, skyAtStage } from "../line/kit";
@@ -134,7 +135,7 @@ export function StagePages<Stage extends string>(props: {
   // Until UIKit reports the header's foot the inset is the status bar's alone: the lists would lay
   // out under the header and drop as it came, so the opening holds the first screen for it.
   const columns = useNativeColumnLayoutMetrics();
-  useHoldOpening(Platform.OS === "ios" && columns === null);
+  useHoldOpening("columns", Platform.OS === "ios" && columns === null);
   // The bar's row, under the status bar or the Duo's camera band: the title fades out across it.
   const bar = inset - useSafeAreaInsets().top;
   const { pages, front, glide } = home;
@@ -156,18 +157,20 @@ export function StagePages<Stage extends string>(props: {
     },
     [],
   );
-  // The rest mount once the first has shown, so a switch only ever shows a list.
+  // The rest mount once the first has shown and the opening has landed, so a switch only ever
+  // shows a list and the first screen has the JS thread to itself.
   const [warm, setWarm] = useState(false);
+  const opened = useOpeningPhase() === "gone";
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Follow a stage chosen without a tap (where the home opens) at once; a tap has turned already.
   useLayoutEffect(() => {
     home.show(tab, true);
   }, [home, tab]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Mount the other stages' lists once the first has drawn its first frame.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Mount the other stages' lists once the first has drawn its first frame and the opening has landed.
   useLayoutEffect(() => {
-    if (warm) return;
+    if (warm || !opened) return;
     const frame = requestAnimationFrame(() => setWarm(true));
     return () => cancelAnimationFrame(frame);
-  }, [warm]);
+  }, [warm, opened]);
   return (
     <View className={sidebar ? "flex-1 bg-drawer" : "flex-1 bg-screen"}>
       {home.stages.map((stage, index) => {

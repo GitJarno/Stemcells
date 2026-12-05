@@ -6,7 +6,7 @@ import { opening } from "../../opening/state";
 
 export * from "expo-splash-screen";
 
-const read = opening.hold();
+const read = opening.hold("read");
 
 export function hide(): void {
   opening.mark("read");
