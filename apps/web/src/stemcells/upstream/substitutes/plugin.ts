@@ -78,6 +78,8 @@ export const SUBSTITUTES: Readonly<Record<string, string>> = {
   "apps/web/src/state/npmRelease.ts": "npmRelease.ts",
   // A new chat never starts on Aski's provider instance, nor in its no-project.
   "apps/web/src/lib/chatThreadActions.ts": "chatThreadActions.ts",
+  // A Cell's new chat changes project where it is, written in or not.
+  "apps/web/src/lib/moveDraftToProject.ts": "moveDraftToProject.ts",
   // A send from the new Cell past the last tab waits for its project file's workspace default.
   // The welcome lists Claude Code among the agents, never Aski's instance.
   "apps/web/src/onboarding/welcomePage.logic.ts": "welcomePage.logic.ts",

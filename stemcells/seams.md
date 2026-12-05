@@ -745,8 +745,9 @@ library's dependency (above); the rest are substitutes:
 
 Upstream's chat in no project, in its scratch folder, is a casual chat in
 the words a person reads: a one-off chat with nothing to build in mind.
-Only the words and the offer's look change. It stays upstream's scratch
-chat, a Cell like any other, on the composer's provider and model.
+Only the words, the offer's look and where it opens change. It stays
+upstream's scratch chat, a Cell like any other, on the composer's provider
+and model.
 
 - `stemcells/words/casualChat.ts` holds the words: "Have a casual chat" on
   the button under a new chat's headline and on the hero with no projects,
@@ -772,6 +773,11 @@ chat, a Cell like any other, on the composer's provider and model.
   `setProject`, the path the project list's row takes. Once casual, the
   hero's "No project" opens the project list, the way back, as the Mac's
   picker takes the offer's place.
+- In a Cell's new chat, the offer, like the picker, changes the project of
+  the pane's own draft, written in or not (a substitute of
+  `lib/moveDraftToProject.ts`). Upstream's opens an empty draft's new
+  project in that project's own draft, which a pane's route lands in another
+  tab, leaving the Cell on its old project.
 - The palette builds its action in `CommandPalette.tsx`, a hot file, so a
   substitute of `CommandPalette.logic.ts` renames it on its way through
   `buildRootGroups`, and adds "casual" and "one-off" to what finds it.
