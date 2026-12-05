@@ -28,3 +28,9 @@ it("reads forward at the newest turn, however it got there", () => {
 it("never turns back on a scroll the app made", () => {
   expect(read([1000, 600, 300], false).back).toBe(false);
 });
+
+it("reads forward as a message is sent, wherever the feed stood", () => {
+  const back = read([1000, 500]);
+  expect(back.back).toBe(true);
+  expect(readOn(back, { offset: 500, end: END, touched: true, sending: true }).back).toBe(false);
+});

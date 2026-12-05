@@ -31,6 +31,8 @@ import { feedLag, type FeedScroll, useFeedScroll } from "./feedScroll";
 import { feedDrawn, subscribeFeedScrolls } from "./feedScrollRef";
 import { fieldScroll } from "./fieldScroll";
 import { endLaunch, holdLayer, type Launch, launchesNow, stood, subscribeLaunch } from "./launch";
+import { useFarSendVeil } from "./FarSendVeil";
+import { usePinHold } from "./PinHold";
 import { hideField } from "./probes";
 import { type Clock, FLIGHT_CLOCK, FLIGHT_FROM, forgetTargets, useTargets } from "./targets";
 
@@ -130,6 +132,8 @@ function amend(key: string, change: Partial<Clock>) {
 export function SendFlightLayer(props: { readonly threadKey: string }) {
   const launches = useSyncExternalStore(subscribeLaunch, launchesNow);
   const feed = useFeedScroll(props.threadKey);
+  usePinHold(props.threadKey, feed);
+  useFarSendVeil(props.threadKey, feed);
   const drawn = useSyncExternalStore(subscribeFeedScrolls, () => feedDrawn(props.threadKey));
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Tells the composer this chat draws sends' ghosts while it is on screen.
   useEffect(() => holdLayer(props.threadKey), [props.threadKey]);
