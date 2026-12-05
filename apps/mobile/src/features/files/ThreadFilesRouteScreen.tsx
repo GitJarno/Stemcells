@@ -60,6 +60,7 @@ import {
 } from "../layout/AdaptiveWorkspaceLayout";
 import { useAppearancePreferences } from "../settings/appearance/AppearancePreferencesProvider";
 import { ThreadRouteScreen } from "../threads/ThreadRouteScreen";
+import { useReturnToThread } from "../threads/thread-inspector-navigation";
 import { FilePreviewLoading, FilePreviewNotice } from "./FilePreviewFeedback";
 import { FileMarkdownPreview } from "./FileMarkdownPreview";
 import { FileTreeBrowser } from "./FileTreeBrowser";
@@ -1047,14 +1048,10 @@ export function ThreadFileScreen(props: ThreadFileRouteScreenProps) {
     ].filter((action) => action !== null);
   })();
 
+  const returnToThread = useReturnToThread();
   const handleReturnToThread = () => {
     if (environmentId !== null && threadId !== null) {
-      navigation.dispatch(
-        StackActions.replace("Thread", {
-          environmentId: String(environmentId),
-          threadId: String(threadId),
-        }),
-      );
+      returnToThread({ environmentId: String(environmentId), threadId: String(threadId) });
     }
   };
   const handleBack = () => {
