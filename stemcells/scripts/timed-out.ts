@@ -24,6 +24,9 @@ export function timedOut(output: string): string[] | undefined {
       pending.push(fail[1]!);
       continue;
     }
+    // A whole file's failure ("FAIL  a.test.ts [ a.test.ts ]"): its import or
+    // a top-level hook broke, which no rerun of the others may hide.
+    if (/^\s*FAIL\s/.test(line)) return undefined;
     if (pending.length === 0 || line.trim() === "") continue;
     if (!TIMEOUT.test(line.trim())) return undefined;
     for (const file of pending) files.add(file);

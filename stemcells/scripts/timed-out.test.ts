@@ -23,6 +23,10 @@ TimeoutError: locator.hover: Timeout 1292ms exceeded.
  FAIL  |browser (chromium)| src/stemcells/e.browser.test.tsx > counts
 VitestBrowserElementError: Cannot find element with locator: locator('div').getByRole('button', { name: /Active\\s*5/ })
 `;
+const FILE_FAILED = `⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  |unit| src/stemcells/f.test.ts [ src/stemcells/f.test.ts ]
+Error: module failed to load
+`;
 const ASSERTION = ` FAIL  |unit| src/stemcells/c.test.ts > adds
 AssertionError: expected 1 to be 2 // Object.is equality
 `;
@@ -45,6 +49,8 @@ describe("what a failed run may retry alone", () => {
   it("retries nothing when anything else failed beside them", () => {
     expect(timedOut(`${TEST_TIMEOUT}\n${ASSERTION}`)).toBeUndefined();
     expect(timedOut(`${TEST_TIMEOUT}\n⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯\n`)).toBeUndefined();
+    expect(timedOut(`${FILE_FAILED}\n${TEST_TIMEOUT}`)).toBeUndefined();
+    expect(timedOut(`${TEST_TIMEOUT}\n${FILE_FAILED}`)).toBeUndefined();
   });
 
   it("retries nothing when it can't read a failure", () => {
