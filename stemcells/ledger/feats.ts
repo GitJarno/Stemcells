@@ -42,6 +42,10 @@ export type Measure =
   | "night"
   /** The most landings in a row with Done and nothing asked. */
   | "quiet"
+  /** Landings shown by a fact: a check passed, a pull request merged or passing. */
+  | "proven"
+  /** The most landings with Done in a row that were each shown; a landing with no Done is passed over. */
+  | "sure"
   /** Providers Cells were born on. */
   | "drivers"
   /** Runs that landed with Done inside a minute. */
@@ -72,6 +76,8 @@ const SEGMENT_OF: Readonly<Record<Measure, Segment | null>> = {
   settled: "flight",
   alone: "trust",
   quiet: "trust",
+  proven: "trust",
+  sure: "trust",
   straight: "trust",
   quick: "trust",
   crew: "crew",
@@ -136,6 +142,13 @@ export const FEATS: ReadonlyArray<Feat> = [
   feat("quiet", 5, "common", piece("specs")),
   feat("quiet", 15, "rare", piece("graduate")),
   feat("quiet", 30, "legendary", piece("wizard")),
+  feat("proven", 10, "common", piece("magnifier")),
+  feat("proven", 100, "common", piece("deerstalker")),
+  feat("proven", 1_000, "rare", piece("monocle")),
+  feat("proven", 5_000, "legendary", piece("wig")),
+  feat("sure", 5, "common", piece("star")),
+  feat("sure", 15, "rare", piece("frog")),
+  feat("sure", 30, "legendary", piece("chain")),
   feat("straight", 1, "rare", act("rocket")),
   feat("quick", 1, "common", act("dash")),
   feat("crew", 3, "common", act("juggle")),
@@ -251,9 +264,12 @@ export function featsOf(
   };
 
   const timed: Timed[] = [];
+  /** The runs whose landing was shown: a proof can be kept after the landing it shows. */
+  const shown = new Set<string>();
   for (const fact of facts) {
     const ms = Date.parse(fact.at);
     if (!Number.isNaN(ms)) timed.push({ ms, fact });
+    if (fact.kind === "proven") shown.add(fact.data.runId);
   }
   timed.sort((a, b) => a.ms - b.ms);
 
@@ -263,6 +279,7 @@ export function featsOf(
   const lives = new Map<string, number>();
   const days = new Map<string, number>();
   let quiet = 0;
+  let sure = 0;
   let first: number | null = null;
   const flights: { readonly from: number; readonly to: number; readonly threadId: string }[] = [];
 
@@ -284,6 +301,10 @@ export function featsOf(
         if (clean) tally("alone").raise(aloneMs, at, threadId);
         quiet = clean ? quiet + 1 : 0;
         tally("quiet").raise(quiet, at, threadId);
+        if (closeOut === "done") {
+          sure = shown.has(fact.data.runId) ? sure + 1 : 0;
+          tally("sure").raise(sure, at, threadId);
+        }
         if (closeOut === "done" && ran > 0 && ran < QUICK_MS)
           tally("quick").raise(tally("quick").value + 1, at, threadId);
         const life = (lives.get(threadId) ?? 0) + 1;
@@ -300,6 +321,10 @@ export function featsOf(
       case "settled": {
         settled.add(threadId);
         tally("settled").raise(settled.size, at, threadId);
+        break;
+      }
+      case "proven": {
+        tally("proven").raise(tally("proven").value + 1, at, threadId);
         break;
       }
       case "merged": {

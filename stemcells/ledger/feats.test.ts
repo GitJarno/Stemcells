@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import type { Fact, Landed } from "./facts.ts";
+import type { Fact, Landed, ShownBy } from "./facts.ts";
 import {
   FEATS,
   type FeatState,
@@ -145,6 +145,48 @@ describe("the feats a crew earned, from the ledger's facts", () => {
       landed(9, {}, "fifth"),
     ]);
     expect(states.get("quiet-5")?.earned).toEqual({ at: iso(9), threadId: "fifth" });
+  });
+
+  it("count the landings shown, and the most landings with Done in a row each shown", () => {
+    /** A landing, and the proof of it when `by` names one: kept later, at the landing's time. */
+    const landing = (minutes: number, closeOut: Landed["closeOut"], by: ShownBy | null) => {
+      const fact = landed(minutes, { closeOut });
+      if (fact.kind !== "landed" || by === null) return [fact];
+      const proof: Fact = {
+        key: `proven:${fact.data.runId}`,
+        kind: "proven",
+        threadId: fact.threadId,
+        at: fact.at,
+        data: { runId: fact.data.runId, by },
+      };
+      return [proof, fact];
+    };
+    const facts = [
+      ...landing(0, "done", "pr-merged"),
+      ...landing(1, "done", "checks-clean"),
+      // On its word alone: the row starts again.
+      ...landing(2, "done", null),
+      ...landing(3, "done", "pr-checks-passing"),
+      ...landing(4, "done", "checks-clean"),
+      // No Done: passed over, neither in the row nor breaking it, though it was shown.
+      ...landing(5, "left", "checks-clean"),
+      ...landing(6, null, null),
+      ...landing(7, "done", "checks-clean"),
+      ...landing(8, "done", "pr-merged"),
+    ];
+    const states = feats(facts);
+    expect(states.get("proven-10")).toMatchObject({ have: 7, earned: null });
+    expect(states.get("sure-5")).toMatchObject({ have: 4, earned: null });
+    const fifth = [...facts, ...landing(9, "done", "checks-clean")];
+    expect(feats(fifth).get("sure-5")?.earned).toEqual({ at: iso(9), threadId: "pip" });
+    // Every landing shown counts, with a Done or without.
+    const ten = feats([
+      ...fifth,
+      ...landing(10, null, "pr-merged"),
+      ...landing(11, "left", "checks-clean"),
+    ]);
+    expect(ten.get("proven-10")?.earned).toEqual({ at: iso(11), threadId: "pip" });
+    expect(ten.get("sure-5")).toMatchObject({ have: 5 });
   });
 
   it("read the rest from the facts that show them", () => {

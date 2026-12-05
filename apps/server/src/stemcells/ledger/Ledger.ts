@@ -14,7 +14,7 @@ import type { SqlError } from "effect/sql/SqlError";
 
 import type { Fact, LedgerPage } from "../../../../../stemcells/ledger/facts.ts";
 import * as UpstreamLedger from "../upstream/ledger.ts";
-import { factsOf, landedOf } from "./facts.ts";
+import { factsOf, landedOf, provenOf, type Judged } from "./facts.ts";
 import { makeStore } from "./store.ts";
 
 export class LedgerReadError extends Schema.TaggedError<LedgerReadError>()("LedgerReadError", {
@@ -51,6 +51,11 @@ export class Ledger extends Context.Service<
     readonly page: (query: LedgerQuery) => Effect.Effect<LedgerPage, LedgerReadError>;
     /** Done once every chat from before the ledger has been read into it. */
     readonly backfilled: Effect.Effect<void>;
+    /**
+     * The landings the needs list judged: a shown one is kept (`provenOf`), once, if its chat
+     * is a Cell's. Never waits on the ledger's file.
+     */
+    readonly prove: (judged: ReadonlyArray<Judged>) => Effect.Effect<void>;
   }
 >()("t3/stemcells/ledger/Ledger") {}
 
@@ -103,6 +108,8 @@ export const make = Effect.fn("Ledger.make")(function* (source: UpstreamLedger.L
         return yield* new LedgerReadError({ cause });
       }),
       backfilled: Effect.never,
+      // No file to keep them in: what the needs list judged goes nowhere.
+      prove: Effect.fn("Ledger.prove")(function* (_judged: ReadonlyArray<Judged>) {}),
     });
   }
   const { store } = opened.value;
@@ -406,6 +413,37 @@ export const make = Effect.fn("Ledger.make")(function* (source: UpstreamLedger.L
     yield* Deferred.succeed(backfilled, undefined);
   });
 
+  /** The proofs handed in and not yet kept, by key: each is handed to the file once. */
+  const offered = new Set<string>();
+  const proofs = yield* Queue.unbounded<Fact>();
+
+  const prove = Effect.fn("Ledger.prove")(function* (judged: ReadonlyArray<Judged>) {
+    const fresh = judged.flatMap(provenOf).filter((fact) => !offered.has(fact.key));
+    for (const fact of fresh) offered.add(fact.key);
+    if (fresh.length > 0) yield* Queue.offerAll(proofs, fresh);
+  });
+
+  /**
+   * Keeps the proofs handed in whose chat the ledger holds as born: a Cell's. One whose chat it
+   * doesn't hold (a side chat, or a Cell the tap hasn't read yet) is taken again when handed in
+   * again, as it is with every list the needs list makes.
+   */
+  const proveRound = Effect.gen(function* () {
+    const facts = yield* Queue.takeAll(proofs);
+    yield* Effect.gen(function* () {
+      const born = yield* store.holds(facts.map((fact) => `born:${fact.threadId}`));
+      const cells = facts.filter((fact) => born.has(`born:${fact.threadId}`));
+      yield* keep(cells);
+      for (const fact of facts) if (!born.has(`born:${fact.threadId}`)) offered.delete(fact.key);
+    }).pipe(
+      Effect.onError(() =>
+        Effect.sync(() => {
+          for (const fact of facts) offered.delete(fact.key);
+        }),
+      ),
+    );
+  });
+
   /** Waits to be asked, so no chat is read before the tap knows where it starts. */
   const backfill = Queue.take(backfillWanted).pipe(
     Effect.andThen(backfillPass),
@@ -415,7 +453,7 @@ export const make = Effect.fn("Ledger.make")(function* (source: UpstreamLedger.L
 
   // Each on a loop of its own: a tap that can't read doesn't keep the backfill from finishing,
   // and a read that fails doesn't stop the tap from listening.
-  for (const work of [tap, Effect.forever(drainRound), backfill]) {
+  for (const work of [tap, Effect.forever(drainRound), backfill, Effect.forever(proveRound)]) {
     yield* work.pipe(
       Effect.catchCauseIf(
         (cause) => !Cause.hasInterruptsOnly(cause),
@@ -444,7 +482,7 @@ export const make = Effect.fn("Ledger.make")(function* (source: UpstreamLedger.L
     Effect.mapError((cause) => new LedgerReadError({ cause })),
   );
 
-  return Ledger.of({ page, backfilled: Deferred.await(backfilled) });
+  return Ledger.of({ page, backfilled: Deferred.await(backfilled), prove });
 });
 
 export const layer = Layer.effect(Ledger, Effect.flatMap(UpstreamLedger.makeLedgerSource, make));

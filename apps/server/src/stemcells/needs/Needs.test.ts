@@ -1,5 +1,6 @@
 import { assert, it } from "@effect/vitest";
 import * as Clock from "effect/Clock";
+import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
@@ -17,6 +18,7 @@ import {
   shellFixture,
   threadId,
 } from "../upstream/needs.fixture.ts";
+import type { Judged } from "../ledger/facts.ts";
 import type { RunRecords } from "./evidence.ts";
 import { make, type NeedsList } from "./Needs.ts";
 
@@ -442,4 +444,40 @@ it.effect(
         assert.strictEqual(fake.counts.recordReads, 1);
       }),
     ),
+);
+
+it.effect("hands each done Cell's judged landing to the ledger, with the run it judges", () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      const fake = yield* fakeSource;
+      fake.put(shellFixture({ id: "pip" }));
+      fake.replies.set("pip", "Fixed the header.\n\n**Done:** the tests pass");
+      fake.recorded.set("pip", {
+        told: [{ text: "Fix the header's spacing on small screens", news: false }],
+        ran: [{ command: "pnpm test", failed: false }],
+        files: [],
+      });
+      fake.put(shellFixture({ id: "wren" }));
+      fake.replies.set("wren", "All set.\n\n**Done:** the copy is updated");
+      fake.put(shellFixture({ id: "otter", status: "interrupted" }));
+      const handed: Array<ReadonlyArray<Judged>> = [];
+      const needs = yield* make(fake.source, undefined, (judged) =>
+        Effect.sync(() => void handed.push(judged)),
+      );
+      yield* needs.list;
+
+      const judged = new Map(handed.at(-1)!.map((each) => [each.threadId, each]));
+      assert.deepStrictEqual(judged.get("pip"), {
+        threadId: "pip",
+        runId: "run-1",
+        landedAt: DateTime.formatIso(at(-10 * MINUTE)),
+        landing: { verdict: "shown", proof: "checks-clean" },
+      });
+      // On its word alone: handed in, and the ledger keeps nothing of it (`provenOf`).
+      assert.deepStrictEqual(judged.get("wren")?.landing, { verdict: "claimed", proof: "word" });
+      // A run stopped by hand didn't land.
+      assert.isFalse(judged.has("otter"));
+    }),
+  ),
 );

@@ -27,7 +27,9 @@ import {
 } from "./derive.ts";
 import { EMPTY_NUMBERING, renumber } from "./numbers.ts";
 import { conditionsOf, holdsOf, type Condition } from "./conditions.ts";
-import { standingsOf, type CellStanding } from "./stage.ts";
+import { judgedOf, standingsOf, type CellStanding } from "./stage.ts";
+import type { Judged } from "../ledger/facts.ts";
+import * as Ledger from "../ledger/Ledger.ts";
 
 /** A Cell the person settled by hand, on any device. */
 export interface HandSettle {
@@ -96,6 +98,8 @@ const UNKEPT: SkipsFile = { load: Effect.succeed([]), save: () => Effect.void };
 export const make = Effect.fn("Needs.make")(function* (
   source: UpstreamNeeds.NeedsSource,
   skipsFile: SkipsFile = UNKEPT,
+  /** Where each list's judged landings go: the ledger keeps the shown ones. */
+  prove: (judged: ReadonlyArray<Judged>) => Effect.Effect<void> = () => Effect.void,
 ) {
   const latest = yield* SubscriptionRef.make<NeedsList | null>(null);
   const shells = new Map<string, UpstreamNeeds.Shell>();
@@ -223,6 +227,8 @@ export const make = Effect.fn("Needs.make")(function* (
         at: DateTime.formatIso(DateTime.makeUnsafe(settle.at)),
       })),
     };
+    // Before the list is compared: a landing whose proof wasn't kept yet is handed in again.
+    yield* prove(judgedOf(list.cells, shells));
     if (sent !== null && Equal.equals(list, sent)) return;
     sent = list;
     yield* SubscriptionRef.set(latest, list);
@@ -322,6 +328,7 @@ export const layer = Layer.effect(
   Needs,
   Effect.gen(function* () {
     const source = yield* UpstreamNeeds.makeNeedsSource;
-    return yield* make(source, yield* UpstreamAsks.makeSkipsFile);
+    const ledger = yield* Ledger.Ledger;
+    return yield* make(source, yield* UpstreamAsks.makeSkipsFile, ledger.prove);
   }),
-);
+).pipe(Layer.provide(Ledger.layer));

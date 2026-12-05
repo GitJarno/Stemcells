@@ -1,7 +1,7 @@
 {
   "theme": "earned",
   "season": null,
-  "about": "Pieces a feat unlocks: a laurel, a medal, a rosette, a title belt, a flat cap, a mantle, a pennant, a jetpack, a scarf and a pair of sticking plasters.",
+  "about": "Pieces a feat unlocks: a laurel, a medal, a rosette, a title belt, a flat cap, a mantle, a pennant, a jetpack, a scarf, a pair of sticking plasters, a deerstalker, a monocle, a judge's wig, a star badge and a chain of office.",
   "outfits": [
     {
       "id": "rosette",
@@ -189,6 +189,48 @@
       "headwear": "antennae",
       "silhouette": "antennae",
       "family": "green"
+    },
+    {
+      "id": "magnifier",
+      "face": "magnifier",
+      "silhouette": "magnifier",
+      "family": "gold"
+    },
+    {
+      "id": "deerstalker",
+      "headwear": "earned/deerstalker",
+      "silhouette": "deerstalker",
+      "family": "ochre"
+    },
+    {
+      "id": "monocle",
+      "face": "earned/monocle",
+      "silhouette": "monocle",
+      "family": "gold"
+    },
+    {
+      "id": "wig",
+      "headwear": "earned/wig",
+      "silhouette": "wig",
+      "family": "white"
+    },
+    {
+      "id": "star",
+      "wrap": "earned/star",
+      "silhouette": "star",
+      "family": "gold"
+    },
+    {
+      "id": "frog",
+      "headwear": "frog",
+      "silhouette": "frog",
+      "family": "lime"
+    },
+    {
+      "id": "chain",
+      "wrap": "earned/chain",
+      "silhouette": "chain",
+      "family": "gold"
     }
   ],
   "pieces": [
@@ -534,6 +576,101 @@
       "hotspot": [1, 2],
       "mini": ["qBq", ".W.", "W.W"],
       "miniHotspot": [0, 1]
+    },
+    {
+      "name": "deerstalker",
+      "slot": "headwear",
+      "about": "A checked deerstalker, worn level on the crown: its ear flaps tied in a bow on top and its peak low over the brow, a detective's cap.",
+      "art": [
+        "..........k..k..........",
+        "..........kkkk..........",
+        "......oonoooooonoo......",
+        "....ooonooonnooonooo....",
+        "...nnnnnnnnnnnnnnnnnn...",
+        "..kooonoooonnoooonoook..",
+        ".oZZZZZZZZZZZZZZZZZZZZo.",
+        ".ok..................ko."
+      ],
+      "hotspot": [11, 6],
+      "mini": [".....k.k.....", "...ononono...", "..nnnnnnnnn..", ".oZZZZZZZZZo."],
+      "miniHotspot": [6, 3]
+    },
+    {
+      "name": "monocle",
+      "slot": "face",
+      "about": "A gold-rimmed monocle over one eye, its fine chain hanging down the side: a look that misses nothing.",
+      "art": [
+        "...........YYYY...",
+        "..........Y....Y..",
+        "..........YW...Y..",
+        "..........Y....J..",
+        "..........Y....J..",
+        "..........Y....J..",
+        "...........JJJJ...",
+        "...............J..",
+        "................J."
+      ],
+      "hotspot": [8, 2],
+      "mini": [".....YYY.", "....Y...Y", "....Y...J", ".....JJJ.", "........J"],
+      "miniHotspot": [4, 1]
+    },
+    {
+      "name": "wig",
+      "slot": "headwear",
+      "about": "A judge's white wig of rolled curls, worn over the crown: its curls hang in tiers down either side of the face.",
+      "art": [
+        "........pWpWppWpWp........",
+        "......pWWpWWppWWpWWp......",
+        ".....qWWpWWpWWpWWpWWq.....",
+        "....qpWWpWWpWWpWWpWWpq....",
+        "..qWpqWpqWpqWWqpWqpWqpWq..",
+        "..qWp................pWq..",
+        "..qpq................qpq..",
+        "..qWp................pWq..",
+        "..qpq................qpq..",
+        "..qWp................pWq..",
+        "...q..................q..."
+      ],
+      "hotspot": [12, 4],
+      "mini": ["...pWpWpWp...", "..pWWpWpWWp..", ".qWpqWpWqpWq.", ".qp.......pq.", ".qW.......Wq."],
+      "miniHotspot": [6, 2]
+    },
+    {
+      "name": "star",
+      "slot": "wrap",
+      "about": "A gold star badge pinned on the chest at one side: a marshal's star, polished bright.",
+      "art": ["...Y...", "...Y...", "YYYWYJJ", ".YYYYJ.", "..YJJ..", ".YJ.JJ.", ".J...J."],
+      "hotspot": [10, 8],
+      "mini": [".Y.", "YWY", "J.J"],
+      "miniHotspot": [4, 4]
+    },
+    {
+      "name": "chain",
+      "slot": "wrap",
+      "about": "A gold chain of office worn over the shoulders: its links drape low across the front to a square pendant set with a red stone.",
+      "art": [
+        "YJ......................JY",
+        ".JY....................YJ.",
+        "..YJ..................JY..",
+        "...JY................YJ...",
+        "....YJ..............JY....",
+        ".....JYJ..........JYJ.....",
+        "........YJYJYYJYJY........",
+        "...........JYYJ...........",
+        "...........YNNY...........",
+        "...........YNNY...........",
+        "...........JJJJ..........."
+      ],
+      "hotspot": [12, 11],
+      "mini": [
+        "Y...........Y",
+        ".J.........J.",
+        "..YJ.....JY..",
+        "....JYJYJ....",
+        ".....YNY.....",
+        "......J......"
+      ],
+      "miniHotspot": [6, 6]
     }
   ]
 }

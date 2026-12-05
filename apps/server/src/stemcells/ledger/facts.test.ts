@@ -2,7 +2,8 @@ import * as DateTime from "effect/DateTime";
 import { describe, expect, it } from "vite-plus/test";
 
 import type { LedgerRequest, LedgerRun, LedgerThread } from "../upstream/ledger.ts";
-import { factsOf, landedOf } from "./facts.ts";
+import { landingOf } from "../needs/verdict.ts";
+import { factsOf, landedOf, provenOf } from "./facts.ts";
 
 const MINUTE = 60_000;
 const at = (minutes: number) =>
@@ -136,5 +137,56 @@ describe("the facts true of a chat", () => {
         data: { number: 7 },
       },
     ]);
+  });
+});
+
+describe("a landing shown", () => {
+  const judged = (landing: ReturnType<typeof landingOf>) =>
+    provenOf({ threadId: "thread-pip", runId: "run-1", landedAt: at(30), landing });
+  const checks = (ok: boolean) => ({
+    goal: null,
+    changed: null,
+    checks: [{ kind: "test" as const, ok }],
+  });
+  const pullRequest = (state: "open" | "merged", checks: "passing" | "failing" | null) => ({
+    goal: null,
+    changed: null,
+    checks: [],
+    pullRequest: {
+      number: 7,
+      url: "https://example.com/team/website/pull/7",
+      state,
+      draft: false,
+      checks,
+      conflicts: false,
+    },
+  });
+
+  it("is a fact at the landing's own time, naming what showed it and nothing of its words", () => {
+    expect(judged(landingOf("completed", { ...checks(true), pullRequest: null }))).toEqual([
+      {
+        key: "proven:run-1",
+        kind: "proven",
+        threadId: "thread-pip",
+        at: at(30),
+        data: { runId: "run-1", by: "checks-clean" },
+      },
+    ]);
+    expect(judged(landingOf("completed", pullRequest("merged", null)))[0]?.data.by).toBe(
+      "pr-merged",
+    );
+    expect(judged(landingOf("completed", pullRequest("open", "passing")))[0]?.data.by).toBe(
+      "pr-checks-passing",
+    );
+  });
+
+  it("is no fact for a landing on its word alone, or short", () => {
+    expect(judged(landingOf("completed", null))).toEqual([]);
+    expect(judged(landingOf("completed", { ...checks(false), pullRequest: null }))).toEqual([]);
+    expect(judged(landingOf("completed", pullRequest("open", "failing")))).toEqual([]);
+    expect(judged(landingOf("completed", { ...checks(true), pullRequest: null }, true))).toEqual(
+      [],
+    );
+    expect(judged(landingOf("interrupted", { ...checks(true), pullRequest: null }))).toEqual([]);
   });
 });

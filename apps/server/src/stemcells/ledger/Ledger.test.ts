@@ -6,6 +6,7 @@ import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Path from "effect/Path";
 import * as Queue from "effect/Queue";
+import * as Schedule from "effect/Schedule";
 import * as Stream from "effect/Stream";
 import * as TestClock from "effect/testing/TestClock";
 
@@ -18,6 +19,7 @@ import {
   type LedgerSource,
   type LedgerThread,
 } from "../upstream/ledger.ts";
+import type { Judged } from "./facts.ts";
 import { make, type Ledger } from "./Ledger.ts";
 import { makeStore } from "./store.ts";
 
@@ -338,6 +340,75 @@ it.layer(NodeServices.layer)("the ledger", (it) => {
           true,
         );
       }).pipe(Effect.scoped);
+    }).pipe(Effect.scoped),
+  );
+
+  it.effect("keeps a landing shown once, and only a Cell's", () =>
+    Effect.gen(function* () {
+      const fake = yield* fakeSource(yield* ledgerFile);
+      fake.put(cell("pip"), [landedRun("pip", 1, 0, 12)]);
+      const ledger = yield* make(fake.source);
+      yield* until(ledger.backfilled);
+      const shown = (threadId: string, runId: string): Judged => ({
+        threadId,
+        runId,
+        landedAt: at(12),
+        landing: { verdict: "shown", proof: "pr-merged" },
+      });
+      const proven = (threadId: string) =>
+        until(
+          Effect.repeat(everyFact(ledger), {
+            until: (facts) => facts.some((fact) => fact.key === `proven:${threadId}-run-1`),
+            schedule: Schedule.spaced("100 millis"),
+          }),
+        );
+
+      // The same judgement in every list the needs list makes; a side chat the ledger doesn't
+      // hold as born; a landing on the Cell's word alone.
+      yield* ledger.prove([
+        shown("pip", "pip-run-1"),
+        shown("otter", "otter-run-1"),
+        { ...shown("wren", "wren-run-1"), landing: { verdict: "claimed", proof: "word" } },
+      ]);
+      yield* ledger.prove([shown("pip", "pip-run-1")]);
+      const facts = yield* proven("pip");
+      assert.deepStrictEqual(
+        facts
+          .filter((fact) => fact.kind === "proven")
+          .map(({ key, kind, threadId, at, data }) => ({
+            key,
+            kind,
+            threadId,
+            at,
+            data,
+          })),
+        [
+          {
+            key: "proven:pip-run-1",
+            kind: "proven",
+            threadId: "pip",
+            at: at(12),
+            data: { runId: "pip-run-1", by: "pr-merged" },
+          },
+        ],
+      );
+
+      // Once the tap reads it as a Cell's, the next list's judgement of it is kept.
+      fake.put(cell("otter"), [landedRun("otter", 1, 0, 12)]);
+      yield* fake.tell(11, "otter");
+      yield* fake.heardThrough(11);
+      yield* until(
+        Effect.repeat(everyFact(ledger), {
+          until: (all) => all.some((fact) => fact.key === "born:otter"),
+          schedule: Schedule.spaced("100 millis"),
+        }),
+      );
+      yield* ledger.prove([shown("pip", "pip-run-1"), shown("otter", "otter-run-1")]);
+      const after = yield* proven("otter");
+      assert.deepStrictEqual(
+        after.filter((fact) => fact.kind === "proven").map((fact) => fact.key),
+        ["proven:pip-run-1", "proven:otter-run-1"],
+      );
     }).pipe(Effect.scoped),
   );
 
