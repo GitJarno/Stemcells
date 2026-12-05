@@ -2430,6 +2430,7 @@ export const layerWsRpc = (
                             workspaceStrategy: input.workspaceStrategy.type,
                           })
                           .pipe(
+                            Effect.andThen(Stemcells.launched(input, result, originProps)),
                             Effect.andThen(
                               input.initialMessage === undefined
                                 ? Effect.void

@@ -322,15 +322,15 @@ function UsageScreen(props: {
               entering={FadeIn.duration(160).reduceMotion(ReduceMotion.System)}
               className="gap-6"
             >
-              {accessPrompts.length > 0 ? (
-                <UsageAccessCard prompts={accessPrompts} />
-              ) : view === "devices" ? (
+              {view === "devices" ? (
                 <StemcellsDevices.UsageDevices
                   days={windowDays}
                   onDays={selectWindow}
                   periods={wide ? null : windowOptions}
                   environmentIds={selectedEnvironmentIds}
                 />
+              ) : accessPrompts.length > 0 ? (
+                <UsageAccessCard prompts={accessPrompts} />
               ) : showingLimits ? (
                 <UsageLimitsSection
                   now={limits.now}

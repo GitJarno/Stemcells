@@ -50,6 +50,38 @@ export const heard = (
         }),
       );
 
+/**
+ * `ws.ts`: a client launched a Cell, and this isn't a retry of a launch already taken. Its first
+ * message, when it has one, is the person's, as `heard` keeps it. A launch that named no message
+ * id is kept by its command's.
+ */
+export const launched = (
+  input: {
+    readonly commandId: string;
+    readonly initialMessage?:
+      | { readonly messageId?: string | undefined; readonly context?: unknown }
+      | undefined;
+  },
+  result: { readonly threadId: string },
+  props: Readonly<Record<string, unknown>>,
+): Effect.Effect<void> => {
+  const first = input.initialMessage;
+  return first === undefined || !isPersons({ context: first.context })
+    ? Effect.void
+    : Effect.flatMap(Clock.currentTimeMillis, (now) =>
+        Effect.sync(() => {
+          const device = deviceOf(props);
+          if (device === null) return;
+          hear({
+            messageId: first.messageId ?? input.commandId,
+            threadId: result.threadId,
+            at: DateTime.formatIso(DateTime.makeUnsafe(now)),
+            ...device,
+          });
+        }),
+      );
+};
+
 /** One of the person's messages from before the server listened: where it came from, not what it said. */
 export interface EarlierMessage {
   readonly messageId: string;

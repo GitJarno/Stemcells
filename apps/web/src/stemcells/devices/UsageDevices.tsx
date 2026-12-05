@@ -25,7 +25,7 @@ import { cn, Skeleton } from "../upstream/ui";
 import { useSent } from "./sentRead";
 
 const TONE_COLORS: Readonly<Record<DeviceTone, string>> = {
-  ink: "var(--foreground)",
+  ink: "color-mix(in oklab, var(--foreground) 60%, transparent)",
   blue: "var(--sc-rarity-rare)",
   orange: "var(--sc-rarity-legendary)",
   purple: "var(--sc-rarity-secret)",

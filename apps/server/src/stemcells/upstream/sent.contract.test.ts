@@ -27,7 +27,7 @@ import * as NodeURL from "node:url";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import { listen, type HeardMessage } from "../devices/heard.ts";
-import { heard, readEarlierMessages } from "./sent.ts";
+import { heard, launched, readEarlierMessages } from "./sent.ts";
 
 const layerTest = ProjectionStore.layer.pipe(
   Layer.provide(NodeCrypto.layerDigest),
@@ -147,10 +147,20 @@ it.effect("hears a message dispatched from a client with the device its socket n
     yield* heard({ ...dispatch, scheduledTaskId: "task" } as OrchestrationV2Command, {
       surface: "mobile",
     });
+    // A launch's first message, and a launch with none.
+    yield* launched(
+      { commandId: "launch", initialMessage: {} },
+      { threadId: "thread-b" },
+      { surface: "desktop", clientOs: "macOS" },
+    );
+    yield* launched({ commandId: "bare" }, { threadId: "thread-c" }, { surface: "desktop" });
     stop();
     assert.deepStrictEqual(
-      got.map((each) => [each.messageId, each.device, each.kind]),
-      [["message", "Phone A", "mobile"]],
+      got.map((each) => [each.messageId, each.threadId, each.device]),
+      [
+        ["message", "thread-a", "Phone A"],
+        ["launch", "thread-b", "Mac"],
+      ],
     );
   }),
 );
@@ -174,4 +184,10 @@ it("ws.ts hands each accepted message and the socket's device props to the seam"
   const record = ws.slice(ws.indexOf("const recordClientCommandAnalytics"));
   assert.include(record.slice(0, record.indexOf("};")), "Stemcells.heard(command, originProps)");
   assert.match(ws, /result\.replayed \? Effect\.void : recordClientCommandAnalytics\(command\)/);
+  // And where it records a launch's first turn, only for a launch that isn't a retry.
+  const launch = ws.slice(ws.indexOf("result.resumed"));
+  assert.include(
+    launch.slice(0, launch.indexOf('"client.turn.requested"')),
+    "Stemcells.launched(input, result, originProps)",
+  );
 });

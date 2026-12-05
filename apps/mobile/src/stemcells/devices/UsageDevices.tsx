@@ -34,7 +34,7 @@ import { readDevices } from "./read";
 
 // Whole class names, so the style sheet's build finds each: the Mac's ink and rarity hues.
 const FILL: Readonly<Record<DeviceTone, string>> = {
-  ink: "bg-foreground",
+  ink: "bg-foreground/60",
   blue: "bg-rarity-rare",
   orange: "bg-rarity-legendary",
   purple: "bg-rarity-secret",
