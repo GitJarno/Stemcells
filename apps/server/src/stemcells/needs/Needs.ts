@@ -15,7 +15,7 @@ import * as UpstreamAsks from "../upstream/asks.ts";
 import * as UpstreamNeeds from "../upstream/needs.ts";
 import { leadOf } from "./brief.ts";
 import { stopOf, type Stop } from "../../../../../stemcells/closeOut/closeOut.ts";
-import { actedOf, briefOf, factsOf, type Brief } from "./evidence.ts";
+import { actedOf, briefOf, factsOf, type Acted, type Brief } from "./evidence.ts";
 import {
   needOf,
   signalsOf,
@@ -144,7 +144,7 @@ export const make = Effect.fn("Needs.make")(function* (
       (detail, records): NeedDetail => ({
         ...detail,
         facts: records === null ? null : factsOf(records),
-        acted: records !== null && actedOf(records),
+        acted: records === null ? "answered" : actedOf(records),
       }),
       { concurrent: true },
     ).pipe(
@@ -212,10 +212,10 @@ export const make = Effect.fn("Needs.make")(function* (
       else later.push({ ...need, until: DateTime.formatIso(DateTime.makeUnsafe(signal.later)) });
     }
     const stops = new Map<string, Stop>();
-    const acted = new Set<string>();
+    const acted = new Map<string, Acted>();
     for (const { signal, detail } of read) {
       if (detail.stop != null) stops.set(signal.shell.id, detail.stop);
-      if (detail.acted === true) acted.add(signal.shell.id);
+      if (detail.acted !== undefined) acted.set(signal.shell.id, detail.acted);
     }
     settles = settles.filter((settle) => now - settle.at < SETTLES_KEPT_MS);
     // A Cell with an ask is the person's to answer first, whatever else stopped it.

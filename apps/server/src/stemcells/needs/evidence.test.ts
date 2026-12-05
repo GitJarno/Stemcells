@@ -119,6 +119,10 @@ describe("a run that worked on what a pull request shows", () => {
   it("pushed, opened or merged one, however the command was written", () => {
     expect(handsOverWork("git push -u origin header-tokens")).toBe(true);
     expect(handsOverWork("git -C apps/web push")).toBe(true);
+    // A push that sends nothing, or only tags, hands no work over.
+    expect(handsOverWork("git push --dry-run")).toBe(false);
+    expect(handsOverWork("git push -n origin main")).toBe(false);
+    expect(handsOverWork("git push --tags")).toBe(false);
     expect(handsOverWork("git add -A && git commit -m 'Header tokens' && git push")).toBe(true);
     expect(handsOverWork("/bin/zsh -lc 'gh pr create --title \"Header\" --body x'")).toBe(true);
     expect(handsOverWork("gh -R example/harbor pr merge 12 --squash")).toBe(true);
@@ -133,7 +137,7 @@ describe("a run that worked on what a pull request shows", () => {
     expect(handsOverWork("cat <<EOF > notes.md\ngit push\nEOF")).toBe(false);
   });
 
-  it("changed a file, or handed work over with a command that didn't fail", () => {
+  it("handed work over with a command that didn't fail, or only changed files", () => {
     const records = (ran: Array<{ command: string; failed: boolean }>, files = 0) => ({
       told: [],
       ran,
@@ -143,9 +147,12 @@ describe("a run that worked on what a pull request shows", () => {
         deletions: 0,
       })),
     });
-    expect(actedOf(records([], 1))).toBe(true);
-    expect(actedOf(records([{ command: "gh pr merge 12 --squash", failed: false }]))).toBe(true);
-    expect(actedOf(records([{ command: "git push", failed: true }]))).toBe(false);
-    expect(actedOf(records([{ command: "pnpm test", failed: false }]))).toBe(false);
+    expect(actedOf(records([], 1))).toBe("worked");
+    expect(actedOf(records([{ command: "gh pr merge 12 --squash", failed: false }]))).toBe(
+      "handed",
+    );
+    expect(actedOf(records([{ command: "git push", failed: false }], 2))).toBe("handed");
+    expect(actedOf(records([{ command: "git push", failed: true }]))).toBe("answered");
+    expect(actedOf(records([{ command: "pnpm test", failed: false }]))).toBe("answered");
   });
 });

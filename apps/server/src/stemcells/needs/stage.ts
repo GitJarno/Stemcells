@@ -10,7 +10,7 @@ import type { Judged } from "../ledger/facts.ts";
 import { backgroundWorkHolds, isSnoozed, type Shell } from "../upstream/needs.ts";
 import type { Stop } from "../../../../../stemcells/closeOut/closeOut.ts";
 import { ACTIVE_RUN, askiThreadOf, type Need } from "./derive.ts";
-import type { Brief } from "./evidence.ts";
+import type { Acted, Brief } from "./evidence.ts";
 import { landingOf, type Landing } from "./verdict.ts";
 
 export type Stage = "working" | "needs-you" | "done";
@@ -100,12 +100,12 @@ export function standingsOf(
 
 /**
  * Each done Cell whose latest run landed, and how that landing was judged: what the ledger keeps
- * (`judgementOf`). `acted` names the Cells whose run worked on what a pull request shows.
+ * (`judgementOf`). `acted` is what each Cell's run did toward a pull request (`actedOf`).
  */
 export function judgedOf(
   cells: ReadonlyArray<CellStanding>,
   shells: ReadonlyMap<string, Shell>,
-  acted: ReadonlySet<string>,
+  acted: ReadonlyMap<string, Acted>,
 ): Judged[] {
   return cells.flatMap((cell): Judged[] => {
     const shell = shells.get(cell.threadId);
@@ -125,7 +125,7 @@ export function judgedOf(
         runId,
         landedAt: DateTime.formatIso(landedAt),
         landing: cell.landing,
-        acted: acted.has(cell.threadId),
+        acted: acted.get(cell.threadId) ?? "answered",
         pending: pullRequest?.state === "open" && pullRequest.checks === "pending",
       },
     ];

@@ -234,11 +234,15 @@ function subcommandsOf(args: ReadonlyArray<string>): string[] {
   return words;
 }
 
+// A push that sends nothing, or only tags, hands no work over.
+const DRY_OR_TAGS = new Set(["--dry-run", "-n", "--tags"]);
+
 function handsOverSegment(segment: string): boolean {
   const run = programOf(segment);
   if (run === null) return false;
   const [first, second] = subcommandsOf(run.args);
-  if (run.program === "git") return first === "push";
+  if (run.program === "git")
+    return first === "push" && !run.args.some((arg) => DRY_OR_TAGS.has(arg));
   return run.program === "gh" && first === "pr" && (second === "create" || second === "merge");
 }
 
@@ -255,13 +259,15 @@ export function handsOverWork(command: string): boolean {
 }
 
 /**
- * Whether the run worked on what a pull request shows: it changed files, or pushed, opened or
- * merged one. A run that only answered stands on its Cell's pull request without having made it.
+ * What the run did toward a pull request: `handed` pushed, opened or merged one; `worked` changed
+ * files it never handed over; `answered` did neither, and stands on its Cell's pull request
+ * without having made it.
  */
-export function actedOf(records: RunRecords): boolean {
-  return (
-    records.files.length > 0 || records.ran.some((ran) => !ran.failed && handsOverWork(ran.command))
-  );
+export type Acted = "answered" | "worked" | "handed";
+
+export function actedOf(records: RunRecords): Acted {
+  if (records.ran.some((ran) => !ran.failed && handsOverWork(ran.command))) return "handed";
+  return records.files.length > 0 ? "worked" : "answered";
 }
 
 /** Each kind of check the run ran, as its last run of that kind ended. */
