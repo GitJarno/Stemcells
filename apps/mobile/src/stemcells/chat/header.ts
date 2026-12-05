@@ -96,6 +96,32 @@ export function barGlass(device: DeviceType): { readonly button: number; readonl
 }
 
 /**
+ * Between the New Cell button and the glass after it (measured, iOS 27): upstream's fixed spacer
+ * and UIKit's own gap.
+ */
+const COMPOSE_GAP = 12;
+
+/**
+ * Whether the bar holds the workspace's New Cell button after the title: upstream hands the open
+ * Duo's chats the button (`workspace-compose`, not to a draft), and UIKit lifts it into the
+ * vertical bar only where one stands beside the column. Held upright, the open Duo has none.
+ */
+export function composeInBar(bar: {
+  readonly device: DeviceType;
+  readonly metrics: NativeLayoutMetrics;
+  /** The workspace offers a new Cell (upstream's `useWorkspaceCompose`). */
+  readonly offered: boolean;
+  readonly draft: boolean;
+}): boolean {
+  return (
+    bar.device === "duo-unfolded" &&
+    bar.offered &&
+    !bar.draft &&
+    bar.metrics.verticalBarEdge === "none"
+  );
+}
+
+/**
  * Where a chat's bar begins its glass after the title, in the window, as UIKit lays it out
  * (measured, iOS 27): a margin from the column's edge, 16 on a phone and 10 on an iPad, and
  * none where the Duo's vertical bar stands beside the column. The bar only counts its buttons
@@ -111,12 +137,17 @@ export function glassStart(bar: {
   readonly device: DeviceType;
   readonly code: boolean;
   readonly ring: boolean;
+  /** The New Cell button stands first after the title (`composeInBar`). */
+  readonly compose: boolean;
 }): number {
   const { metrics, device, screen } = bar;
   const margin =
     metrics.verticalBarEdge === "right" ? 0 : device === "pad" ? 10 : isDuoDevice(device) ? 20 : 16;
   const glass = glassWidth(device, bar);
-  return screen.x + screen.width - (deriveSharedTopBand(metrics)?.right ?? 0) - margin - glass;
+  const compose = bar.compose ? barGlass(device).button + (glass > 0 ? COMPOSE_GAP : 0) : 0;
+  return (
+    screen.x + screen.width - (deriveSharedTopBand(metrics)?.right ?? 0) - margin - glass - compose
+  );
 }
 
 /** The bar's glass after the title: the Code menu and the plan ring share one where both stand. */
