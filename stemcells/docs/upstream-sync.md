@@ -424,3 +424,16 @@ limit holds it until the limit lifts.
   that wraps a multi-line expression grows whenever upstream edits the
   expression, because the formatter re-indents it: prefer a first operand
   or a first child of ours (`ThreadFeed.tsx`'s footer).
+- 2026-12-05 (572 commits, a failed night): upstream's trial Nitro port of
+  the phone (#49141) moved the phone's theme, thread feed and `formatBytes`
+  into `packages/shared` and `packages/client-runtime`. A phone seam whose
+  code moves into a package follows it there, and what it calls moves to
+  `stemcells/` at the root (`brand/phoneLook.ts`), so a package never
+  imports an app. Upstream's test pruning (#49319) deleted the last users
+  of exports our contract tests read, and upstream then made them private:
+  read through what stays public (a hook through one render, the search
+  filter with every place present, or the source) rather than add an
+  `export` back to a hot file. The typecheck gate stops at the first
+  package that fails, so the phone's errors hid the web's and the server's:
+  rerun it until it passes. Metro's config failing to load, seen first as
+  knip's unused files, was again a word-table entry whose file moved.

@@ -29,7 +29,6 @@ render() { # render <name> <viewBox> <size> [background]
 # does on the iPhone's icon (1536 = 1024 × 108 / 72).
 render android-foreground "-256 -256 1536 1536" 432
 # Android 12's splash shows the launcher icon's frame on a 288dp canvas.
-render android-splash "-256 -256 1536 1536" 1152 "#000000"
 # A status-bar icon: the mark two thirds of its width, centred, as upstream's.
 render android-notification "-64 -64 1152 1152" 96
 

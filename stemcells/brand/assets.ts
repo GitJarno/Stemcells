@@ -68,7 +68,6 @@ export function withStemcellsPhoneArt<Channel extends { readonly assets: object 
       androidAdaptiveBackgroundColor: MARK_GROUND,
       androidAdaptiveBackgroundImage: undefined,
       androidMonochromeIcon: ours("android-foreground.png"),
-      androidSplashIcon: ours("android-splash.png"),
       androidNotificationIcon: ours("android-notification.png"),
       androidNotificationColor: MARK_INK,
     },

@@ -6,7 +6,7 @@ import {
 import { T3_MCP_TOOL_NAMES } from "@t3tools/shared/t3McpToolPresentation";
 import { describe, expect, it } from "vite-plus/test";
 
-import { workEntryRowLabel } from "../../lib/threadActivity";
+import { workEntryRowLabel } from "@t3tools/client-runtime/work-log/thread-feed";
 
 /**
  * Contract: the phone's work log names T3's own tools in Cell words, as the web's does

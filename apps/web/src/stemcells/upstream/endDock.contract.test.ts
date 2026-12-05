@@ -24,8 +24,11 @@ describe("the composer's measures the jump to the end docks by", () => {
     expect(chatComposer).toMatch(
       /data-chat-composer-footer="true"\s+className=\{cn\(\s*"flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2"/,
     );
+    expect(chatComposer).toMatch(
+      /data-chat-composer-main-surface="true"\s+className=\{composerMainSurfaceClassName\(/,
+    );
     expect(composerSurface).toMatch(
-      /data-chat-composer-main-surface="true"\s+className=\{cn\(\s*"group relative z-10 rounded-2xl p-px"/,
+      /function composerMainSurfaceClassName\(className\?: string\) \{\s*return cn\(\s*"group relative z-10 rounded-2xl p-px"/,
     );
   });
 

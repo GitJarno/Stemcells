@@ -12,4 +12,7 @@ import { McpServerIcons } from "../../mcp/McpServerIcons.ts";
  * hands it upstream's tag, so the import upstream's line used stays upstream's.
  */
 export const noMcpServerIcons = (service: typeof McpServerIcons): Layer.Layer<McpServerIcons> =>
-  Layer.succeed(service, service.of({ iconFor: () => Effect.succeed(undefined) }));
+  Layer.succeed(
+    service,
+    service.of({ iconFor: Effect.fn("McpServerIcons.iconFor")(() => Effect.undefined) }),
+  );

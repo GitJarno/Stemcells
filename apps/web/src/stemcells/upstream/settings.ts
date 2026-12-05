@@ -19,10 +19,11 @@ import { mFallback } from "gt-react";
 import type { SchemaAst } from "../../../../../stemcells/settings/controls.ts";
 import type { SettingsCatalog } from "../../../../../stemcells/settings/places.ts";
 import {
+  filterAvailableSettingsSearchItems,
   revealSettingsSearchTarget,
-  SETTINGS_SEARCH_ITEMS,
   SETTINGS_SECTION_LABELS,
   type SettingsPath,
+  type SettingsSearchAvailability,
   type SettingsSearchItem,
   type SettingsSearchItemId,
 } from "../../components/settings/settingsSearch";
@@ -31,7 +32,10 @@ import { useEnvironment } from "../../state/environments";
 import { providersIgnoringCheckedAtAtom } from "../../state/server";
 import { useEnvironmentScope } from "../../state/session";
 import { NEVER_OFFERED_SETTINGS } from "../pages/settingsPages";
-import { useHasSecretProvidersEnvironment } from "../../components/settings/useAvailableSettingsSearchItems";
+import {
+  useHasMcpGatewayEnvironment,
+  useHasSecretProvidersEnvironment,
+} from "../../components/settings/useAvailableSettingsSearchItems";
 import { settingsNavGroups } from "./substitutes/settingsSearch";
 
 export type { ServerSettings } from "@t3tools/contracts";
@@ -76,16 +80,44 @@ export { revealSettingsSearchTarget };
 
 export type SettingsSection = { readonly to: SettingsPath; readonly label: string };
 
-const sectionsOf = (secrets: boolean): ReadonlyArray<SettingsSection> =>
-  settingsNavGroups(secrets)
+const sectionsOf = (secrets: boolean, gateway: boolean): ReadonlyArray<SettingsSection> =>
+  settingsNavGroups(secrets, gateway)
     .flatMap((group) => group.paths)
     .map((to) => ({ to, label: SETTINGS_SECTION_LABELS[to] }));
-const SECTIONS = { true: sectionsOf(true), false: sectionsOf(false) };
+const SECTIONS = {
+  truetrue: sectionsOf(true, true),
+  truefalse: sectionsOf(true, false),
+  falsetrue: sectionsOf(false, true),
+  falsefalse: sectionsOf(false, false),
+};
 
 /** The sections upstream's sidebar lists, in its order, with ours where the substitute places them. */
 export function useSettingsSections(): ReadonlyArray<SettingsSection> {
-  return SECTIONS[`${useHasSecretProvidersEnvironment()}`];
+  return SECTIONS[`${useHasSecretProvidersEnvironment()}${useHasMcpGatewayEnvironment()}`];
 }
+
+/**
+ * Every row upstream's search knows, wherever it's offered: upstream keeps its list to itself, and
+ * hands out the rows a machine has. With every place present, that is all of them.
+ */
+const EVERYWHERE: Required<SettingsSearchAvailability> = {
+  localEnvironmentDisabled: false,
+  hasCloudPublicConfig: true,
+  hasEnvironment: true,
+  hasProviderSettingsEnvironment: true,
+  canManageLocalBackend: true,
+  isWslSettingsRowVisible: true,
+  hasThreadAutoSettlement: true,
+  managedTunnelActive: true,
+  hasPeerLinkHost: true,
+  hasFastWorktreeCheckoutEnvironment: true,
+  hasAgentFeedbackEnvironment: true,
+  hasTextGeneratorsEnvironment: true,
+  hasPrimaryEnvironment: true,
+  hasSecretProvidersEnvironment: true,
+  hasMcpGatewayEnvironment: true,
+};
+const SETTINGS_SEARCH_ITEMS = filterAvailableSettingsSearchItems(EVERYWHERE);
 
 /** A setting's search anchor and title, as upstream's own rows get them (`useSearchableSetting`). */
 export function searchableSetting(id: SettingsSearchItemId): {

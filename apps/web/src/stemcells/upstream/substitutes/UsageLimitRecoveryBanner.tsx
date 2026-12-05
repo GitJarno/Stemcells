@@ -3,24 +3,15 @@
 // now as the composer's "Resume thread" does. With Settings' auto-resume on, a line under it
 // says the reset carries the Cell on (`stemcells/limitResume/LimitActions.tsx`).
 import type * as Upstream from "../../../components/chat/UsageLimitRecoveryBanner";
-import {
-  usageLimitRecoveryBannerItem as upstreamBannerItem,
-  useUsageLimitRecoveryBannerItem as useUpstreamBannerItem,
-} from "../../../components/chat/UsageLimitRecoveryBanner";
+import { useUsageLimitRecoveryBannerItem as useUpstreamBannerItem } from "../../../components/chat/UsageLimitRecoveryBanner";
 
 import { CarriesOnLine, LimitActions, resetToWaitFor } from "../../limitResume/LimitActions";
 
 export * from "../../../components/chat/UsageLimitRecoveryBanner";
 
-type Props = Parameters<typeof Upstream.usageLimitRecoveryBannerItem>[0];
-type Item = ReturnType<typeof Upstream.usageLimitRecoveryBannerItem>;
+type Props = NonNullable<Parameters<typeof Upstream.useUsageLimitRecoveryBannerItem>[0]>;
+type Item = NonNullable<ReturnType<typeof Upstream.useUsageLimitRecoveryBannerItem>>;
 
-export const usageLimitRecoveryBannerItem: typeof Upstream.usageLimitRecoveryBannerItem = (
-  props,
-  resolve,
-) => withOurs(upstreamBannerItem(props, resolve), props);
-
-// Upstream's hook calls its own item, past this module: wrap what it returns.
 export const useUsageLimitRecoveryBannerItem: typeof Upstream.useUsageLimitRecoveryBannerItem = (
   props,
   resolve,

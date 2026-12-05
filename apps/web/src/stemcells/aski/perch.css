@@ -61,6 +61,6 @@
 
 /* Aski stands where upstream's empty transcript says to send a message
    (upstream/askiPerch.contract.test.ts pins its markup). */
-[data-stemcells-aski] [data-chat-canvas] .h-full.items-center.justify-center > p:only-child {
+[data-stemcells-aski] [data-chat-canvas] .h-full.items-center.justify-center > p {
   visibility: hidden;
 }

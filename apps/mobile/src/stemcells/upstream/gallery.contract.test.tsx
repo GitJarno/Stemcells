@@ -16,7 +16,7 @@ import { FilePreviewGallery } from "../../components/ui/FilePreviewGallery";
 import type { FilePreviewSource } from "../../components/ui/FilePreviewModal.types";
 import { messageImageGallery } from "../../features/threads/messageImageGallery";
 import { filePreviewName, remoteAttachmentImageSource } from "../../lib/filePreviewGallery";
-import { buildThreadFeed } from "../../lib/threadActivity";
+import { buildThreadFeed } from "@t3tools/client-runtime/work-log/thread-feed";
 import { ChatGallery } from "../chat/ChatGallery";
 import { galleryAround } from "../chat/pictures";
 import { useFilePreviewGallery } from "./substitutes/FilePreviewGallery";

@@ -54,9 +54,11 @@ describe("the composer's dock and upstream", () => {
   });
 
   it("the box draws its outline round its own corners, from the outline colour", () => {
-    expect(composerSurface).toContain('data-chat-composer-main-surface="true"');
+    expect(chatComposer).toMatch(
+      /data-chat-composer-main-surface="true"\s+className=\{composerMainSurfaceClassName\(/,
+    );
     expect(composerSurface).toContain(
-      "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-(--chat-composer-outline)",
+      "after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:border after:border-(--chat-composer-contrast-outline)",
     );
     expect(composerSurface).toMatch(/"group relative z-10 rounded-2xl p-px"/);
     expect(chatComposer).toMatch(/data-chat-composer-surface="true"[\s\S]{0,200}?"rounded-2xl /);
