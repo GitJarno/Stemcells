@@ -1,10 +1,11 @@
-// What a Cell's capsule over its chat offers when pressed: first its stage (Sleep, or Wake, and
+// What a Cell's capsule over its chat offers when pressed: first its stage (Settle, or Wake, and
 // Snooze), the verbs a person reaches for when a Cell lands, then its name, its place on the list
-// and its machine. The home row's own actions run them (`CellMenu.tsx`).
+// and its machine. The home row's own actions run them (`CellMenu.tsx`). A menu's image is an SF
+// Symbol's name, never a drawing, so the stages' glyphs stand as their nearest symbols.
 
 import type { MenuAction } from "@react-native-menu/menu";
 
-import { CELL_MENU_WORDS, SLEEP, WAKE } from "../../../../../stemcells/words/awake.ts";
+import { CELL_MENU_WORDS, SETTLE, WAKE } from "../../../../../stemcells/words/awake.ts";
 
 export interface CellMenuState {
   /** Why it's asleep, or null while it's awake. */
@@ -36,9 +37,9 @@ export function cellMenuActions(
   presets: ReadonlyArray<CellSnoozePreset>,
 ): MenuAction[] {
   const stage: MenuAction[] = [];
-  if (state.asleep !== null) stage.push({ id: "wake", title: WAKE, image: "sun.max" });
+  if (state.asleep !== null) stage.push({ id: "wake", title: WAKE, image: "bolt" });
   else {
-    if (state.sleeps) stage.push({ id: "sleep", title: SLEEP, image: "moon.zzz" });
+    if (state.sleeps) stage.push({ id: "sleep", title: SETTLE, image: "moon" });
     if (state.snoozable)
       stage.push({
         id: "snooze",

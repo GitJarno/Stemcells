@@ -22,6 +22,7 @@ import { ScreenVeils } from "../edge/ScreenVeils";
 import { useContentTopInset, useDuoBarBottom, useHomeSidebar } from "../upstream/home";
 import { useNativeColumnLayoutMetrics } from "../upstream/launch";
 import { useHoldOpening } from "../opening/useHoldOpening";
+import { useOverSearch } from "../upstream/overSearch";
 import { SKY_AT, skyAtStage } from "../line/kit";
 import { CopyLayer } from "./CopyLayer";
 import { head } from "./head";
@@ -31,6 +32,7 @@ import {
   HomeCellsHeld,
   HomeInFront,
   HomeStageContext,
+  PILL_HEIGHT,
   StagePageContext,
 } from "./state";
 import { Sky } from "./Sky";
@@ -185,7 +187,7 @@ export function StagePages<Stage extends string>(props: {
           </Stage>
         );
       })}
-      {/* One top edge in every posture; the sidebar's foot is the split's own. */}
+      {/* One top edge in every posture, and one foot. */}
       <View
         pointerEvents="box-none"
         style={{
@@ -196,12 +198,24 @@ export function StagePages<Stage extends string>(props: {
           right: -(props.edges?.right ?? 0),
         }}
       >
-        <ScreenVeils bottom={!sidebar} barBottom={barBottom} />
+        <HomeVeils sidebar={sidebar} barBottom={barBottom} />
         <Sky night={skyAtStage(tab) === SKY_AT.night} />
       </View>
       <StagePill top={inset} />
       <CopyLayer shown={inFront} />
     </View>
+  );
+}
+
+/** In a column the stages' pill stands at the foot, over a tab bar too: the foot's veil reaches past it. */
+function HomeVeils(props: { readonly sidebar: boolean; readonly barBottom: number | undefined }) {
+  const { rest } = useOverSearch();
+  return (
+    <ScreenVeils
+      bottom
+      foot={props.sidebar ? rest + PILL_HEIGHT : undefined}
+      barBottom={props.barBottom}
+    />
   );
 }
 

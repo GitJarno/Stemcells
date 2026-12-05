@@ -8,6 +8,7 @@ import {
   type WorkspaceSearchMode,
 } from "../../features/layout/workspace/workspace-tabs-state";
 import { BAR_LIFT, type FootBar } from "../home/footSearch";
+import { PILL_GAP } from "../home/state";
 
 export interface HomeFootInput {
   readonly deviceType: DeviceType;
@@ -26,6 +27,8 @@ export interface HomeFootInput {
   readonly composerGutter: number;
   /** The home's one bar (`home/footSearch.ts`): at rest nothing of T3's stands at the foot. */
   readonly bar: FootBar;
+  /** The top of T3's native tab bar at the column's foot, where one stands (an iPad, the Duo's side column). */
+  readonly tabBar: number | undefined;
 }
 
 /**
@@ -73,10 +76,14 @@ export function homeFoot(input: HomeFootInput) {
       keyboard + 8,
     );
   // The one bar at rest: its button level with the rail's lowest group, the pill centred on it.
-  const pillAt =
-    input.bar === "resting" ? (keyboard: number) => railFoot(keyboard) + BAR_LIFT : overSearch;
+  // Over a tab bar, the pill stands as far above it as the cards stand above the pill.
+  const rest =
+    input.bar === "resting"
+      ? railFoot(0) + BAR_LIFT
+      : input.tabBar === undefined
+        ? overSearch(0)
+        : input.tabBar + PILL_GAP;
   const notice = (foldedResting ? railFoot : overSearch)(keyboardHeight);
-  const rest = pillAt(0);
   const above =
     input.searchMode === "active"
       ? overSearch(PAST_EVERY_REST) - PAST_EVERY_REST

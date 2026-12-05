@@ -69,7 +69,7 @@ describe("the lineage", () => {
     expect(isAwake(life("b", "Ada", 0, { running: true }), now)).toBe(true);
     expect(isAwake(life("c", "Ada", 0), now)).toBe(false);
     expect(tallyOf(avatarsOf([recent, life("c", "Bee", 0)]), now)).toBe(
-      "2 names · 2 lives · 1 awake",
+      "2 names · 2 lives · 1 active",
     );
   });
 
@@ -98,7 +98,7 @@ describe("the lineage", () => {
       "Honker",
       "Ada",
     ]);
-    expect(tallyOf(avatars, 100 * HOUR)).toBe("3 names · 5 lives · 0 awake · ≥$5.50 spent");
+    expect(tallyOf(avatars, 100 * HOUR)).toBe("3 names · 5 lives · 0 active · ≥$5.50 spent");
   });
 
   it("says spend short: dollars, tokens when nothing had a price, ≥ when the count is short", () => {

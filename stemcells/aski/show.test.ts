@@ -5,9 +5,11 @@ import { AT_DEVICE_MS, isShowTool, mayShow, SHOW_FRESH_MS, showOfInput } from ".
 describe("what Aski's show names", () => {
   it.each([
     [{ cell: "thread-1" }, { kind: "cell", environmentId: "mac", threadId: "thread-1" }],
-    [{ stage: "Awake" }, { kind: "stage", stage: "awake" }],
+    [{ stage: "Active" }, { kind: "stage", stage: "awake" }],
     [{ stage: "Input" }, { kind: "stage", stage: "needs" }],
     [{ stage: "Settled" }, { kind: "stage", stage: "asleep" }],
+    [{ stage: "Awake" }, { kind: "stage", stage: "awake" }],
+    [{ stage: "Asleep" }, { kind: "stage", stage: "asleep" }],
     [{ settings: "Settings › Providers › Codex" }, { kind: "settings", place: "provider-codex" }],
     [{ settings: "Appearance" }, { kind: "settings", place: "page-appearance" }],
     [{ settings: "provider-codex" }, { kind: "settings", place: "provider-codex" }],

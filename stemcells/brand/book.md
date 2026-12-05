@@ -81,19 +81,20 @@ Two questions cover every Cell: _is it in the air?_ and _is it off my mind?_
 |                   | Still on your mind              | Off your mind                 |
 | ----------------- | ------------------------------- | ----------------------------- |
 | **In the air**    | Flying                          | (it comes back when it lands) |
-| **On the ground** | Input: it asks. Landed: read it | Settled: read, done, put away |
+| **On the ground** | Input: it asks. Landed: read it | Settled: read and done        |
 
-Landing is the agent's finish. Settling is yours. A settled Cell is put
-away, not deleted: write to it and it flies again.
+Landing is the agent's finish. Settling is yours. A settled Cell is done,
+not deleted: write to it, or wake it, and it is active again.
 
-The four words a person reads, everywhere, in this order:
+Two stages hold every Cell, Active and Settled, and an active Cell is in one
+of three states. The words a person reads, everywhere, in this order:
 
 | Stage       | Means                                 | You                 |
 | ----------- | ------------------------------------- | ------------------- |
 | **Input**   | It fell short and waits for your word | Answer; it flies    |
 | **Flying**  | In the air, on its way                | Nothing. Hands free |
 | **Landed**  | It stuck the landing                  | Read it             |
-| **Settled** | Put away by you                       | Nothing, ever again |
+| **Settled** | Its work done, by your word           | Nothing, ever again |
 
 ### 3. Shown, not told
 
@@ -203,9 +204,9 @@ a metaphor for becoming, never for medicine.
 | Aski                  | The one you talk to, who runs the others |
 | Subcell               | A helper a Cell starts                   |
 | throw                 | Send an ask                              |
-| Awake, Asleep         | A Cell's stage, as a person reads it     |
-| Flying, Landed, Input | An awake Cell's own state                |
-| Sleep, Snooze, Wake   | Put a Cell away, for a time, and back    |
+| Active, Settled       | A Cell's stage, as a person reads it     |
+| Flying, Landed, Input | An active Cell's own state               |
+| Settle, Snooze, Wake  | Call a Cell done, until a time, and back |
 
 Labels and buttons stay plain. Wordplay lives in Aski's and the Cells' own
 lines, one at a time, and the best of it is literally true on screen.
@@ -239,7 +240,7 @@ The rest holds everywhere:
   Outfit SemiBold, outlined from the font and never drawn ([README.md](README.md)).
   Nothing is added to them: no sparkle, no cursor, no box.
 - **Colour means something.** Each Cell wears its own. A state wears the dot
-  the app gives it: Input amber `#FDBE48`, Awake and Asleep as the app's
+  the app gives it: Input amber `#FDBE48`, Active and Settled as the app's
   list shows them. Amber means a Cell asks you something and nothing else. Aski, the brand
   and every line of type stay in ink.
 - **Nothing for show.** No gradients, no glow, no shadows, no coloured edge

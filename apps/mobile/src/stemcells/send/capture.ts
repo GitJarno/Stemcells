@@ -43,15 +43,19 @@ export function launchFromComposer(input: {
   );
   if (text === "" && pictures.length === 0) return null;
   const fields = input.opensChat ? [input.draftKey, input.threadKey] : [input.draftKey];
+  const editor = text === "" ? null : editorProbe(input.draftKey);
   const { id } = launch({
     threadKey: input.threadKey,
     draftKey: input.draftKey,
     fields,
     text,
     look: text === "" ? null : input.look,
+    editor:
+      editor === null || editor.size.width === 0
+        ? null
+        : { ...editor.size, inset: editor.inset, caret: editor.caret },
     pictures,
   });
-  const editor = text === "" ? null : editorProbe(input.draftKey);
   const words = editor?.ref ?? null;
   const inset = editor?.inset ?? 0;
   const centered = editor?.centered ?? false;
@@ -90,6 +94,10 @@ export function launchFromComposer(input: {
                 width: field.width,
                 height: line,
               },
+        seen:
+          field === null
+            ? null
+            : { x: field.pageX, y: field.pageY, width: field.width, height: field.height },
         // Each picture leaves from its tile, or none leaves: the ghosts keep the message's order.
         pictures: shown.every((box) => box !== null) ? shown : [],
       },

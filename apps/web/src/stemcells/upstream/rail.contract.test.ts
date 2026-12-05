@@ -8,7 +8,9 @@ import { describe, expect, it } from "vite-plus/test";
 import appSidebarLayout from "../../components/AppSidebarLayout.tsx?raw";
 import sidebarChrome from "../../components/sidebar/SidebarChrome.tsx?raw";
 import hostPressureWarning from "../../components/sidebar/SidebarHostPressureWarning.tsx?raw";
+import sidebarNavigationSettings from "../../components/settings/SidebarNavigationSettings.tsx?raw";
 import sidebar from "../../components/ui/sidebar.tsx?raw";
+import { OPTIONAL_NAVIGATION_ENTRIES } from "@t3tools/client-runtime/navigation-entries";
 import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 
 describe("the rail's seams", () => {
@@ -20,6 +22,13 @@ describe("the rail's seams", () => {
 
   it("the wide sidebar's foot carries the control back to the rail, after the disk", () => {
     expect(sidebarChrome).toMatch(/<DiskFoot \/>\s*<NarrowColumnButton \/>/);
+  });
+});
+
+describe("Settings › Navigation entries, as the column's foot reads it", () => {
+  it("lets the person hide Usage, by the id and the hook the foot's Usage button reads", () => {
+    expect(OPTIONAL_NAVIGATION_ENTRIES).toContain("usage");
+    expect(sidebarNavigationSettings).toContain("useHiddenNavigationEntries()");
   });
 });
 

@@ -191,7 +191,7 @@ person's own figure, and can start a cleanup Cell, so one low disk is one
 notice: a substitute of `host-pressure-dismissals` on each client leaves `disk`
 out of the kinds the pill shows (`shownHostPressureKinds`). On the phone the
 slot stands over the disk's cards (`useFootRoom`), and a substitute of
-`thread-undo-notice` keeps a Sleep's or a Snooze's unseen undo out of it, so
+`thread-undo-notice` keeps a Settle's or a Snooze's unseen undo out of it, so
 the pill stays through them.
 
 The phone's card swipes away until the disk has news, and the hide rides the same way
@@ -423,8 +423,8 @@ text (`stemcells/docs/fork.md`, "The name transform").
   exact words on one line (enough that only that place says them), the
   part that changes, ours, and how many times the file says them. Ours
   comes from `stemcells/words/`. Entries hold the other words, a thread
-  where ours says something else ("A Cell is asleep" for "Settled
-  thread"), and words a person reads outside a message; an entry wins over
+  where ours says something else ("Wake" for "Un-settle thread"), and
+  words a person reads outside a message; an entry wins over
   the rule on its words.
 - **Where it runs.** In the name transform's own hook, so in every build
   that renames the app: the web (dev and production), the server and the
@@ -641,7 +641,7 @@ library's dependency (above); the rest are substitutes:
   (`upstream/needs.ts`, which takes the web's `proposedPlan.ts` for a plan's
   build) the moment it's given; a substitute of `ThreadUndoNotice` stands
   T3's slot, its notice or else its machine-load pill, over the pill and the
-  disk's cards, and shows no notice for a Sleep or a Snooze. The
+  disk's cards, and shows no notice for a Settle or a Snooze. The
   list's header (`ThreadListFilters`, substituted) is its stage's top, the
   same room on each, under the header's sky (`home/Sky.tsx`); a substitute of
   `WorkspaceConnectionTitle` carries the header's title row up with the list
@@ -656,19 +656,19 @@ library's dependency (above); the rest are substitutes:
   the phone's own screen (`thread-list-v2-row-appearance.ts`; Android's file
   and the iPad's sidebar stay T3's), no row recedes
   (`thread-row-emphasis.ts`: T3 fades a working Cell's card to 55%, where an
-  awake row's light says it flies), and on the home's tabs every shelf stays
-  open, the settled one only on Asleep, and T3's arranging by hand stays off
+  active row's light says it flies), and on the home's tabs every shelf stays
+  open, the settled one only on Settled, and T3's arranging by hand stays off
   (`use-thread-list-v2-shelf-preferences.ts`: open, the settled shelf reads
   the older settled Cells page by page, and elsewhere showed "Loading" and
   grew the home's Cells), and, at the row's seam, draws no header: the tab is
-  the shelf. Asleep counts the older settled Cells the servers keep back with
+  the shelf. Settled counts the older settled Cells the servers keep back with
   those the phone holds (T3's own count, `useOlderSettledShelf`), and reads
   them a page at a time as the person scrolls near its end, where T3's list
   has a Show more button (a seam in `HomeScreen.tsx`,
   `home/SettledPages.tsx`). One of `useThreadListV2.ts` stands each tab in
-  its own order (`upstream/listOrder.ts`): Awake's pins, then the latest the
+  its own order (`upstream/listOrder.ts`): Active's pins, then the latest the
   person brought forward, so a landing, an ask or a flight moves no row
-  (`useThreadListV2.contract.test.ts` pins it), and Asleep's latest asleep
+  (`useThreadListV2.contract.test.ts` pins it), and Settled's latest settled
   first. One of `workspace-connection-status.ts` has
   the header say Cells while the phone loads or syncs them; upstream's own
   test of a module still gets upstream's (`substitutes.cjs`). The seam in the

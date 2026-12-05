@@ -46,7 +46,7 @@ export function useSettledPages(input: {
 function Loading() {
   return (
     <View className="items-center py-4">
-      <ActivityIndicator accessibilityLabel="Loading older Cells asleep" />
+      <ActivityIndicator accessibilityLabel="Loading older settled Cells" />
     </View>
   );
 }

@@ -20,16 +20,16 @@ describe("a project's row where a new Cell's project is chosen", () => {
     expect(projectSignal(cells, hoursAgo)).toBe("3h");
   });
 
-  it("counts its awake Cells before the time", () => {
+  it("counts its active Cells before the time", () => {
     const cells = [
       { usedAt: NOW - 3 * HOUR, awake: true },
       { usedAt: NOW - 1 * HOUR, awake: true },
       { usedAt: NOW - 9 * HOUR, awake: false },
     ];
-    expect(projectSignal(cells, hoursAgo)).toBe("2 awake · 1h");
+    expect(projectSignal(cells, hoursAgo)).toBe("2 active · 1h");
   });
 
-  it("counts an awake Cell whose chat has no time", () => {
-    expect(projectSignal([{ usedAt: null, awake: true }], hoursAgo)).toBe("1 awake");
+  it("counts an active Cell whose chat has no time", () => {
+    expect(projectSignal([{ usedAt: null, awake: true }], hoursAgo)).toBe("1 active");
   });
 });

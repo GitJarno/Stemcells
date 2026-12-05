@@ -22,6 +22,7 @@ vi.mock("@legendapp/list/keyboard", () => ({
 
 const { KeyboardAwareLegendList } = await import("./legendapp-list-keyboard");
 const { feedDrawn } = await import("../../send/feedScrollRef");
+const { endLaunch, launch } = await import("../../send/launch");
 
 const KEY = "env-1:thread-1";
 const SPACER = { anchorIndex: 0, anchorOffset: 16 };
@@ -150,4 +151,34 @@ it("says its rows are drawn once the list is ready, until a new view mounts", ()
   expect(feedDrawn(KEY)).toBe(true);
   act(() => last().refScrollView({ getInnerViewRef: () => null }));
   expect(feedDrawn(KEY)).toBe(false);
+});
+
+it("glides to its end while the person's own send flies to it, and follows a reply at once", () => {
+  const follow = { animated: false, onDataChange: true };
+  shown({ maintainScrollAtEnd: follow });
+  expect(last().maintainScrollAtEnd).toBe(follow);
+  const send = (threadKey: string) => {
+    let id = 0;
+    act(() => {
+      id = launch({
+        threadKey,
+        draftKey: threadKey,
+        fields: [threadKey],
+        text: "Hello",
+        look: null,
+        editor: null,
+        pictures: [],
+      }).id;
+    });
+    return id;
+  };
+  const elsewhere = send("env-1:thread-2");
+  expect(last().maintainScrollAtEnd).toBe(follow);
+  const own = send(KEY);
+  expect(last().maintainScrollAtEnd).toEqual({ ...follow, animated: true });
+  act(() => {
+    endLaunch(own);
+    endLaunch(elsewhere);
+  });
+  expect(last().maintainScrollAtEnd).toBe(follow);
 });
