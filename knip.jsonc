@@ -72,6 +72,8 @@
         // Stemcells: our seams stop calling these (`seams.md`: update source, No telemetry).
         "src/cli/update.ts": ["exports"],
         "src/telemetry/Identify.ts": ["exports"],
+        // Stemcells: server.ts provides ours over `make` (`seams.md`, Phones learn the Tailscale address).
+        "src/environment/DirectEndpoints.ts": ["exports"],
       },
       // Keep the transitive Effect runtime pinned for standalone npm installs.
       // The Vite+ web build prerequisite.
@@ -130,8 +132,6 @@
       // reports an entire component module when nothing imports it.
       "ignoreIssues": {
         "src/components/ui/*.tsx": ["exports", "nsExports", "duplicates"],
-        // Stemcells: our media viewer replaces this host (`seams.md`, ChatView).
-        "src/components/chat/ExpandedImageDialog.tsx": ["exports"],
       },
     },
     "apps/docs": {

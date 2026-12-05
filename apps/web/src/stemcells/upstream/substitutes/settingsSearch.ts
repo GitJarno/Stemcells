@@ -47,11 +47,17 @@ function withOurPages(
 }
 
 // Upstream hands out one list per answer, so ours keep one each too.
-const WITH_SECRETS = withOurPages(Upstream.settingsNavGroups(true));
-const WITHOUT_SECRETS = withOurPages(Upstream.settingsNavGroups(false));
+const navGroupsFor = (hasSecretProvidersEnvironment: boolean) => ({
+  withGateway: withOurPages(Upstream.settingsNavGroups(hasSecretProvidersEnvironment, true)),
+  withoutGateway: withOurPages(Upstream.settingsNavGroups(hasSecretProvidersEnvironment, false)),
+});
+const WITH_SECRETS = navGroupsFor(true);
+const WITHOUT_SECRETS = navGroupsFor(false);
 
 export function settingsNavGroups(
   hasSecretProvidersEnvironment: boolean,
+  hasMcpGatewayEnvironment: boolean,
 ): ReturnType<typeof Upstream.settingsNavGroups> {
-  return hasSecretProvidersEnvironment ? WITH_SECRETS : WITHOUT_SECRETS;
+  const groups = hasSecretProvidersEnvironment ? WITH_SECRETS : WITHOUT_SECRETS;
+  return hasMcpGatewayEnvironment ? groups.withGateway : groups.withoutGateway;
 }

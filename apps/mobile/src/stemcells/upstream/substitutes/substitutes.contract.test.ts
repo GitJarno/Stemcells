@@ -476,7 +476,7 @@ const CASES: Readonly<Record<string, Case>> = {
     importers: {
       "apps/mobile/src/features/threads/thread-list-v2-items.tsx": [
         "./thread-row-emphasis",
-        ["shouldRecedeThreadRow"],
+        ["shouldFadeThreadRow"],
       ],
     },
   },
@@ -987,8 +987,8 @@ describe("the phone's substitutes for upstream modules", () => {
     >().toEqualTypeOf<
       typeof import("../../../features/threads/thread-list-v2-row-appearance").getThreadListV2RowAppearance
     >();
-    expectTypeOf<typeof import("./thread-row-emphasis").shouldRecedeThreadRow>().toEqualTypeOf<
-      typeof import("../../../features/threads/thread-row-emphasis").shouldRecedeThreadRow
+    expectTypeOf<typeof import("./thread-row-emphasis").shouldFadeThreadRow>().toEqualTypeOf<
+      typeof import("../../../features/threads/thread-row-emphasis").shouldFadeThreadRow
     >();
     expectTypeOf<typeof import("./threadListAnimations")>().toEqualTypeOf<
       typeof import("../../../features/threads/threadListAnimations")

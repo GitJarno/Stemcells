@@ -81,6 +81,7 @@ import * as UpstreamMediaActions from "../../../components/media/MediaActions";
 import * as UpstreamComposerContextPresentation from "../../../components/composerContextPresentation";
 import * as UpstreamUserMessageContextChips from "../../../components/chat/UserMessageContextChips";
 import * as UpstreamThreadActionMenuLogic from "../../../components/threadActionMenu.logic";
+import * as UpstreamExpandedImageDialog from "../../../components/chat/ExpandedImageDialog";
 import * as OurBranchToolbar from "./BranchToolbar";
 import * as OurSidebar from "./Sidebar";
 import * as OurBrowserSurfaceSlot from "./BrowserSurfaceSlot";
@@ -158,6 +159,7 @@ import * as OurMediaActions from "./MediaActions";
 import * as OurComposerContextPresentation from "./composerContextPresentation";
 import * as OurUserMessageContextChips from "./UserMessageContextChips";
 import * as OurThreadActionMenuLogic from "./threadActionMenu.logic";
+import * as OurExpandedImageDialog from "./ExpandedImageDialog";
 import * as OurThreadLinks from "./threadLinks";
 import * as OurThreadReference from "./threadReference";
 
@@ -209,6 +211,7 @@ const CASES: Readonly<Record<string, Case>> = {
         "../GitHubStarPrompt",
         ["recordPromptSent"],
       ],
+      "apps/web/src/appInit.tsx": ["./components/GitHubStarPrompt", ["startGitHubStarPromptSync"]],
     },
   },
   "packages/shared/src/favicon.ts": {
@@ -1140,6 +1143,26 @@ const CASES: Readonly<Record<string, Case>> = {
       "apps/web/src/components/Sidebar.tsx": [
         "./threadActionMenu.logic",
         ["buildThreadActionMenuItems"],
+      ],
+    },
+  },
+  "apps/web/src/components/chat/ExpandedImageDialog.tsx": {
+    upstream: UpstreamExpandedImageDialog,
+    substitute: OurExpandedImageDialog satisfies RendersOrNothing<
+      typeof UpstreamExpandedImageDialog
+    >,
+    importers: {
+      "apps/web/src/components/ChatView.tsx": [
+        "./chat/ExpandedImageDialog",
+        ["ExpandedImageDialogHost", "openExpandedImagePreview"],
+      ],
+      "apps/web/src/components/ChatMarkdown.tsx": [
+        "./chat/ExpandedImageDialog",
+        ["ExpandedImageDialog"],
+      ],
+      "apps/web/src/components/files/MermaidViewer.tsx": [
+        "../chat/ExpandedImageDialog",
+        ["ExpandedImageDialog"],
       ],
     },
   },

@@ -30,6 +30,7 @@ import * as SpendHttp from "./spend/http.ts";
 import * as TailscaleHttp from "./tailscale/http.ts";
 import * as ModelList from "./upstream/modelList.ts";
 import * as Triage from "./upstream/triage.ts";
+import * as McpIcons from "./upstream/mcpServerIcons.ts";
 
 // Everything Stemcells adds to the server, mounted by one line in server.ts. Each module
 // says what it adds.
@@ -72,6 +73,9 @@ export const modelList = ModelList.bundledModelList;
 
 /** The triage service server.ts provides in place of upstream's: prepares nothing. */
 export const triage = Triage.noTriage;
+
+/** The MCP server icons server.ts provides in place of upstream's (it hands the tag): none. */
+export const mcpServerIcons = McpIcons.noMcpServerIcons;
 
 /** The addresses server.ts gives clients: upstream's, and the Tailscale one while phones use it. */
 export const directEndpoints = DirectEndpoints.directEndpoints;
