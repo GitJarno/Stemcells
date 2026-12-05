@@ -5,6 +5,8 @@
 
 import { useCallback, useSyncExternalStore } from "react";
 
+import { opening } from "../opening/state";
+
 /** How long one slice of the queue may run, in milliseconds. */
 const SLICE_MS = 8;
 
@@ -12,6 +14,8 @@ const done = new Set<string>();
 const queue = new Map<string, () => void>();
 const waiting = new Map<string, Set<() => void>>();
 let draining = false;
+/** While Cells wait their turn, the opening's word stands: the first screen shows every Cell drawn. */
+let holding: (() => void) | undefined;
 
 function drain(): void {
   const until = Date.now() + SLICE_MS;
@@ -28,6 +32,10 @@ function drain(): void {
   }
   draining = queue.size > 0;
   if (draining) setTimeout(drain, 0);
+  else {
+    holding?.();
+    holding = undefined;
+  }
 }
 
 /** Whether what `key` names has been composed; asked once, `compose` runs in its turn and the caller draws again. */
@@ -43,6 +51,7 @@ export function useComposed(key: string, compose: () => void): boolean {
       if (!queue.has(key)) queue.set(key, compose);
       if (!draining) {
         draining = true;
+        holding = opening.hold();
         setTimeout(drain, 0);
       }
       return () => {

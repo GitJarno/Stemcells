@@ -13,6 +13,7 @@ import { inEffect, NO_PICKS, type Picks } from "../../home/picks";
 import { useMinute } from "../../home/state";
 import { usePicks } from "../../home/usePicks";
 import { LineHome } from "../../line/LineHome";
+import { useHoldOpening } from "../../opening/useHoldOpening";
 import { useKeepReading, useReadings } from "../../line/readings";
 import {
   type OlderSettledScope,
@@ -57,6 +58,9 @@ export function HomeScreen(props: Props) {
     catalogState.connectionError === null;
   const tabbed = ours && (ready || connecting) && props.searchQuery.trim() === "";
   useKeepReading(props.threads, now, inFront && tabbed);
+  // Rows stand in their final order once each saved machine has sent its Cells: the cached list
+  // swapped for the live one moved rows in sight, so the opening holds the first screen for it.
+  useHoldOpening(catalogState.hasConnectingEnvironment || catalogState.hasPendingShellSnapshot);
   // T3's own pick narrows nothing where ours do, or a pick made before ours hides Cells unseen.
   const upstream = ours
     ? { ...props, selectedEnvironmentId: null, selectedProjectKey: null }

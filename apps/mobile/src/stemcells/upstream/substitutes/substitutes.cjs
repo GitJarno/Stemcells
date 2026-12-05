@@ -6,6 +6,10 @@ const path = require("node:path");
 
 /** Upstream module (from the repository's root) to its substitute in this folder. */
 const SUBSTITUTES = {
+  // The opening stands over the app from its first commit, and holds until the first screen is
+  // complete: the launch screen's hide, and the home's wait for its rows, tell it how far it is.
+  "apps/mobile/src/App.tsx": "App.tsx",
+  "apps/mobile/src/features/home/home-launch-splash.ts": "home-launch-splash.ts",
   // No favicon fetched: a link or a page shows the app's own mark.
   "packages/shared/src/favicon.ts": "favicon.ts",
   // Stemcells' mark where T3's showed: the work log's glyph, the header's
@@ -106,6 +110,8 @@ const SUBSTITUTES = {
 
 /** Package upstream's code imports, by name, to its substitute in this folder. */
 const PACKAGES = {
+  // Upstream's hide of the launch screen is one of the opening's cues; the opening hides it.
+  "expo-splash-screen": "expo-splash-screen.ts",
   // The photos picked on Add to Chat reach T3's photo picking as its
   // picker's own.
   "expo-image-picker": "expo-image-picker.ts",
