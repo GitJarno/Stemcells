@@ -43,6 +43,7 @@ const WIDTH = OPENING_BOX.width * SCALE;
 /** Where "stem" ends and "cells" hides, from the word's left, in points. */
 const EDGE = (OPENING_EDGE - OPENING_BOX.x) * SCALE;
 const TUCK = OPENING_TUCK * SCALE;
+const OWN_PAD = WORD_GROUND.pad;
 
 const REVEAL_EASE = Easing.bezierFn(...OPENING_MOTION.revealCurve);
 const BLOOM_EASE = Easing.bezierFn(...OPENING_MOTION.bloomCurve);
@@ -138,32 +139,48 @@ function Word(props: { readonly standing: boolean }) {
       transform: [
         { translateX: at.x - middle.x },
         { translateY: at.y - middle.y },
-        { scale: Math.max(at.scale, LEAST_SCALE) },
+        { scaleX: Math.max(at.scaleX, LEAST_SCALE) },
+        { scaleY: Math.max(at.scaleY, LEAST_SCALE) },
       ],
     };
   });
+  // Where the word stands: re-centred as "cells" comes out, then on its way to the landing. Each
+  // style reads the shared values itself, so it runs again when they change.
+  const flight = (target: Rect | null, p: number, revealing: number) => {
+    "worklet";
+    const tuck = ((1 - revealing) * TUCK) / 2;
+    if (target === null) return { x: tuck, y: 0, scale: 1 };
+    return {
+      x: tuck + (target.x + target.width / 2 - middle.x) * p,
+      y: (target.y + target.height / 2 - middle.y) * p,
+      scale: 1 + (target.width / WIDTH - 1) * p,
+    };
+  };
   const word = useAnimatedStyle(() => {
-    const target = to.get();
-    const p = bloomed.get();
-    const scale = target === null ? 1 : 1 + (target.width / WIDTH - 1) * p;
-    const x = target === null ? 0 : (target.x + target.width / 2 - middle.x) * p;
-    const y = target === null ? 0 : (target.y + target.height / 2 - middle.y) * p;
+    const { x, y, scale } = flight(to.get(), bloomed.get(), reveal.at.get());
     return {
       opacity: 1 - faded.get(),
-      transform: [
-        { translateX: ((1 - reveal.at.get()) * TUCK) / 2 + x },
-        { translateY: y },
-        { scale },
-      ],
+      transform: [{ translateX: x }, { translateY: y }, { scale }],
     };
   });
   // With no wordmark to land on, the word fades in place as the app opens out of it.
   const ink = useAnimatedStyle(() => ({
     opacity: to.get() === null ? Math.max(0, 1 - bloomed.get() / BLOOM_WORD_GONE) : 1,
   }));
-  const own = useAnimatedStyle(() => ({
-    opacity: wordGroundAt(bloomed.get(), to.get() !== null),
-  }));
+  // The word's own ground shrinks with it but keeps its margin on screen, so no row's words show
+  // at its edge as it flies over them.
+  const own = useAnimatedStyle(() => {
+    const { x, y, scale } = flight(to.get(), bloomed.get(), reveal.at.get());
+    return {
+      opacity: (1 - faded.get()) * wordGroundAt(bloomed.get(), to.get() !== null),
+      transform: [
+        { translateX: x },
+        { translateY: y },
+        { scaleX: (WIDTH * scale + OWN_PAD * 2) / (WIDTH + OWN_PAD * 2) },
+        { scaleY: (OPENING_HEIGHT * scale + OWN_PAD * 2) / (OPENING_HEIGHT + OWN_PAD * 2) },
+      ],
+    };
+  });
   const cells = useAnimatedStyle(() => ({
     transform: [{ translateX: -(1 - reveal.at.get()) * TUCK }],
   }));
@@ -195,6 +212,9 @@ function Word(props: { readonly standing: boolean }) {
         ))}
       </Animated.View>
       <Animated.View
+        style={[styles.own, { left: wordLeft - OWN_PAD, top: wordTop - OWN_PAD }, own]}
+      />
+      <Animated.View
         style={[
           {
             position: "absolute",
@@ -206,7 +226,6 @@ function Word(props: { readonly standing: boolean }) {
           word,
         ]}
       >
-        <Animated.View style={[styles.own, own]} />
         <Animated.View style={[styles.fill, ink]}>
           <Half path={WORDMARK_STEM} />
           <View style={[styles.under, { left: EDGE, width: WIDTH - EDGE }]}>
@@ -236,11 +255,11 @@ function Sheet(props: {
 }) {
   const { side, bloomed, shape, window } = props;
   const style = useAnimatedStyle(() => {
-    const { x, y, edge } = bloomAt(shape.get(), bloomed.get());
-    if (side === "top") return { transform: [{ translateY: y - edge - window.height }] };
-    if (side === "bottom") return { transform: [{ translateY: y + edge }] };
-    if (side === "left") return { transform: [{ translateX: x - edge - window.width }] };
-    return { transform: [{ translateX: x + edge }] };
+    const { x, y, edgeX, edgeY } = bloomAt(shape.get(), bloomed.get());
+    if (side === "top") return { transform: [{ translateY: y - edgeY - window.height }] };
+    if (side === "bottom") return { transform: [{ translateY: y + edgeY }] };
+    if (side === "left") return { transform: [{ translateX: x - edgeX - window.width }] };
+    return { transform: [{ translateX: x + edgeX }] };
   });
   return (
     <Animated.View
@@ -310,11 +329,9 @@ const styles = StyleSheet.create({
   // The word's own ground: launch ground past its box, its edge soft, as wide as the word.
   own: {
     position: "absolute",
-    left: -WORD_GROUND.pad,
-    top: -WORD_GROUND.pad,
-    width: WIDTH + WORD_GROUND.pad * 2,
-    height: OPENING_HEIGHT + WORD_GROUND.pad * 2,
-    borderRadius: OPENING_HEIGHT / 2 + WORD_GROUND.pad,
+    width: WIDTH + OWN_PAD * 2,
+    height: OPENING_HEIGHT + OWN_PAD * 2,
+    borderRadius: OPENING_HEIGHT / 2 + OWN_PAD,
     backgroundColor: LOOK.ground,
     boxShadow: [{ offsetX: 0, offsetY: 0, blurRadius: WORD_GROUND.feather, color: LOOK.ground }],
   },

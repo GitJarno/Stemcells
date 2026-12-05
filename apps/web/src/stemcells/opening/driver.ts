@@ -13,6 +13,8 @@ export interface OpeningConfig {
   readonly bloom: number;
   readonly bloomCurve: string;
   readonly feather: number;
+  /** How much wider than tall the bloom starts (`BLOOM_WIDE`). */
+  readonly wide: number;
   /** With no wordmark to land on, the word has faded by this share of the bloom. */
   readonly wordGone: number;
   readonly seam: number;
@@ -97,7 +99,6 @@ export function runOpening(config: OpeningConfig): void {
     );
     const radius = Math.ceil(Math.hypot(width, height) + config.feather);
     const full = (reach + config.feather) / radius;
-    const edge = radius * full - config.seam;
     const timing = { duration: config.bloom, easing: config.bloomCurve, fill: "forwards" } as const;
     const [disc, ...sheets] = Array.from(bloom.children) as HTMLElement[];
     if (!disc || sheets.length !== 4) return leave(false);
@@ -108,23 +109,38 @@ export function runOpening(config: OpeningConfig): void {
       height: `${radius * 2}px`,
       backgroundImage: `radial-gradient(closest-side, transparent ${(((radius - config.feather) / radius) * 100).toFixed(2)}%, var(--opening-ground) 100%)`,
     });
+    // `bloomAt` in stemcells/brand/opening.ts, in steps: wide at first, round at the end.
+    const steps = Array.from({ length: 11 }, (_, index) => {
+      const progress = index / 10;
+      const scaleY = full * progress;
+      const scaleX = scaleY * (1 + (config.wide - 1) * (1 - progress));
+      return {
+        offset: progress,
+        dx: (toX - x) * progress,
+        dy: (toY - y) * progress,
+        scaleX: Math.max(scaleX, 0.001),
+        scaleY: Math.max(scaleY, 0.001),
+        edgeX: radius * scaleX - config.seam,
+        edgeY: radius * scaleY - config.seam,
+      };
+    });
     disc.animate(
-      [
-        { transform: "scale(0.001)" },
-        { transform: `translate(${toX - x}px, ${toY - y}px) scale(${full})` },
-      ],
+      steps.map((at) => ({
+        offset: at.offset,
+        transform: `translate(${at.dx}px, ${at.dy}px) scale(${at.scaleX}, ${at.scaleY})`,
+      })),
       timing,
     );
-    const edges: Array<readonly [string, number, number]> = [
-      ["translateY", y + config.seam - height, toY - edge - height],
-      ["translateY", y - config.seam, toY + edge],
-      ["translateX", x + config.seam - width, toX - edge - width],
-      ["translateX", x - config.seam, toX + edge],
+    const edges: ReadonlyArray<(at: (typeof steps)[number]) => string> = [
+      (at) => `translateY(${y + at.dy - at.edgeY - height}px)`,
+      (at) => `translateY(${y + at.dy + at.edgeY}px)`,
+      (at) => `translateX(${x + at.dx - at.edgeX - width}px)`,
+      (at) => `translateX(${x + at.dx + at.edgeX}px)`,
     ];
     sheets.forEach((sheet, index) => {
-      const [axis, start, done] = edges[index]!;
+      const edge = edges[index]!;
       sheet.animate(
-        [{ transform: `${axis}(${start}px)` }, { transform: `${axis}(${done}px)` }],
+        steps.map((at) => ({ offset: at.offset, transform: edge(at) })),
         timing,
       );
     });

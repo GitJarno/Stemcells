@@ -88,7 +88,7 @@ export const BLOOM_SEAM = 1;
  * Between these shares of the bloom's progress the ground the disc hasn't opened yet thins away,
  * so every part of the first screen, its corners too, has come before the word lands.
  */
-export const BLOOM_THIN = { from: 0.45, to: 0.9 } as const;
+export const BLOOM_THIN = { from: 0.3, to: 0.8 } as const;
 
 /**
  * The word's own ground: as far as `pad` past its box, softening over `feather` more, in points at
@@ -96,7 +96,16 @@ export const BLOOM_THIN = { from: 0.45, to: 0.9 } as const;
  * ever shows under the word. It goes as the word lands, from `lands` of the bloom, or once the word
  * has faded where it stands, from `fades`.
  */
-export const WORD_GROUND = { pad: 10, feather: 20, lands: 0.92, fades: BLOOM_WORD_GONE } as const;
+export const WORD_GROUND = { pad: 14, feather: 24, lands: 0.92, fades: BLOOM_WORD_GONE } as const;
+
+/**
+ * How much wider than tall the bloom starts: as wide as the word's own ground, so the ground parts
+ * all around the word at once rather than as a round hole beside it. It rounds out as it opens.
+ */
+export const BLOOM_WIDE =
+  ((OPENING_BOX.width * OPENING_HEIGHT) / OPENING_BOX.height +
+    2 * (WORD_GROUND.pad + WORD_GROUND.feather)) /
+  (OPENING_HEIGHT + 2 * (WORD_GROUND.pad + WORD_GROUND.feather));
 
 type Point = { readonly x: number; readonly y: number };
 
@@ -146,18 +155,21 @@ export function bloomOf(
 }
 
 /**
- * The bloom at `progress`: its middle, on the word's own path; the disc's scale; and each sheet's
- * inner edge from the middle, a point inside the disc's square, so no seam shows. At 0 the sheets
- * meet over the middle.
+ * The bloom at `progress`: its middle, on the word's own path; the disc's scale across and down,
+ * wide at first and round at the end; and how far past the middle the sheets' inner edges stand
+ * across and down, inside the disc's box, so no seam shows. At 0 the sheets meet over the middle.
  */
 export function bloomAt(shape: ReturnType<typeof bloomOf>, progress: number) {
   "worklet";
-  const scale = shape.full * progress;
+  const scaleY = shape.full * progress;
+  const scaleX = scaleY * (1 + (BLOOM_WIDE - 1) * (1 - progress));
   return {
     x: shape.from.x + (shape.to.x - shape.from.x) * progress,
     y: shape.from.y + (shape.to.y - shape.from.y) * progress,
-    scale,
-    edge: shape.radius * scale - BLOOM_SEAM,
+    scaleX,
+    scaleY,
+    edgeX: shape.radius * scaleX - BLOOM_SEAM,
+    edgeY: shape.radius * scaleY - BLOOM_SEAM,
   };
 }
 
