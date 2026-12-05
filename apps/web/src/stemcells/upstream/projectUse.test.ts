@@ -30,7 +30,7 @@ function cell(
 }
 
 describe("a project's row in the Mac's new chat picker", () => {
-  it("counts its awake Cells and says when the person last wrote to one", () => {
+  it("counts its active Cells and says when the person last wrote to one", () => {
     const shells = [
       cell("awake", 90),
       cell("asleep", 30, { settledOverride: "settled", settledAt: ago(20) }),
@@ -48,8 +48,8 @@ describe("a project's row in the Mac's new chat picker", () => {
       cell("aski", 2, { providerInstanceId: ProviderInstanceId.make(ASKI_INSTANCE_ID) }),
       cell("elsewhere", 3, {}, shop),
     ];
-    expect(projectSignalOf(shells, [website], NOW)).toBe("2 awake · 30m");
-    expect(projectSignalOf(shells, [website, shop], NOW)).toBe("3 awake · 3m");
+    expect(projectSignalOf(shells, [website], NOW)).toBe("2 active · 30m");
+    expect(projectSignalOf(shells, [website, shop], NOW)).toBe("3 active · 3m");
     expect(
       projectSignalOf(shells, [{ environmentId, projectId: ProjectId.make("new") }], NOW),
     ).toBeNull();

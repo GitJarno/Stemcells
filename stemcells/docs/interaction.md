@@ -33,8 +33,8 @@ Aski and its copies (`aski/`), and the Cell forming (`cell/`).
 - **A copy into a chip** shrinks away there: the Cell stands in its pane
   when the person goes to it.
 - **From Aski's room**, each Cell Aski launches gets a copy from Aski to
-  its row at the top of Awake (A plan's Cells in Awake, below), or to its tab's
-  chip while Awake is out of sight (`aski/copies.ts`).
+  its row at the top of Active (A plan's Cells in Active, below), or to its tab's
+  chip while Active is out of sight (`aski/copies.ts`).
 - **On the phone**, a Cell forming in its card on the home gets a copy
   that buds off Aski's button (`home/copies.ts`). Where Aski's
   chat stands beside the home (an unfolded iPhone Duo, an iPad), the copy
@@ -69,15 +69,16 @@ is one bar: the pill, and Search Cells as a round button beside it. The
 search's field opens in the bar's place, and closing it brings the stages back
 (`home/footSearch.ts`). Where a search field stands under the pill, it rides
 the keyboard with it. The pill leaves while a search is typed, when the list
-is the search's: hits from every stage, Awake before Asleep, ending on a row
+is the search's: hits from every stage, Active before Settled, ending on a row
 that hands the words to Aski.
 
 - **The counts** always show. Where a stage's word would truncate, every
-  stage reads its icon and count instead: a question bubble, a sun and a
-  moon, Asleep's 0 too. One rule, by measured width, on the Mac's column
+  stage reads its icon and count instead: a question bubble, a bolt and a
+  moon, Settled's 0 too. One rule, by measured width, on the Mac's column
   and the Duo's bar alike (`rail/stageForm.ts`); the word still names it.
-- **The night** behind the header says Asleep: the moon at its real phase,
-  the stars, and now and then a shooting star. Input and Awake have none. It
+- **The night** behind the header says Settled, rest after work: the moon at
+  its real phase, the stars, and now and then a shooting star. Input and
+  Active have none. It
   falls and lifts as the stage turns, quickly and from wherever it stands.
 
 ## The column's rows
@@ -92,13 +93,13 @@ when they act.
 - **Moving** is one system on the Mac and the phone
   (`motion/listMotion.ts`): a row moves to its new slot, enters where it
   lands (fading in, its light blooming once the first time its stage is
-  seen) or leaves by folding while the rest move up. Sleep and Wake are a
+  seen) or leaves by folding while the rest move up. Settle and Wake are a
   leave whose Cell hops into the other stage's count on the move's curve
   (`rail/Hops.tsx`, the phone's `home/hops.ts`).
 - **Reduce Motion**: no band, nothing glides or flies; rows stand in place
   and an entering row's light still blooms.
 
-## A plan's Cells in Awake
+## A plan's Cells in Active
 
 A Cell Aski's plan starts is a row like any other from its first frame: its
 title, its state and its time, in the list's own spacing. It says nothing of
@@ -112,7 +113,7 @@ there, glyphs, blocks, hop.
   (`cell/forming.ts`), Cells that start together a stagger apart, each with
   its copy (`home/copies.ts`). Sent from Aski's chat on a narrow screen, they
   form as the person comes back to the home.
-- **On the Mac** the row stands at Awake's top, under the pins, a moment
+- **On the Mac** the row stands at Active's top, under the pins, a moment
   before the machine lists its Cell: the plan names its rows
   (`stemcells/aski/planned.ts`) and one director says when each lands
   (`stemcells/aski/arrivals.ts`), 150 ms apart, four forming at most. It is

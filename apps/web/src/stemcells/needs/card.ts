@@ -182,23 +182,23 @@ const goAhead = (recommended: boolean) =>
     { kind: "goAhead" },
     { consequence: `Sends “${PHRASES.goAhead}”`, recommended },
   );
-/** The id of "Nothing to do", which the card shows as its Sleep. */
+/** The id of "Nothing to do", which the card shows as its Settle. */
 export const NOTHING_TO_DO = "nothing-to-do";
 const nothingToDo = option(
   NOTHING_TO_DO,
   "Nothing to do",
   { kind: "nothingToDo" },
-  { consequence: "The Cell sleeps. Nothing is sent." },
+  { consequence: "The Cell settles. Nothing is sent." },
 );
 /**
  * The chat's own way past its ask, in Nothing to do's place: the ask leaves every screen and
- * its Cell stays as it is, awake, its pane open. Its next run asks afresh.
+ * its Cell stays as it is, active, its pane open. Its next run asks afresh.
  */
 export const SKIP: CardOption = option(
   "skip",
   "Skip",
   { kind: "skip" },
-  { consequence: "Clears the ask. The Cell stays awake, and nothing is sent." },
+  { consequence: "Clears the ask. The Cell stays active, and nothing is sent." },
 );
 const reply = (placeholder: string) =>
   option("reply", "Reply…", { kind: "reply" }, { words: placeholder });
@@ -447,7 +447,7 @@ export function cardOf(need: Need, now: number, disk: DiskFailure = null): Card 
                 "carry-on",
                 "Carry on at the reset",
                 { kind: "carryOn" },
-                { consequence: `It sleeps until ${when}, then goes on by itself.` },
+                { consequence: `It snoozes until ${when}, then goes on by itself.` },
               ),
             ],
           }

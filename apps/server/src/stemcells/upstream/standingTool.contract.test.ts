@@ -100,7 +100,7 @@ it.effect("Aski reads where every Cell stands through upstream's MCP server", ()
       report: [
         "Nothing needs you.",
         "",
-        "Landed, awake (1):",
+        "Landed, active (1):",
         "[Otter](t3-thread://v1/thread-otter) · Harbor · #281 merged",
       ].join("\n"),
     });
@@ -201,7 +201,7 @@ it.effect(
         report: [
           "Nothing needs you.",
           "",
-          "Landed, awake (2):",
+          "Landed, active (2):",
           "[Badger](t3-thread://v1/thread-badger) · Harbor · Done.",
           "[Wren](t3-thread://v1/thread-wren) · Harbor docs · Done.",
         ].join("\n"),

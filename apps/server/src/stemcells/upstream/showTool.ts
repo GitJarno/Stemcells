@@ -12,6 +12,7 @@ import * as Toolkit from "effect/ai/Toolkit";
 
 import { SHOW_TOOL, showOfInput, type ShowInput } from "../../../../../stemcells/aski/show.ts";
 import { crumbsFor, placeOf } from "../../../../../stemcells/settings/places.ts";
+import { STAGE_WORDS } from "../../../../../stemcells/words/awake.ts";
 import type { toolkitRegistration } from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
@@ -28,7 +29,10 @@ const ShowTool = Tool.make(SHOW_TOOL, {
         description: "A place as Settings names it, such as `Settings › Providers › Codex`.",
       }),
     ),
-    stage: Schema.optionalKey(Schema.Literals(["Input", "Awake", "Asleep"])),
+    // A string, not literals: a chat from before the rename still says Awake or Asleep (`show.ts`).
+    stage: Schema.optionalKey(
+      Schema.String.annotate({ description: "A stage of the home: Input, Active or Settled." }),
+    ),
   }),
   success: Schema.Struct({ shown: Schema.String }),
   failure: OrchestratorMcpFailure,
@@ -67,10 +71,12 @@ const handlers = McpToolAccess.toLayer(
           if (show === null) {
             return yield* failure(
               "invalid_request",
-              "Name exactly one: a Cell's threadId, a place in Settings as Settings names it, or a stage.",
+              "Name exactly one: a Cell's threadId, a place in Settings as Settings names it, or a stage (Input, Active or Settled).",
             );
           }
-          if (show.kind === "stage") return { shown: `Shown: the home's ${input.stage} stage.` };
+          if (show.kind === "stage") {
+            return { shown: `Shown: the home's ${STAGE_WORDS[show.stage]} stage.` };
+          }
           if (show.kind === "settings") {
             const place = placeOf(show.place);
             return {

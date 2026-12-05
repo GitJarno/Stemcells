@@ -56,8 +56,8 @@ export async function settleFromAnyStage(
     toastManager.add(
       stackedThreadToast({
         type: "error",
-        title: "Couldn't stop it, so it's still awake",
-        description: "Try Sleep again once it has stopped.",
+        title: "Couldn't stop it, so it's still active",
+        description: "Try Settle again once it has stopped.",
       }),
     );
     return false;

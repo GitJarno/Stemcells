@@ -149,18 +149,18 @@ your computer:
   list. On an iPad or an unfolded Duo, and on your computer, turning to
   Input opens the top one beside the list. Once the last is answered, it
   says what you got going again.
-- **Awake**: every Cell in play, the one you last sent off on top. A row
+- **Active**: every Cell in play, the one you last sent off on top. A row
   never moves on its own; its icon says whether the Cell is flying, has
-  landed, or asks you something (Input). **Sleep** the ones you're done
-  with, now or until a time.
-- **Asleep**: Cells you've slept, the latest first; one asleep until a
-  time says when it wakes. **Wake** brings one back.
+  landed, or asks you something (Input). **Settle** the ones you're done
+  with, or **Snooze** one until a time.
+- **Settled**: Cells you've settled, the latest first; a snoozed one says
+  when it wakes. **Wake** brings one back.
 
 A Cell that asks you something asks in its own chat: a card at the chat's
 end holds the question and its answers, and a tap on one of its lines
 takes you to the reply it came from. **Not now** puts it off, and the
 composer answers in your own words. An answer is sent the moment you give
-it, as Sleep and Wake are: a Cell slept by mistake is one Wake away. The app's icon counts
+it, as Settle and Wake are: a Cell settled by mistake is one Wake away. The app's icon counts
 every ask, and holding Aski's button offers the next one.
 
 ### Notifications on your phone

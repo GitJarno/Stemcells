@@ -414,7 +414,7 @@ const PHASES = {
         await sleep(200);
       }
     }
-    await said(page, "Un-settle");
+    await said(page, "Wake");
     await sleep(2000);
     await capture(
       page,
@@ -430,12 +430,12 @@ const PHASES = {
         if (await kept()) break;
         if (tries > 2) throw new Error("the settled Cell did not stay open at 393px");
       }
-      await said(phone, "Un-settle");
+      await said(phone, "Wake");
       await sleep(2000);
       await capture(
         phone,
         "arc-settled-phone",
-        "As arc-settled in a 393px-wide browser: the settled Cell's tab, Un-settle on the composer line.",
+        "As arc-settled in a 393px-wide browser: the settled Cell's tab, Wake on the composer line.",
       );
     });
   },
