@@ -1,16 +1,21 @@
 import { expect, it } from "vite-plus/test";
 
 import {
+  cancelPin,
   expectedPin,
   expectPin,
   freePin,
+  heldPin,
+  holdStep,
+  keyboardSettled,
   onPinStir,
   pinFree,
+  pinHeld,
   pinOf,
   pinSpacer,
-  pinStirred,
   pinTo,
   sayPinSpace,
+  sendClosing,
   standOf,
   STIR,
   unpin,
@@ -98,21 +103,67 @@ it("ends the pin once the reply has used the room it had, and not before it had 
   expect(pinFree("d")).toBe(false);
 });
 
-it("says the list is stirring for a while after it changes the room, and tells the hold as it does", () => {
+it("expects nothing of a send that made no message, unless a newer send is waiting", () => {
+  const refused = expectPin("f", 1000);
+  cancelPin("f", refused);
+  expect(expectedPin("f", 1000)).toBeNull();
+  const first = expectPin("f", 2000);
+  const second = expectPin("f", 2100);
+  // The first send's refusal says nothing of the second.
+  cancelPin("f", first);
+  expect(expectedPin("f", 2100)).toBe(second);
+  unpin("f");
+});
+
+it("says a send is taking the keyboard down until it is down, comes up again, or the send is refused", () => {
+  expect(sendClosing("g")).toBe(false);
+  expectPin("g");
+  expect(sendClosing("g")).toBe(true);
+  keyboardSettled();
+  expect(sendClosing("g")).toBe(false);
+  cancelPin("g", expectPin("g"));
+  expect(sendClosing("g")).toBe(false);
+  unpin("g");
+});
+
+it("tells the hold how far the list changed the room, as it does", () => {
   const heard: Array<number> = [];
   pinTo("e", "m1");
-  const stop = onPinStir("e", () => heard.push(heard.length));
-  sayPinSpace("e", 300, 1000);
-  expect(pinStirred("e", 1000 + STIR - 1)).toBe(true);
-  expect(pinStirred("e", 1000 + STIR)).toBe(false);
-  // The same room said again is no change.
-  sayPinSpace("e", 300, 5000);
-  expect(pinStirred("e", 5000)).toBe(false);
-  sayPinSpace("e", 280, 6000);
-  expect(pinStirred("e", 6000)).toBe(true);
-  expect(heard).toHaveLength(2);
+  const stop = onPinStir("e", (by) => heard.push(by));
+  // The room as first said is no change, nor is the same room said again.
+  sayPinSpace("e", 300);
+  sayPinSpace("e", 300);
+  sayPinSpace("e", 277);
+  sayPinSpace("e", 290);
+  expect(heard).toEqual([23, 13]);
   stop();
-  sayPinSpace("e", 260, 7000);
+  sayPinSpace("e", 260);
   expect(heard).toHaveLength(2);
   unpin("e");
+});
+
+it("undoes a scroll no further than the room just changed by, and lets any other go", () => {
+  // On its way to its place the feed is not held; it is once it arrives.
+  expect(holdStep(false, -40, 23)).toEqual({ holding: false, undo: false });
+  expect(holdStep(false, 0.6, 0)).toEqual({ holding: true, undo: false });
+  expect(holdStep(true, 0.3, 0)).toEqual({ holding: true, undo: false });
+  // The list's own slip is a row's growth, either way.
+  expect(holdStep(true, -23, 23)).toEqual({ holding: true, undo: true });
+  expect(holdStep(true, 23.8, 23)).toEqual({ holding: true, undo: true });
+  // The status bar's tap or VoiceOver while a reply streams: further than any row grew.
+  expect(holdStep(true, -60, 23)).toEqual({ holding: false, undo: false });
+  // With the list at rest every scroll is somebody's.
+  expect(holdStep(true, -2, 0)).toEqual({ holding: false, undo: false });
+});
+
+it("takes the scroll after the hold moved the feed for the hold's, for a moment", () => {
+  expect(pinHeld("h", 1000)).toBe(false);
+  // No pin, nothing held.
+  heldPin("h", 1000);
+  expect(pinHeld("h", 1000)).toBe(false);
+  pinTo("h", "m1");
+  heldPin("h", 1000);
+  expect(pinHeld("h", 1000 + STIR - 1)).toBe(true);
+  expect(pinHeld("h", 1000 + STIR)).toBe(false);
+  unpin("h");
 });

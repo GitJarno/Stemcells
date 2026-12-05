@@ -14,7 +14,7 @@ import {
 import { KeyboardAwareLegendList as PackageList } from "@legendapp/list/keyboard";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { CHAT_LIST_ANCHOR_OFFSET } from "@t3tools/shared/chatList";
-import { KeyboardController } from "react-native-keyboard-controller";
+import { KeyboardController, KeyboardEvents } from "react-native-keyboard-controller";
 
 import { FAR_SEND, isDipped, isFar, useFarSend } from "../../send/farSend";
 import { feedReady, feedScrollRef } from "../../send/feedScrollRef";
@@ -23,13 +23,15 @@ import { sentMessageOf } from "../sentRows";
 import {
   expectedPin,
   freePin,
+  keyboardSettled,
   movedPin,
   pinFree,
+  pinHeld,
   pinOf,
   pinSpacer,
-  pinStirred,
   pinTo,
   sayPinSpace,
+  sendClosing,
   spaceOf,
   standOf,
   subscribePins,
@@ -57,9 +59,12 @@ interface Live {
   readonly inset: number;
   readonly under: { readonly get: () => number } | undefined;
   readonly viewport: number;
-  readonly sending: boolean;
 }
 const lives = new WeakMap<LegendListRef, Live>();
+
+// A send takes the keyboard down (`sendClosing`) until it is down, or comes up again.
+KeyboardEvents.addListener("keyboardDidHide", keyboardSettled);
+KeyboardEvents.addListener("keyboardWillShow", keyboardSettled);
 
 /** The list's own scrolls, as they were before its handle was made ours, and its end told anew. */
 interface Own {
@@ -111,7 +116,7 @@ function ours(node: LegendListRef): Own {
     // With the keyboard up the scroll view's inset is the keyboard's to say, but not while a
     // send takes it down: the reports then fall to the room frames behind the rows, and a row
     // measuring meanwhile sent the feed to an end that far too low.
-    const keyboard = now?.sending ? 0 : KeyboardController.state().height;
+    const keyboard = sendClosing(now?.dataKey) ? 0 : KeyboardController.state().height;
     if (!now || space === null || keyboard !== 0) return null;
     return now.inset + Math.min(now.viewport, Math.max(space, now.under?.get() ?? 0));
   });
@@ -186,8 +191,8 @@ function ChatList<ItemT>({
   );
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The list's handle is asked for its end long after the render that attached it: what it reads then is kept beside it.
   useLayoutEffect(() => {
-    if (list) lives.set(list, { dataKey, inset, under, viewport, sending });
-  }, [list, dataKey, inset, under, viewport, sending]);
+    if (list) lives.set(list, { dataKey, inset, under, viewport });
+  }, [list, dataKey, inset, under, viewport]);
   const follow = props.maintainScrollAtEnd;
   // The list sizes an undrawn row by its kind's average, so a turn's new rows moved every undrawn
   // row above and the scroll caught up frames later, a blank flash. Rows that come in while the
@@ -195,13 +200,17 @@ function ChatList<ItemT>({
   const [opened, setOpened] = useState<{ key: unknown; rows: ReadonlySet<string> } | null>(null);
   if (data !== undefined && data.length > 0 && keyExtractor && opened?.key !== dataKey)
     setOpened({ key: dataKey, rows: new Set(data.map(keyExtractor)) });
-  // From the first row the chat did not open with: a row that comes and goes under one name (a
-  // turn's live row) is among the rows it opened with, and among every later turn's too.
+  // From the first row the chat did not open with, after one it did: a row that comes and goes
+  // under one name (a turn's live row) is among the rows it opened with, and among every later
+  // turn's too, and earlier rows loaded above them are no turn's new rows.
   let newFrom = Infinity;
   if (data !== undefined && keyExtractor !== undefined && opened) {
     const rows = opened.rows;
-    const first = data.findIndex((row, index) => !rows.has(keyExtractor(row, index)));
-    newFrom = first === -1 ? data.length : first;
+    const known = (index: number) => rows.has(keyExtractor(data[index]!, index));
+    let first = 0;
+    while (first < data.length && !known(first)) first += 1;
+    while (first < data.length && known(first)) first += 1;
+    newFrom = first;
   }
   const ownType = props.getItemType;
   // The message the person just sent here stands at the top, the room for its reply under it:
@@ -325,9 +334,9 @@ function ChatList<ItemT>({
     }
     // Only while the list follows its end does it place rows and scroll in one frame, so a feed
     // the hold kept by its place follows again.
-    if (!far && pinStirred(dataKey)) return void owns.get(list)?.toEnd({ animated: false });
-    // Moved with the list at rest and no finger down (the status bar's tap, VoiceOver, a jump
-    // to a row): the feed is theirs.
+    if (!far && pinHeld(dataKey)) return void owns.get(list)?.toEnd({ animated: false });
+    // Moved by no hold and with no finger down (the status bar's tap, VoiceOver, a jump to a
+    // row): the feed is theirs.
     freePin(dataKey);
   }, [dataKey, following, list, pinned, pinnedId, arrived, free, follow, sending]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A chat left pins nothing when it is opened again: it shows its end.

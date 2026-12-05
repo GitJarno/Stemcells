@@ -1,13 +1,15 @@
 // Holds a chat's feed where its pinned message stands (`pin.ts`), on the UI thread: the room
 // under the message and the rows it makes way for reach the scroll view frames apart, so while
-// the list is changing that room, a scroll away from the place is its own and undone in its
-// frame. At any other time a scroll is somebody's (a tap on the status bar, VoiceOver).
+// the list is changing that room, a scroll no further than the change is its own and undone in
+// its frame. Any other scroll is somebody's (a tap on the status bar, VoiceOver).
 import { useEffect, useSyncExternalStore } from "react";
 import type { View } from "react-native";
 import { useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import {
   cancelAnimation,
   measure,
+  ReduceMotion,
+  runOnJS,
   scrollTo,
   useAnimatedReaction,
   useAnimatedRef,
@@ -17,13 +19,12 @@ import {
 } from "react-native-reanimated";
 
 import type { FeedScroll } from "./feedScroll";
-import { onPinStir, standOf, STIR, subscribePins } from "./pin";
+import { heldPin, holdStep, onPinStir, standOf, STIR, subscribePins } from "./pin";
 
-/** The feed has arrived at its pinned place within this (px), and is put back once it is further off than `OFF`. */
-const ARRIVED = 1;
-const OFF = 0.5;
 /** A feed that has stood still this long (ms) off its place is not on its way there: it is brought. */
 const REST = 160;
+/** A clock, not a motion: Reduce Motion would end it at once. */
+const TICK = { duration: 1, reduceMotion: ReduceMotion.Never } as const;
 
 export function usePinHold(threadKey: string, feed: FeedScroll): void {
   const stand = useSyncExternalStore(subscribePins, () => standOf(threadKey));
@@ -34,8 +35,19 @@ export function usePinHold(threadKey: string, feed: FeedScroll): void {
   const rested = useSharedValue(0);
   const brought = useSharedValue(-1);
   const stirredAt = useSharedValue(0);
+  const stirredBy = useSharedValue(0);
+  const saidAt = useSharedValue(0);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hears the list change the room as it does, ahead of the render that draws it.
-  useEffect(() => onPinStir(threadKey, () => stirredAt.set(Date.now())), [threadKey, stirredAt]);
+  useEffect(
+    () =>
+      onPinStir(threadKey, (by) => {
+        const now = Date.now();
+        // Changes close together slip the feed together.
+        stirredBy.set(now - stirredAt.get() < STIR ? stirredBy.get() + by : by);
+        stirredAt.set(now);
+      }),
+    [threadKey, stirredAt, stirredBy],
+  );
   const keyboard = useReanimatedKeyboardAnimation();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hands the list's pinned row and its room to the hold on the UI thread.
   useEffect(() => {
@@ -67,6 +79,14 @@ export function usePinHold(threadKey: string, feed: FeedScroll): void {
     const { top, most } = pinned.value;
     return here.pageY - inner.pageY - top + Math.max(0, here.height - most);
   };
+  /** The list takes a scroll it did not make for the person's: it is told this one is the hold's. */
+  const ours = () => {
+    "worklet";
+    const now = Date.now();
+    if (now - saidAt.value < STIR / 4) return;
+    saidAt.value = now;
+    runOnJS(heldPin)(threadKey);
+  };
   useAnimatedReaction(
     () => ({
       at: feed.offset.value?.y ?? null,
@@ -82,32 +102,35 @@ export function usePinHold(threadKey: string, feed: FeedScroll): void {
         return;
       }
       // The list moving its rows moves the place too, and brings the feed there itself.
-      if (Math.abs(to - stood.value) > OFF) {
+      if (Math.abs(to - stood.value) > 0.5) {
         stood.value = to;
         holding.value = false;
       }
-      const off = Math.abs(now.at - to);
-      if (!holding.value) holding.value = off <= ARRIVED;
-      else if (off > OFF) {
-        if (Date.now() - stirredAt.value < STIR) scrollTo(feed.scroll, 0, to, false);
-        else holding.value = false;
+      const stirred = Date.now() - stirredAt.value < STIR ? stirredBy.value : 0;
+      const next = holdStep(holding.value, now.at - to, stirred);
+      holding.value = next.holding;
+      if (next.undo) {
+        ours();
+        scrollTo(feed.scroll, 0, to, false);
       }
       // Off its place, the feed is on its way there or stranded: resting tells which.
-      if (!holding.value && brought.value !== to) {
-        rested.value = withDelay(REST, withTiming(1, { duration: 1 }));
+      if (!next.holding && brought.value !== to) {
+        rested.value = withDelay(REST, withTiming(1, TICK), ReduceMotion.Never);
       }
     },
   );
-  // A row that measures while the keyboard goes down, or an end the scroll view says late, leaves
-  // the feed resting off its place with nothing due to move it: it is brought there, once.
+  // A row that measures while the keyboard goes down, an end the scroll view says late, or the
+  // list's own slip back leaves the feed resting off its place with nothing due to move it: it
+  // is brought there, once.
   useAnimatedReaction(
     () => rested.value === 1,
     (due, was) => {
       if (!due || was) return;
       const at = feed.offset.value?.y ?? null;
       const to = place();
-      if (at === null || to === null || Math.abs(at - to) <= ARRIVED) return;
+      if (at === null || to === null || Math.abs(at - to) <= 1) return;
       brought.set(to);
+      ours();
       scrollTo(feed.scroll, 0, to, true);
     },
   );

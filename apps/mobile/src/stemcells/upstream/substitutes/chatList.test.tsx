@@ -22,14 +22,19 @@ vi.mock("@legendapp/list/keyboard", () => ({
 
 // The keyboard's native side can't load in Node either: it is down unless a case raises it.
 const keyboard = { height: 0 };
+const keyboardHeard = new Map<string, () => void>();
 vi.mock("react-native-keyboard-controller", () => ({
   KeyboardController: { state: () => keyboard },
+  KeyboardEvents: {
+    addListener: (name: string, listener: () => void) => void keyboardHeard.set(name, listener),
+  },
 }));
 
 const { KeyboardAwareLegendList } = await import("./legendapp-list-keyboard");
 const { feedDrawn } = await import("../../send/feedScrollRef");
 const { endLaunch, launch } = await import("../../send/launch");
-const { expectPin, pinFree, pinOf, sayPinSpace } = await import("../../send/pin");
+const { cancelPin, expectPin, heldPin, pinFree, pinOf, sayPinSpace } =
+  await import("../../send/pin");
 const { isDipped } = await import("../../send/farSend");
 const { CHAT_LIST_ANCHOR_OFFSET } = await import("@t3tools/shared/chatList");
 
@@ -309,6 +314,10 @@ it("sizes a turn's new rows apart in a chat opened mid-turn, whose live row keep
   list.render({ data: more });
   // The live row was among the rows the chat opened with, and stands after the first new one.
   expect([kind(more, 0), kind(more, 1), kind(more, 2)]).toEqual(["work", "work:new", "work:new"]);
+  // Earlier rows loaded above are no turn's new rows, and make none of the rows under them new.
+  const older = [reply("r0"), reply("r1"), live];
+  list.render({ data: older });
+  expect([kind(older, 0), kind(older, 1), kind(older, 2)]).toEqual(["work", "work", "work"]);
 });
 
 it("dips the feed for a send made far from its end, and leaves upstream's scroll out meanwhile", () => {
@@ -461,7 +470,7 @@ it("lets a pinned feed go to a jump the person asked for, and to a scroll with n
   expect(own.scrollToEnd).not.toHaveBeenCalled();
 });
 
-it("follows its end again when the list itself left it, changing the room under the pin", () => {
+it("follows its end again when the hold put the feed back, which the list takes for a scroll", () => {
   const key = "env-1:thread-11";
   const { node, own, follows } = handle(0);
   const rows = [said("m1", "Earlier"), reply("r1")];
@@ -470,7 +479,10 @@ it("follows its end again when the list itself left it, changing the room under 
   list.measure(600, 9000);
   act(() => expectPin(key));
   list.render({ data: [...rows, said("m2", "Mine")] });
-  act(() => sayPinSpace(key, 300));
+  act(() => {
+    sayPinSpace(key, 300);
+    heldPin(key);
+  });
   own.scrollToEnd.mockClear();
   follows(false);
   expect(pinFree(key)).toBe(false);
@@ -498,12 +510,15 @@ it("takes no end from the scroll view beyond the room the list keeps now, nor wh
   expect(report(200)).toBe(200);
   // With the keyboard up the inset is the keyboard's to say,
   keyboard.height = 336;
+  keyboardHeard.get("keyboardWillShow")!();
   expect(report(500)).toBe(500);
-  // but not while a send takes it down.
-  let id = 0;
-  act(() => {
-    id = flown(key).id;
-  });
+  // but not while a send takes it down, flown or not,
+  const send = expectPin(key);
   expect(report(500)).toBe(320);
-  act(() => endLaunch(id));
+  // unless it was refused, and the keyboard stays.
+  cancelPin(key, send);
+  expect(report(500)).toBe(500);
+  expectPin(key);
+  keyboardHeard.get("keyboardDidHide")!();
+  expect(report(500)).toBe(500);
 });

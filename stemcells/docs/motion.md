@@ -183,9 +183,10 @@ The chat is where these meet, on both surfaces.
       takes it down.
     - What strays remain are undone on the UI thread, in the frame they
       happen (`send/PinHold.ts`), while no finger is on the feed and the
-      keyboard is down, and only for a moment after the list changed the
-      room: a scroll at any other time is somebody's. A feed left resting off
-      its place, by a row that measured as the keyboard went down, is brought
+      keyboard is down, and only a scroll no further than the room just
+      changed by: the list's own are a row's growth each. One further, or
+      with the list at rest, is somebody's. A feed left resting off its
+      place, by a row that measured as the keyboard went down, is brought
       there once. The hold measures the row itself: the list's own figure for
       it leaves out the content's padding.
     - The list sizes an undrawn row by its kind's average. A turn's new rows

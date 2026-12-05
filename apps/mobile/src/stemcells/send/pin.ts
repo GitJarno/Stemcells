@@ -31,10 +31,33 @@ const MESSAGE_SHARE = 0.5;
 /** A send that has brought no message this long after (ms) pins none: queued, refused, lost. */
 const EXPECTED_FOR = 8000;
 /**
- * The list is rearranging its end for this long (ms) after it changes the room: a scroll then may
- * be its own, to an end said late. One at any other time is somebody's.
+ * The list is rearranging its end for this long (ms) after it changes the room: a scroll then,
+ * no further than the room changed by, is its own, to an end it took a frame early or late. Any
+ * other is somebody's.
  */
 export const STIR = 600;
+/** The feed has arrived at its pinned place within this (px), and has left it once further off than `OFF`. */
+const ARRIVED = 1;
+const OFF = 0.5;
+
+/**
+ * What the hold does with a feed `off` its place (px): it holds a feed that arrived, and undoes
+ * a scroll no further than the room `stirred` by (px, 0 with the list at rest): the list's own,
+ * which is a row's growth each time. A scroll further is somebody's (the status bar's tap,
+ * VoiceOver), and lets the feed go.
+ */
+export function holdStep(
+  holding: boolean,
+  off: number,
+  stirred: number,
+): { readonly holding: boolean; readonly undo: boolean } {
+  "worklet";
+  const far = Math.abs(off);
+  if (!holding) return { holding: far <= ARRIVED, undo: false };
+  if (far <= OFF) return { holding: true, undo: false };
+  const undo = stirred > 0 && far <= stirred + ARRIVED;
+  return { holding: undo, undo };
+}
 
 /**
  * The room a list `viewport` tall keeps under the row `index`, `top` under the list's own top:
@@ -61,10 +84,12 @@ const pins = new Map<string, Pin>();
 const watched = new Map<string, { list: PinList; spacer: PinSpacer }>();
 const spaces = new Map<string, number>();
 const stands = new Map<string, PinStand>();
-/** Chats whose pin has had room under it, and when each last changed that room. */
+/** Chats whose pin has had room under it. */
 const roomed = new Set<string>();
-const stirs = new Map<string, number>();
-const stirred = new Map<string, Set<() => void>>();
+/** Chats whose send is taking the keyboard down, and when the hold last moved each one's feed. */
+const closing = new Set<string>();
+const helds = new Map<string, number>();
+const stirred = new Map<string, Set<(by: number) => void>>();
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((listener) => listener());
 
@@ -72,9 +97,29 @@ const changed = () => listeners.forEach((listener) => listener());
  * The person sends a message in the chat `threadKey`: the next message of theirs to come into its
  * feed is pinned. Said by the composer for every send, flown or not (Reduce Motion flies none).
  */
-export function expectPin(threadKey: string, at = Date.now()): void {
+export function expectPin(threadKey: string, at = Date.now()): number {
+  for (const [key, waiting] of expected) if (at - waiting.at > EXPECTED_FOR) expected.delete(key);
   expected.set(threadKey, { send: ++sends, at });
+  closing.add(threadKey);
   changed();
+  return sends;
+}
+
+/** The send `send` made no message (refused, an alert, a command): the chat expects none of it. */
+export function cancelPin(threadKey: string, send: number): void {
+  if (expected.get(threadKey)?.send !== send) return;
+  expected.delete(threadKey);
+  closing.delete(threadKey);
+  changed();
+}
+
+/** Whether a send of the chat's is taking the keyboard down still, as far as anyone has said. */
+export const sendClosing = (threadKey: unknown): boolean =>
+  typeof threadKey === "string" && closing.has(threadKey);
+
+/** The keyboard is down, or on its way up again: no send is taking it down. */
+export function keyboardSettled(): void {
+  closing.clear();
 }
 
 /** The send the chat still expects a message of, by its number; null with none. */
@@ -114,6 +159,7 @@ export function freePin(threadKey: unknown): void {
 export function unpin(threadKey: unknown): void {
   if (typeof threadKey !== "string") return;
   expected.delete(threadKey);
+  closing.delete(threadKey);
   watched.delete(threadKey);
   if (drop(threadKey)) changed();
 }
@@ -123,7 +169,7 @@ function drop(threadKey: string): boolean {
   const had = pins.delete(threadKey);
   roomed.delete(threadKey);
   spaces.delete(threadKey);
-  stirs.delete(threadKey);
+  helds.delete(threadKey);
   return stands.delete(threadKey) || had;
 }
 
@@ -170,7 +216,7 @@ export function watchPin(threadKey: unknown, list: PinList, spacer: PinSpacer): 
  * has taken all the room it had ends the pin: the list draws every row from a pinned one on, so
  * a pin kept would keep all that follows drawn.
  */
-export function sayPinSpace(threadKey: unknown, space: number | null, now = Date.now()): void {
+export function sayPinSpace(threadKey: unknown, space: number | null): void {
   if (typeof threadKey !== "string") return;
   if (space === null) {
     spaces.delete(threadKey);
@@ -181,20 +227,23 @@ export function sayPinSpace(threadKey: unknown, space: number | null, now = Date
     return;
   }
   if (space > 0) roomed.add(threadKey);
-  if (spaces.get(threadKey) !== space) {
-    stirs.set(threadKey, now);
-    stirred.get(threadKey)?.forEach((listener) => listener());
-  }
+  const by = Math.abs(space - (spaces.get(threadKey) ?? space));
+  if (by > 0) stirred.get(threadKey)?.forEach((listener) => listener(by));
   spaces.set(threadKey, space);
   stand(threadKey);
 }
 
-/** Whether the list changed the room under the chat's pin within `STIR`. */
-export const pinStirred = (threadKey: unknown, now = Date.now()): boolean =>
-  typeof threadKey === "string" && now - (stirs.get(threadKey) ?? -Infinity) < STIR;
+/** The hold moved the chat's feed back to its place: the scroll the list sees next is no one's. */
+export function heldPin(threadKey: string, now = Date.now()): void {
+  if (pins.has(threadKey)) helds.set(threadKey, now);
+}
 
-/** Hears each change of the room under the chat's pin as the list makes it, before it is drawn. */
-export function onPinStir(threadKey: string, listener: () => void): () => void {
+/** Whether the hold moved the chat's feed within `STIR`. */
+export const pinHeld = (threadKey: unknown, now = Date.now()): boolean =>
+  typeof threadKey === "string" && now - (helds.get(threadKey) ?? -Infinity) < STIR;
+
+/** Hears each change of the room under the chat's pin, and by how much (px), as the list makes it. */
+export function onPinStir(threadKey: string, listener: (by: number) => void): () => void {
   const heard = stirred.get(threadKey) ?? new Set();
   stirred.set(threadKey, heard);
   heard.add(listener);
