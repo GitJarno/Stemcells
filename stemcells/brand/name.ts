@@ -5,3 +5,9 @@
  * which no app bundles.
  */
 export const APP_NAME = "Stemcells";
+
+/**
+ * The phone's development build's Xcode workspace, scheme and app, which Expo's prebuild names
+ * from its name ("Stemcells Dev"); `vp run mobile:install` builds it.
+ */
+export const PHONE_DEV_PROJECT = "StemcellsDev";

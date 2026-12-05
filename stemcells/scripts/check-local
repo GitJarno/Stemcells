@@ -17,19 +17,26 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 repo=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
 
-# The exact commit: a pull request's head as GitHub has it, or a commit.
+# The exact commit: a pull request's branch tip on origin, or a commit.
 # The repository is public and this runs the code it checks with this Mac's
 # accounts, so it runs only our own: a pull request opened by the account
 # running it from a branch of this repository, or a commit on one of
 # origin's branches. Anyone else's change is read, never run here.
 if [[ $1 =~ ^[0-9]+$ ]]; then
-  IFS=$'\t' read -r sha head_repo author < <(gh api "repos/$repo/pulls/$1" --jq '[.head.sha, (.head.repo.full_name // ""), .user.login] | @tsv')
+  IFS=$'\t' read -r head_ref head_repo author < <(gh api "repos/$repo/pulls/$1" --jq '[.head.ref, (.head.repo.full_name // ""), .user.login] | @tsv')
   me=$(gh api user --jq .login)
   if [ "$head_repo" != "$repo" ] || [ "$author" != "$me" ]; then
     echo "check-local: #$1 is $author's, from ${head_repo:-a deleted fork}; it runs only pull requests $me opened from $repo" >&2
     exit 1
   fi
-  git fetch -q --no-tags origin "pull/$1/head"
+  # The branch's tip, not the head GitHub reports: for a few seconds after a
+  # push that is still the old commit, which would pass in the new one's place.
+  sha=$(git ls-remote origin "refs/heads/$head_ref" | cut -f1)
+  if [ -z "$sha" ]; then
+    echo "check-local: #$1's branch $head_ref is gone from origin" >&2
+    exit 1
+  fi
+  git fetch -q --no-tags origin "refs/heads/$head_ref"
 else
   git fetch -q --no-tags origin
   sha=$(git rev-parse --verify "$1^{commit}")

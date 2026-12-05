@@ -1,10 +1,12 @@
 // @effect-diagnostics nodeBuiltinImport:off - reads the phone's sources and runs its build config.
 import * as NodeFS from "node:fs";
+import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
 
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 
+import { PHONE_DEV_PROJECT } from "../../../../../stemcells/brand/name.ts";
 import { renameUpstreamName } from "../../../../../stemcells/brand/nameTransform.ts";
 import { APP_NAME } from "../brand/name";
 import { SUBSTITUTES } from "./substitutes/substitutes.cjs";
@@ -77,6 +79,21 @@ describe("the phone's name", () => {
       expect(config.android.package).toBe(expected.id);
     },
   );
+
+  it("the development build's Xcode project is the one `vp run mobile:install` builds", async () => {
+    // Expo's prebuild names the workspace, the scheme and the app from the build's name.
+    const expo = NodeModule.createRequire(import.meta.url).resolve("expo/package.json");
+    const { IOSConfig } = NodeModule.createRequire(expo)("@expo/config-plugins") as {
+      readonly IOSConfig: { readonly XcodeUtils: { sanitizedName(name: string): string } };
+    };
+    expect(IOSConfig.XcodeUtils.sanitizedName((await phoneConfig("development")).name)).toBe(
+      PHONE_DEV_PROJECT,
+    );
+    for (const script of ["scripts/mobile-native-client.ts", "scripts/scenarios/t3-mobile.ts"]) {
+      const source = NodeFS.readFileSync(NodePath.join(repoRoot, script), "utf8");
+      expect(source, script).not.toContain("T3CodeDev");
+    }
+  });
 
   it("no screen's text says T3 Code, once built", () => {
     const substituted = new Set(Object.keys(SUBSTITUTES));

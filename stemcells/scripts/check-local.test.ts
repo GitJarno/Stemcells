@@ -81,15 +81,21 @@ function repository() {
   const elsewhere = git("rev-parse", "HEAD");
   git("push", "-q", "origin", `${elsewhere}:refs/pull/8/head`);
   git("push", "-q", "origin", `${ours}:refs/pull/7/head`);
+  git("push", "-q", "origin", `${ours}:refs/heads/feature`);
+  // A push GitHub hasn't caught up with: the branch moved past the head it reports.
+  git("checkout", "-q", "-b", "feature", ours);
+  git("commit", "-q", "--allow-empty", "-m", "pushed since");
+  const pushed = git("rev-parse", "HEAD");
+  git("push", "-q", "origin", `${pushed}:refs/heads/moved`);
 
   // The repository as check-local names it from origin's URL.
   const here = at("origin");
-  const pull = (sha: string, author: string, head: string | null) =>
+  const pull = (sha: string, author: string, head: string | null, ref = "feature") =>
     write(
       at("pull.json"),
       JSON.stringify({
         user: { login: author },
-        head: { sha, repo: head === null ? null : { full_name: head } },
+        head: { sha, ref, repo: head === null ? null : { full_name: head } },
         base: { repo: { full_name: here } },
       }),
     );
@@ -109,7 +115,7 @@ function repository() {
         : [],
     };
   };
-  return { here, ours, elsewhere, pull, run };
+  return { here, ours, elsewhere, pushed, pull, run };
 }
 
 describe("check-local runs only our own", () => {
@@ -122,6 +128,24 @@ describe("check-local runs only our own", () => {
     expect(result.recorded).toHaveLength(1);
     expect(result.recorded[0]).toContain(`/statuses/${repo.ours}`);
     expect(result.recorded[0]).toContain("state=success");
+  });
+
+  it("checks the branch's tip, not a head GitHub hasn't caught up with since a push", () => {
+    const repo = repository();
+    repo.pull(repo.ours, "me", repo.here, "moved");
+    const result = repo.run("7");
+    expect(result.code).toBe(0);
+    expect(result.recorded).toHaveLength(1);
+    expect(result.recorded[0]).toContain(`/statuses/${repo.pushed}`);
+  });
+
+  it("refuses a pull request whose branch is gone, running and recording nothing", () => {
+    const repo = repository();
+    repo.pull(repo.ours, "me", repo.here, "deleted");
+    const result = repo.run("7");
+    expect(result.code).not.toBe(0);
+    expect(result.ran).toBe(false);
+    expect(result.recorded).toEqual([]);
   });
 
   it.each([

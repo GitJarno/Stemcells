@@ -10,6 +10,7 @@
     "../stemcells/brand/assets.ts",
     "../stemcells/brand/name.ts",
     "../stemcells/privacy/buildEnv.ts",
-    "../stemcells/privacy/switches.ts"
+    "../stemcells/privacy/switches.ts",
+    "../stemcells/scripts/changedTests.ts"
   ]
 }
