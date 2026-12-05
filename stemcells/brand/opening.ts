@@ -78,8 +78,11 @@ export const OPENING_MOTION = {
 /** With no wordmark to land on, the word has faded by this share of the bloom's progress. */
 export const BLOOM_WORD_GONE = 0.7;
 
-/** How soft the bloom's edge is once open, in points (CSS pixels on the Mac). */
-export const BLOOM_FEATHER = 48;
+/**
+ * The share of the bloom's disc its edge softens over. It grows with the disc, so the ground parts
+ * softly from the first frame rather than as a hard-edged hole while the disc is still small.
+ */
+export const BLOOM_SOFT = 0.3;
 
 /** How far each sheet reaches into the disc's ground, in points, so their edges never part. */
 export const BLOOM_SEAM = 1;
@@ -130,8 +133,8 @@ export function wordGroundAt(progress: number, lands: boolean): number {
 /**
  * The bloom, out of the word's middle as it flies from `from` to `to`: a disc of ground with a
  * clear, softly edged middle, and four sheets of ground past its sides. The disc is drawn once,
- * `radius` at full size, clear out to `clear` of it, big enough for a middle anywhere in the
- * window; `full` is the scale at which its clear middle passes the farthest corner from `to`.
+ * `radius` at its drawn size, clear out to `clear` of it; `full` is the scale at which its clear
+ * middle passes the farthest corner from `to`.
  */
 export function bloomOf(
   window: { readonly width: number; readonly height: number },
@@ -144,11 +147,12 @@ export function bloomOf(
     Math.hypot(to.x, window.height - to.y),
     Math.hypot(window.width - to.x, window.height - to.y),
   );
-  const radius = Math.ceil(Math.hypot(window.width, window.height) + BLOOM_FEATHER);
+  const radius = Math.ceil(Math.hypot(window.width, window.height));
+  const clear = 1 - BLOOM_SOFT;
   return {
     radius,
-    clear: (radius - BLOOM_FEATHER) / radius,
-    full: (reach + BLOOM_FEATHER) / radius,
+    clear,
+    full: reach / (radius * clear),
     from,
     to,
   };

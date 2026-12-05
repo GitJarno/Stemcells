@@ -12,7 +12,8 @@ export interface OpeningConfig {
   readonly cap: number;
   readonly bloom: number;
   readonly bloomCurve: string;
-  readonly feather: number;
+  /** The share of the disc its edge softens over (`BLOOM_SOFT`). */
+  readonly soft: number;
   /** How much wider than tall the bloom starts (`BLOOM_WIDE`). */
   readonly wide: number;
   /** With no wordmark to land on, the word has faded by this share of the bloom. */
@@ -97,8 +98,8 @@ export function runOpening(config: OpeningConfig): void {
       Math.hypot(toX, height - toY),
       Math.hypot(width - toX, height - toY),
     );
-    const radius = Math.ceil(Math.hypot(width, height) + config.feather);
-    const full = (reach + config.feather) / radius;
+    const radius = Math.ceil(Math.hypot(width, height));
+    const full = reach / (radius * (1 - config.soft));
     const timing = { duration: config.bloom, easing: config.bloomCurve, fill: "forwards" } as const;
     const [disc, ...sheets] = Array.from(bloom.children) as HTMLElement[];
     if (!disc || sheets.length !== 4) return leave(false);
@@ -107,7 +108,7 @@ export function runOpening(config: OpeningConfig): void {
       top: `${y - radius}px`,
       width: `${radius * 2}px`,
       height: `${radius * 2}px`,
-      backgroundImage: `radial-gradient(closest-side, transparent ${(((radius - config.feather) / radius) * 100).toFixed(2)}%, var(--opening-ground) 100%)`,
+      backgroundImage: `radial-gradient(closest-side, transparent ${((1 - config.soft) * 100).toFixed(2)}%, var(--opening-ground) 100%)`,
     });
     // `bloomAt` in stemcells/brand/opening.ts, in steps: wide at first, round at the end.
     const steps = Array.from({ length: 11 }, (_, index) => {

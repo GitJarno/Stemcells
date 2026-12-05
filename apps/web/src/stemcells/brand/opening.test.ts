@@ -2,7 +2,6 @@ import { describe, expect, it } from "vite-plus/test";
 
 import { WORDMARK } from "../../../../../stemcells/brand/mark.ts";
 import {
-  BLOOM_FEATHER,
   BLOOM_THIN,
   BLOOM_WIDE,
   BLOOM_WORD_GONE,
@@ -79,11 +78,10 @@ describe("the bloom", () => {
     expect(BLOOM_WIDE).toBeGreaterThan(2);
   });
 
-  it("is drawn big enough for a landing in any corner", () => {
-    expect(bloomOf(window, middle, { x: 0, y: 0 }).full).toBeLessThanOrEqual(1);
-    expect(bloomOf(window, middle, middle).full).toBeLessThan(1);
-    const { radius, clear } = bloomOf(window, middle, middle);
-    expect(radius * (1 - clear)).toBeCloseTo(BLOOM_FEATHER, 6);
+  it("parts softly from its first frames, not as a hard-edged hole", () => {
+    const shape = bloomOf(window, middle, header);
+    const { scaleY } = bloomAt(shape, 0.1);
+    expect(shape.radius * (1 - shape.clear) * scaleY).toBeGreaterThanOrEqual(24);
   });
 
   it("has brought the whole first screen before the word lands", () => {
