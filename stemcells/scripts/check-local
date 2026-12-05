@@ -84,6 +84,12 @@ status() {
 
 # Nothing private merges either; a pull request's text was public once opened,
 # so this is the backstop to the pre-push hook and the check before opening.
+# The commits are read at the tested commit itself: GitHub's list of a pull
+# request's commits lags a push just as its head does.
+if ! stemcells/scripts/publishable origin/main "$sha"; then
+  status failure "names something private; run stemcells/scripts/publishable origin/main $short"
+  exit 1
+fi
 if [[ $1 =~ ^[0-9]+$ ]] && ! stemcells/scripts/publishable --pr "$1"; then
   status failure "names something private; run stemcells/scripts/publishable --pr $1"
   exit 1
