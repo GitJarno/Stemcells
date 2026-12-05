@@ -110,6 +110,13 @@ timing out under the load; `check-local` and the nightly set it themselves.
    out the one test that needs a case-sensitive disk, and run the preload
    check as Linux would.
 
+   `vp run check:changed`'s i18n step fails by design. Main keeps
+   upstream's GT catalogs byte for byte, and our seams and views add and
+   replace strings GT's scan finds, so its `gt generate --check` never
+   matches. Those strings render in English without a key. Regenerating
+   would rewrite catalogs upstream edits daily on every sync, so no gate
+   runs that step.
+
 5. **Pull request.** `stemcells/scripts/sync-upstream --pr`. Add how many
    minutes resolving took (`fork.md`, rule 7), and anything upstream shipped
    that we should adopt into our layer. While it waits, main moves: merge
