@@ -49,8 +49,8 @@ export function revealAt(progress: number): { readonly word: number; readonly ce
 
 /**
  * The choreography, in milliseconds. The reveal is Move's curve (`stemcells/docs/motion.md`); the
- * flight starts gently and settles long into its slot, as a critically damped spring does, but
- * ends on a known frame for the hand-off.
+ * flight is a critically damped spring from rest (within 2% of `1 - (1 + 7t)e^(-7t)`), starting
+ * gently and settling long into its slot, but ending on a known frame for the hand-off.
  */
 export const OPENING_MOTION = {
   /** "cells" slides out and the pair re-centres. */
@@ -61,8 +61,8 @@ export const OPENING_MOTION = {
   /** From the start: the word flies by then, whatever the first screen still waits for. */
   cap: 1500,
   /** Into the header, the content fading in under it. */
-  flight: 380,
-  flightCurve: [0.3, 0.6, 0, 1],
+  flight: 480,
+  flightCurve: [0.2, 0.05, 0.1, 1],
   /** Reduce Motion: the ground and the word fade out over the first screen (Enter). */
   fade: 200,
   fadeCurve: [0, 0, 0.58, 1],

@@ -2,15 +2,16 @@
 // "cells" sliding out from under "stem", then the word flying into the header's wordmark while the
 // first screen, complete, fades in under it. Over the whole app, so nothing half-made shows.
 import * as SplashScreen from "expo-splash-screen";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Appearance, StyleSheet, useWindowDimensions, View } from "react-native";
 import Animated, {
   Easing,
   runOnJS,
+  type SharedValue,
   useAnimatedStyle,
+  useFrameCallback,
   useReducedMotion,
   useSharedValue,
-  withTiming,
 } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
@@ -36,10 +37,11 @@ const WIDTH = OPENING_BOX.width * SCALE;
 const EDGE = (OPENING_EDGE - OPENING_BOX.x) * SCALE;
 const TUCK = OPENING_TUCK * SCALE;
 
-const bezier = (curve: readonly [number, number, number, number]) => Easing.bezier(...curve);
-const REVEAL = { duration: OPENING_MOTION.reveal, easing: bezier(OPENING_MOTION.revealCurve) };
-const FLIGHT = { duration: OPENING_MOTION.flight, easing: bezier(OPENING_MOTION.flightCurve) };
-const FADE = { duration: OPENING_MOTION.fade, easing: bezier(OPENING_MOTION.fadeCurve) };
+const REVEAL_EASE = Easing.bezierFn(...OPENING_MOTION.revealCurve);
+const FLIGHT_EASE = Easing.bezierFn(...OPENING_MOTION.flightCurve);
+const FADE_EASE = Easing.bezierFn(...OPENING_MOTION.fadeCurve);
+/** The furthest one shown frame moves the word, in milliseconds: a 30 Hz frame. */
+const LONGEST_STEP = 1000 / 30;
 
 export function Opening() {
   const phase = useOpeningPhase();
@@ -50,11 +52,13 @@ export function Opening() {
 function Word(props: { readonly phase: "standing" | "flying" | "fading" }) {
   const window = useWindowDimensions();
   const reduced = useReducedMotion();
-  const reveal = useSharedValue(0);
-  const flight = useSharedValue(0);
-  const fade = useSharedValue(0);
-  const to = useSharedValue<Rect | null>(null);
   const [revealed, setRevealed] = useState(false);
+  const rested = () => setTimeout(() => setRevealed(true), OPENING_MOTION.rest);
+  const gone = () => opening.end();
+  const reveal = useShownFrames(OPENING_MOTION.reveal, REVEAL_EASE, rested);
+  const { at: flown, start: fly } = useShownFrames(OPENING_MOTION.flight, FLIGHT_EASE, gone);
+  const { at: faded, start: fadeOut } = useShownFrames(OPENING_MOTION.fade, FADE_EASE, gone);
+  const to = useSharedValue<Rect | null>(null);
   const [capped, setCapped] = useState(false);
   const complete = useComplete();
   const started = useRef(false);
@@ -65,14 +69,8 @@ function Word(props: { readonly phase: "standing" | "flying" | "fading" }) {
     started.current = true;
     opening.mark("shown");
     SplashScreen.hide();
-    const rested = () => setTimeout(() => setRevealed(true), OPENING_MOTION.rest);
     if (reduced) rested();
-    else
-      reveal.set(
-        withTiming(1, REVEAL, (finished) => {
-          if (finished) runOnJS(rested)();
-        }),
-      );
+    else reveal.start();
   };
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the cap is wall time from the first frame: the word flies by then whatever the first screen still waits for
@@ -86,47 +84,46 @@ function Word(props: { readonly phase: "standing" | "flying" | "fading" }) {
     if (props.phase !== "standing" || !revealed || !(complete || capped)) return;
     opening.mark(complete ? "complete" : "capped");
     let cancelled = false;
-    const gone = () => opening.end();
     void opening.target(window).then((rect) => {
       if (cancelled) return;
       if (rect === null || reduced) {
         opening.fade();
-        fade.set(withTiming(1, FADE, (finished) => finished && runOnJS(gone)()));
+        fadeOut();
         return;
       }
       to.set(rect);
       opening.fly();
-      flight.set(withTiming(1, FLIGHT, (finished) => finished && runOnJS(gone)()));
+      fly();
     });
     return () => {
       cancelled = true;
     };
-  }, [props.phase, revealed, complete, capped, reduced, window, to, flight, fade]);
+  }, [props.phase, revealed, complete, capped, reduced, window, to, fly, fadeOut]);
 
   const left = (window.width - WIDTH) / 2;
   const top = (window.height - OPENING_HEIGHT) / 2;
   const middle = { x: window.width / 2, y: window.height / 2 };
 
   const ground = useAnimatedStyle(() => ({
-    opacity: (1 - flight.get()) * (1 - fade.get()),
+    opacity: (1 - flown.get()) * (1 - faded.get()),
   }));
   const word = useAnimatedStyle(() => {
     const target = to.get();
-    const f = flight.get();
+    const f = flown.get();
     const scale = target === null ? 1 : 1 + (target.width / WIDTH - 1) * f;
     const x = target === null ? 0 : (target.x + target.width / 2 - middle.x) * f;
     const y = target === null ? 0 : (target.y + target.height / 2 - middle.y) * f;
     return {
-      opacity: 1 - fade.get(),
+      opacity: 1 - faded.get(),
       transform: [
-        { translateX: ((1 - reveal.get()) * TUCK) / 2 + x },
+        { translateX: ((1 - reveal.at.get()) * TUCK) / 2 + x },
         { translateY: y },
         { scale },
       ],
     };
   });
   const cells = useAnimatedStyle(() => ({
-    transform: [{ translateX: -(1 - reveal.get()) * TUCK }],
+    transform: [{ translateX: -(1 - reveal.at.get()) * TUCK }],
   }));
 
   return (
@@ -166,6 +163,37 @@ function Half(props: { readonly path: string }) {
       <Path d={props.path} fill={LOOK.ink} />
     </Svg>
   );
+}
+
+/**
+ * A motion's eased progress, `duration` long in frames the screen shows: it runs while the app
+ * mounts its first screen, and a frame that work holds back moves the word one step at most, so a
+ * busy launch slows the reveal or the flight instead of skipping it.
+ */
+function useShownFrames(
+  duration: number,
+  ease: (progress: number) => number,
+  done: () => void,
+): { readonly at: SharedValue<number>; readonly start: () => void } {
+  const at = useSharedValue(0);
+  const run = useSharedValue(0);
+  const frames = useFrameCallback((frame) => {
+    "worklet";
+    if (run.get() >= 1) return;
+    const next = Math.min(
+      1,
+      run.get() + Math.min(frame.timeSincePreviousFrame ?? 0, LONGEST_STEP) / duration,
+    );
+    run.set(next);
+    at.set(ease(next));
+    if (next === 1) runOnJS(finish)();
+  }, false);
+  function finish() {
+    frames.setActive(false);
+    done();
+  }
+  const start = useCallback(() => frames.setActive(true), [frames]);
+  return { at, start };
 }
 
 /** Whether nothing holds the word any longer: the first screen is complete. */
