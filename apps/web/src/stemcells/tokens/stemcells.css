@@ -327,7 +327,9 @@
   --sc-meta-weight: 400;
   --sc-quiet-size: -2px;
   --sc-quiet-weight: 400;
-  --sc-font-mono: ui-monospace, "SF Mono", Menlo, monospace;
+  /* Settings › Appearance sets these for upstream's views; ours follow the same choice. */
+  --sc-font-ui: var(--font-sans);
+  --sc-font-mono: var(--font-mono);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -489,21 +491,8 @@
   --sc-shadow-none: 0 0px 0px rgba(0, 0, 0, 0);
   --sc-tint-fill: 0.16;
   --sc-tint-edge: 0.36;
-  --sc-font-ui: -apple-system, system-ui, sans-serif;
-  --sc-font-ui-adjust: 1.06;
-  --sc-font-ui-weight: 500;
-  --sc-font-prose: -apple-system, system-ui, sans-serif;
-  --sc-font-prose-adjust: 1.08;
-  --sc-font-prose-weight: 500;
-  --sc-font-display: -apple-system, system-ui, sans-serif;
-  --sc-font-display-adjust: 1.1;
-  --sc-font-display-weight: 600;
-  --sc-font-code: ui-monospace, "SF Mono", Menlo, monospace;
-  --sc-font-code-adjust: 1;
-  --sc-font-code-weight: 600;
   --sc-size: 12px;
   --sc-other: rgba(95, 120, 138, 1);
-  --sc-font: -apple-system, system-ui, sans-serif;
   --sc-radius: 12px;
 }
 
@@ -653,21 +642,8 @@
   --sc-shadow-none: 0 0px 0px rgba(0, 0, 0, 0);
   --sc-tint-fill: 0.16;
   --sc-tint-edge: 0.36;
-  --sc-font-ui: -apple-system, system-ui, sans-serif;
-  --sc-font-ui-adjust: 1.06;
-  --sc-font-ui-weight: 500;
-  --sc-font-prose: -apple-system, system-ui, sans-serif;
-  --sc-font-prose-adjust: 1.08;
-  --sc-font-prose-weight: 500;
-  --sc-font-display: -apple-system, system-ui, sans-serif;
-  --sc-font-display-adjust: 1.1;
-  --sc-font-display-weight: 600;
-  --sc-font-code: ui-monospace, "SF Mono", Menlo, monospace;
-  --sc-font-code-adjust: 1;
-  --sc-font-code-weight: 600;
   --sc-size: 12px;
   --sc-other: rgba(95, 120, 138, 1);
-  --sc-font: -apple-system, system-ui, sans-serif;
   --sc-radius: 12px;
 }
 
@@ -815,21 +791,8 @@
   --sc-shadow-none: 0 0px 0px rgba(0, 0, 0, 0);
   --sc-tint-fill: 0.16;
   --sc-tint-edge: 0.34;
-  --sc-font-ui: -apple-system, system-ui, sans-serif;
-  --sc-font-ui-adjust: 1.06;
-  --sc-font-ui-weight: 500;
-  --sc-font-prose: -apple-system, system-ui, sans-serif;
-  --sc-font-prose-adjust: 1.08;
-  --sc-font-prose-weight: 500;
-  --sc-font-display: -apple-system, system-ui, sans-serif;
-  --sc-font-display-adjust: 1.1;
-  --sc-font-display-weight: 600;
-  --sc-font-code: ui-monospace, "SF Mono", Menlo, monospace;
-  --sc-font-code-adjust: 1;
-  --sc-font-code-weight: 600;
   --sc-size: 12px;
   --sc-other: rgba(89, 122, 138, 1);
-  --sc-font: -apple-system, system-ui, sans-serif;
   --sc-radius: 12px;
 }
 
@@ -977,21 +940,8 @@
   --sc-shadow-none: 0 0px 0px rgba(0, 0, 0, 0);
   --sc-tint-fill: 0.16;
   --sc-tint-edge: 0.34;
-  --sc-font-ui: -apple-system, system-ui, sans-serif;
-  --sc-font-ui-adjust: 1.06;
-  --sc-font-ui-weight: 500;
-  --sc-font-prose: -apple-system, system-ui, sans-serif;
-  --sc-font-prose-adjust: 1.08;
-  --sc-font-prose-weight: 500;
-  --sc-font-display: -apple-system, system-ui, sans-serif;
-  --sc-font-display-adjust: 1.1;
-  --sc-font-display-weight: 600;
-  --sc-font-code: ui-monospace, "SF Mono", Menlo, monospace;
-  --sc-font-code-adjust: 1;
-  --sc-font-code-weight: 600;
   --sc-size: 12px;
   --sc-other: rgba(99, 119, 140, 1);
-  --sc-font: -apple-system, system-ui, sans-serif;
   --sc-radius: 12px;
 }
 
@@ -1139,21 +1089,8 @@
   --sc-shadow-none: 0 0px 0px rgba(0, 0, 0, 0);
   --sc-tint-fill: 0.16;
   --sc-tint-edge: 0.36;
-  --sc-font-ui: -apple-system, system-ui, sans-serif;
-  --sc-font-ui-adjust: 1.06;
-  --sc-font-ui-weight: 500;
-  --sc-font-prose: -apple-system, system-ui, sans-serif;
-  --sc-font-prose-adjust: 1.08;
-  --sc-font-prose-weight: 500;
-  --sc-font-display: -apple-system, system-ui, sans-serif;
-  --sc-font-display-adjust: 1.1;
-  --sc-font-display-weight: 600;
-  --sc-font-code: ui-monospace, "SF Mono", Menlo, monospace;
-  --sc-font-code-adjust: 1;
-  --sc-font-code-weight: 600;
   --sc-size: 12px;
   --sc-other: rgba(95, 120, 138, 1);
-  --sc-font: -apple-system, system-ui, sans-serif;
   --sc-radius: 12px;
 }
 
@@ -1309,21 +1246,8 @@
   --sc-shadow-none: 0 0px 0px rgba(0, 0, 0, 0);
   --sc-tint-fill: 0.16;
   --sc-tint-edge: 0.36;
-  --sc-font-ui: -apple-system, system-ui, sans-serif;
-  --sc-font-ui-adjust: 1.06;
-  --sc-font-ui-weight: 500;
-  --sc-font-prose: -apple-system, system-ui, sans-serif;
-  --sc-font-prose-adjust: 1.08;
-  --sc-font-prose-weight: 500;
-  --sc-font-display: -apple-system, system-ui, sans-serif;
-  --sc-font-display-adjust: 1.1;
-  --sc-font-display-weight: 600;
-  --sc-font-code: ui-monospace, "SF Mono", Menlo, monospace;
-  --sc-font-code-adjust: 1;
-  --sc-font-code-weight: 600;
   --sc-size: 12px;
   --sc-other: rgba(95, 120, 138, 1);
-  --sc-font: -apple-system, system-ui, sans-serif;
   --sc-radius: 12px;
 }
 

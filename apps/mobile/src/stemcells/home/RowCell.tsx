@@ -26,7 +26,6 @@ import { rowStateOf, type RowStatus, rowStatusOf, STATUS_WORDS } from "../line/k
 import { cellKey } from "../line/line";
 import { STATUS_SYMBOL } from "../line/StatusSymbol";
 import { ProjectMark } from "../project/ProjectMark";
-import { CODE_FONT } from "../tokens";
 import {
   AppText,
   type EnvironmentProject,
@@ -261,8 +260,8 @@ export function Since(props: { readonly since: string; readonly status: RowStatu
         )}
       </View>
       <AppText
-        className={`text-sm tabular-nums ${look?.ink ?? "text-foreground-muted"}`}
-        style={{ fontFamily: CODE_FONT, minWidth: TIME_SLOT, textAlign: "right" }}
+        className={`font-mono text-sm tabular-nums ${look?.ink ?? "text-foreground-muted"}`}
+        style={{ minWidth: TIME_SLOT, textAlign: "right" }}
       >
         {relativeTime(props.since, Date.parse(now))}
       </AppText>
