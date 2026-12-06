@@ -289,6 +289,12 @@ export const KEPT: ReadonlyArray<Kept> = [
     "Pictures/T3 Code",
   ),
   ...keep(
+    /^apps\/mobile\/src\/features\/threads\/useFileChipShare\.ts$/,
+    `${ON_DISK}: Android's folders of saved pictures and videos, named by upstream's native module`,
+    "Movies/T3 Code",
+    "Pictures/T3 Code",
+  ),
+  ...keep(
     /^apps\/mobile\/src\/lib\/saveToMediaLibrary\.ts$/,
     `${ON_DISK}: Android's folders of saved pictures and videos, named by upstream's native module`,
     "Movies/T3 Code",

@@ -5,8 +5,11 @@ import { inCellWords } from "../../cell/words";
 
 export * from "../../../components/ui/Dialog";
 
-export function alert(...[title, message, ...rest]: Parameters<typeof Upstream.alert>): void {
-  Upstream.alert(inCellWords(title), inCellWords(message), ...rest);
+export function alert(...args: Parameters<typeof Upstream.alert>): void {
+  // Only what the caller gave: a title alone reaches the alert as a title alone.
+  args[0] = inCellWords(args[0]);
+  if (args.length > 1) args[1] = inCellWords(args[1]);
+  Upstream.alert(...args);
 }
 
 export function confirm(request: Upstream.ConfirmDialogRequest): void {

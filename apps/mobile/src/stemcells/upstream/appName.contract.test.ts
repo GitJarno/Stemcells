@@ -26,6 +26,7 @@ const UPSTREAM_NAME = "T3 Code";
 /** Upstream's name, kept on purpose: Android's album is the folder upstream's native module writes. */
 const KEPT = new Set([
   'apps/mobile/src/state/mediaActions.ts: const folder = libraryKind === "video" ? "Movies/T3 Code" : "Pictures/T3 Code";',
+  'apps/mobile/src/features/threads/useFileChipShare.ts: const folder = libraryKind === "video" ? "Movies/T3 Code" : "Pictures/T3 Code";',
 ]);
 
 /** What Metro's build makes of an upstream file: our name where it says upstream's. */
