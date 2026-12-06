@@ -12,7 +12,7 @@ export const ERROR = "#F24E71";
 export const DATA_HUES = ["#5071DE", "#B38C15", "#009F7D", "#BB2C54"] as const;
 /** A change's added and removed lines, as the web's diff counts colour them. */
 export const DIFF = { added: "#28EBBA", removed: "#FF648B" } as const;
-/** The type marks are set in: monospaced, as the web's `--sc-font-code`. */
+/** The type marks are drawn in (scenes, figures, project marks): fixed, where text follows Settings › Appearance. */
 export const CODE_FONT = "Menlo";
 
 /** A working Cell's light (`glow/RowLight.tsx`): the band's crossing and the rest after it, ms. */

@@ -5,7 +5,6 @@ import { Linking, Pressable } from "react-native";
 
 import { cellNameOf } from "../cell/kit";
 import { diskFailure } from "../disk/kit";
-import { CODE_FONT } from "../tokens";
 import { AppText } from "../upstream/cells";
 import { useFreeSpace } from "../disk/useFreeSpace";
 import { useMachineDisk } from "../upstream/disk";
@@ -87,7 +86,7 @@ export function Words(props: { readonly text: string; readonly repo: string | nu
       </AppText>
     ) : span.kind === "code" ? (
       // oxlint-disable-next-line react/no-array-index-key -- spans have no identity but their place
-      <AppText key={index} style={{ fontFamily: CODE_FONT }}>
+      <AppText key={index} className="font-mono">
         {span.text}
       </AppText>
     ) : span.kind === "strong" ? (
