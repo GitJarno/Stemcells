@@ -1,14 +1,13 @@
 // Replaces `components/chat/ChatComposer.tsx` (`plugin.ts`); upstream's composer and send stay.
 // Setup words go unsent; a send that starts several waits past the most for ⌘↵, read out in
 // the model picker's place (`stemcells/words`). Only Aski's chat offers Aski's instance; a
-// windowless pane drops shortcuts; `/login` opens the sign-in card; a send flies (`send/flight.ts`).
+// windowless pane drops shortcuts; `/login` opens the sign-in card.
 import { memo, type ReactNode, useState } from "react";
 
 import {
   ChatComposer as UpstreamChatComposer,
   type ChatComposerProps,
 } from "../../../components/chat/ChatComposer";
-import { sendFlight } from "../../send/flight";
 import { type ShownReadout, WordsReadoutShown, WordsReadoutSlot } from "../../words/readoutSlot";
 import { oneSendAtATime, sendSlots, WordsSendSlot } from "../../words/send";
 import { useComposerInstances } from "../cellInstance";
@@ -39,7 +38,6 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     queue.send(sending?.ready ?? null, () => {
       const settle = sending?.edit() ?? null;
       if (settle === false) return;
-      sendFlight(event && "target" in event ? (event.target as EventTarget | null) : null);
       // Upstream's send is async though its type says void: settle when it does.
       const sent: unknown = onSend(
         event,
