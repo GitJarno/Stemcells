@@ -344,27 +344,6 @@
 [data-stemcells-pane] [data-chat-composer-overlay="true"] {
   justify-content: flex-end;
 }
-/* Its headline, upstream's "What should we build in …?", becomes a quiet
-   line over the composer, at the size the chat reads in. The project in it
-   is still upstream's picker, in the page's ink; the rest takes the meta
-   ink. Upstream sizes the headline with Tailwind's theme sizes, so the
-   pane lowers those for the headline alone, over the composer or on the
-   new chat's stage (ascii/stage.css). */
-[data-stemcells-pane] [data-chat-composer-stack="true"] > .bottom-full,
-[data-stemcells-pane] [data-stemcells-stage-headline] {
-  --text-3xl: var(--text-sm);
-  --text-3xl--line-height: var(--text-sm--line-height);
-  --text-2xl: var(--text-sm);
-  --text-2xl--line-height: var(--text-sm--line-height);
-  --text-base: var(--text-sm);
-  --text-base--line-height: var(--text-sm--line-height);
-  --tracking-tight: normal;
-}
-[data-stemcells-pane] [data-chat-composer-stack="true"] > .bottom-full h1,
-[data-stemcells-pane] [data-stemcells-stage-headline] h1 {
-  color: var(--sc-meta-ink);
-}
-
 /* No header in a chat: the line over its composer names the Cell, where it
    runs and what the chat is about, and the pane's buttons float at its
    top-right. Upstream's header stays in place at no height, holding the

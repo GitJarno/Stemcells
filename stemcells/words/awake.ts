@@ -29,6 +29,9 @@ export const STATUS_WORDS = {
 } as const;
 
 /** A row's second line, where no status icon speaks: a seen landing, a held, settled or starting Cell. */
+/** What the mark on a pinned row says, to one who can't see it. */
+export const PINNED = "Pinned";
+
 export const LINE_WORDS = {
   seen: "Landed",
   holding: "Holding",

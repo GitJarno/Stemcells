@@ -161,9 +161,8 @@ export const ACT_KEYS = { settle: "S", wake: "A" } as const;
 function writing(): boolean {
   if (isTerminalFocused()) return true;
   const focused = document.activeElement;
-  if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) {
-    return focused.value !== "";
-  }
+  if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) return true;
+  // The composer: a draft in it is being written, an empty one isn't.
   return focused instanceof HTMLElement && focused.isContentEditable
     ? (focused.textContent ?? "").trim() !== ""
     : false;

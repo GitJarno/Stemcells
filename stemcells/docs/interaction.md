@@ -124,6 +124,11 @@ live. They are live once the pointer has moved since the last key, and never
 over words being written, so a letter typed with the pointer resting on the
 column stays the writer's.
 
+A right-click on a row, or the context-menu key on a focused one, opens the
+Cell's menu, the one its header opens (`rail/rowMenu.tsx`): Pin, Settle and
+Snooze stand at its top, as in the phone's long press. Rename edits the title
+in the row itself, and a pinned row carries a faint pin by its state.
+
 ## A plan's Cells in Active
 
 A Cell Aski's plan starts is a row like any other from its first frame: its

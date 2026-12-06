@@ -24,7 +24,7 @@ describe("a draft's contracts with upstream", () => {
   });
 
   it("the headline hangs over the composer from the stack's first child", () => {
-    // workspace.css finds it as `[data-chat-composer-stack="true"] > .bottom-full`.
+    // glow.css finds it as `[data-chat-composer-stack="true"] > .bottom-full`.
     expect(chatView).toMatch(
       /data-chat-composer-stack="true"[\s\S]{0,400}\{isDraftHeroState \? \(\s*<div className="absolute inset-x-0 bottom-full">[\s\S]{0,600}<DraftHeroHeadline/,
     );
