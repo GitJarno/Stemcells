@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import { SEND_FLIGHT } from "../line/kit";
-import { endLaunch, flyingLaunches, launch, takeLaunch } from "./launch";
+import { endLaunch, flyingLaunches, launch, launchesForThread, takeLaunch } from "./launch";
 
 const fields = {
   threadKey: "env:thread",
@@ -48,5 +48,19 @@ describe("a send's launch", () => {
     expect(takeLaunch({ id: "a", text: "Hello", createdAt: at(1050) }, 1310)?.id).toBe(first.id);
     endLaunch(first.id);
     endLaunch(second.id);
+  });
+
+  it("isolates launches by thread key and keeps inactive thread snapshots stable", () => {
+    const idleBefore = launchesForThread("env:other");
+    const sent = launch({ ...fields, threadKey: "env:a" }, 1000);
+    expect(launchesForThread("env:other")).toBe(idleBefore);
+    expect(launchesForThread("env:a").map((made) => made.id)).toEqual([sent.id]);
+    expect(
+      takeLaunch({ id: "m-other", text: "Hello", createdAt: at(1050) }, 1100, "env:b"),
+    ).toBeNull();
+    expect(takeLaunch({ id: "m-a", text: "Hello", createdAt: at(1050) }, 1100, "env:a")?.id).toBe(
+      sent.id,
+    );
+    endLaunch(sent.id);
   });
 });

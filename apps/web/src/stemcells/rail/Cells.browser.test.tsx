@@ -207,6 +207,7 @@ vi.mock("../upstream/column", () => ({
   }),
   // Harbor's older settled Cells, which the server keeps back.
   useSettledKeptBack: (shown: (projectId: string) => boolean) => (shown("project-harbor") ? 40 : 0),
+  startOpeningCell: () => {},
   useOpenCell: () => spies.open,
 }));
 

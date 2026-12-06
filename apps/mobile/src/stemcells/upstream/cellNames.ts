@@ -40,12 +40,29 @@ function signatureIn(shells: ReadonlyArray<EnvironmentThreadShell>, chat: ChatRe
   return signature;
 }
 
+const EMPTY_NAMES: ReadonlyMap<string, string> = new Map();
+const MAPS_MAX = 64;
+const mapsBySignature = new Map<string, ReadonlyMap<string, string>>();
+
+function mapForSignature(signature: string): ReadonlyMap<string, string> {
+  if (signature === "") return EMPTY_NAMES;
+  const cached = mapsBySignature.get(signature);
+  if (cached !== undefined) return cached;
+  const parsed: ReadonlyMap<string, string> = new Map(
+    signature.split(",").map((pair) => pair.split("=") as [string, string]),
+  );
+  if (mapsBySignature.size >= MAPS_MAX) {
+    const oldest = mapsBySignature.keys().next().value;
+    if (oldest !== undefined) mapsBySignature.delete(oldest);
+  }
+  mapsBySignature.set(signature, parsed);
+  return parsed;
+}
+
 /** The Cells the chat may name, by name; none without a chat. */
 export function useNamedCells(chat: ChatRef | null): ReadonlyMap<string, string> {
   const signature = useThreadShellsSelected((shells) =>
     chat === null ? "" : signatureIn(shells, chat),
   );
-  return new Map(
-    signature === "" ? [] : signature.split(",").map((pair) => pair.split("=") as [string, string]),
-  );
+  return mapForSignature(signature);
 }

@@ -28,6 +28,16 @@ export interface RowAct {
   readonly key?: string;
 }
 
+const INTENT_HOVER_MS = 80;
+let intentHoverTimer: ReturnType<typeof setTimeout> | null = null;
+
+function cancelIntentHover(): void {
+  if (intentHoverTimer !== null) {
+    clearTimeout(intentHoverTimer);
+    intentHoverTimer = null;
+  }
+}
+
 /**
  * The row's plate: the whole line is one press, and Enter or Space on it is the same. `current`
  * marks the chat in front.
@@ -35,6 +45,8 @@ export interface RowAct {
 export const rowPlateProps = (props: {
   light: RowLight | null;
   onOpen: () => void;
+  /** Signals intent to open this row (pointer-down or brief hover), to prewarm its chat. */
+  onIntent?: () => void;
   current?: boolean;
   /** The row's menu, on a right-click or the keyboard's menu key. */
   onMenu?: (event: MouseEvent<HTMLElement>) => void;
@@ -49,6 +61,23 @@ export const rowPlateProps = (props: {
       props.light === null
         ? undefined
         : ({ "--cells-row-tone": `var(${props.light.tone})` } as CSSProperties),
+    onPointerDown: props.onIntent
+      ? () => {
+          cancelIntentHover();
+          props.onIntent?.();
+        }
+      : undefined,
+    onPointerEnter: props.onIntent
+      ? () => {
+          cancelIntentHover();
+          const fire = props.onIntent;
+          intentHoverTimer = setTimeout(() => {
+            intentHoverTimer = null;
+            fire?.();
+          }, INTENT_HOVER_MS);
+        }
+      : undefined,
+    onPointerLeave: props.onIntent ? cancelIntentHover : undefined,
     onClick: props.onOpen,
     onContextMenu: props.onMenu,
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {

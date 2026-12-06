@@ -10,13 +10,15 @@ import {
   type OlderSettled,
   unloadedOlderSettledCount,
 } from "@t3tools/client-runtime/state/threads";
-import type { EnvironmentId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 
 import { useNowMinute } from "../../hooks/useNowMinute";
+import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { useQuietThreadShells } from "../../state/entities";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useOlderSettledShelf } from "../../state/olderSettledShelf";
+import { environmentThreadStateAtom } from "../../state/threads";
 import { isAskisInstance } from "../aski/setup";
 import type { Launchable } from "../rail/awake";
 
@@ -146,6 +148,29 @@ export function useSettledKeptBack(shown: (projectId: string) => boolean): numbe
   const older =
     environmentId === null ? null : (shelf.environments.get(environmentId)?.older ?? null);
   return keptBackOf(older, environmentId, shells, shown);
+}
+
+const OPENING_CELL_HOLD_MS = 3_000;
+const openingTimers = new Map<string, ReturnType<typeof setTimeout>>();
+
+/**
+ * Starts loading a Cell's thread snapshot before navigation commits (on pointer-down or brief
+ * hover intent), mirroring mobile's `startOpeningEnvironmentThread` so cold switches arrive warm.
+ */
+export function startOpeningCell(cell: {
+  readonly environmentId: string;
+  readonly threadId: string;
+}): void {
+  const key = `${cell.environmentId}:${cell.threadId}`;
+  if (openingTimers.has(key)) return;
+  const release = appAtomRegistry.mount(
+    environmentThreadStateAtom(cell.environmentId as EnvironmentId, cell.threadId as ThreadId),
+  );
+  const timer = setTimeout(() => {
+    openingTimers.delete(key);
+    release();
+  }, OPENING_CELL_HOLD_MS);
+  openingTimers.set(key, timer);
 }
 
 /** Goes to a Cell's chat; the workspace shows it where opening a chat goes (`tabs/layout.ts`, `showRoute`). */

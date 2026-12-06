@@ -53,6 +53,7 @@ import {
   wakeIn,
 } from "../upstream/cellRow";
 import {
+  startOpeningCell,
   useOpenCell,
   useSettledKeptBack,
   useShelves,
@@ -861,6 +862,10 @@ function CellLine(props: {
     open(props.cell);
     props.onOpened?.(props.cell.threadId);
   };
+  const onIntent = () => {
+    if (shell === null && born !== null) return;
+    startOpeningCell(props.cell);
+  };
   const { light } = props;
   return (
     <li
@@ -877,6 +882,7 @@ function CellLine(props: {
           {...rowPlateProps({
             light,
             onOpen,
+            onIntent,
             current,
             onMenu: (event) => {
               event.preventDefault();

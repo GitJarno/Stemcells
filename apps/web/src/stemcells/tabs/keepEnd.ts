@@ -37,7 +37,8 @@ export function keepEnd(pane: HTMLElement): () => void {
     frame = 0;
     const scroller = transcript();
     if (scroller && performance.now() <= holdUntil) {
-      scroller.scrollTop = scroller.scrollHeight;
+      // Avoid forcing a scroll write on frames where the transcript is already pinned at the end.
+      if (!isAtEnd(scroller)) scroller.scrollTop = scroller.scrollHeight;
       frame = requestAnimationFrame(hold);
       return;
     }

@@ -34,6 +34,11 @@ export interface WarmFront<Props> {
    * The chat keeps what it showed until they are back.
    */
   readonly behind: (props: Props, held: Props) => boolean;
+  /**
+   * Optional merge while `behind` is true: keeps the held ready feed on screen while still letting
+   * live updates (such as an optimistic message sent mid-refresh) appear on frame 0.
+   */
+  readonly mergeBehind?: (props: Props, held: Props) => Props;
 }
 
 /**
@@ -63,7 +68,9 @@ export function keepWarm<Props extends object>(
   // A draft has nothing to show again: the chat it became never stands behind its stage.
   const props =
     held !== undefined && !held.passing && front.behind(front.props, held.props)
-      ? held.props
+      ? front.mergeBehind
+        ? settled(held.props, front.mergeBehind(front.props, held.props), handler)
+        : held.props
       : settled(held?.props, front.props, handler);
   if (held !== undefined && held.props === props && held.seen === latest) return warm;
   const entry: WarmChat<Props> = {

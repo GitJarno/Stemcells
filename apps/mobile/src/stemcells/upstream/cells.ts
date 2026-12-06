@@ -9,6 +9,7 @@ import { ProjectId, type EnvironmentId } from "@t3tools/contracts";
 import { useMessages } from "gt-react-native";
 
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
+import { appAtomRegistry } from "../../state/atom-registry";
 import { useProject } from "../../state/entities";
 import {
   pendingThreadCreationOutcomesAtom,
@@ -54,6 +55,16 @@ export function useThreadShellsSelected<A>(
   select: (threads: ReadonlyArray<EnvironmentThreadShell>) => A,
 ): A {
   return useAtomValue(quietShellsAtom, select);
+}
+
+/** Imperative lookup of a single chat's shell without subscribing to the full thread list. */
+export function readThreadShell(
+  environmentId: string,
+  threadId: string,
+): EnvironmentThreadShell | undefined {
+  return appAtomRegistry
+    .get(quietShellsAtom)
+    .find((thread) => thread.environmentId === environmentId && thread.id === threadId);
 }
 
 /**

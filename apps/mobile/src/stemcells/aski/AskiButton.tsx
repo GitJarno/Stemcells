@@ -37,8 +37,13 @@ import {
   useStartNewCell,
   useToolCalls,
 } from "../upstream/askiTurn";
-import { useThreadShellsSelected, type EnvironmentThreadShell } from "../upstream/cells";
+import {
+  readThreadShell,
+  useThreadShellsSelected,
+  type EnvironmentThreadShell,
+} from "../upstream/cells";
 import { useHomeThreadSelection, useShowHome } from "../upstream/home";
+import { startOpeningEnvironmentThread } from "../upstream/opening";
 import { AskiFigure } from "./AskiFigure";
 import { carry } from "./carried";
 import {
@@ -117,13 +122,6 @@ function Button(props: {
   const startNewCell = useStartNewCell();
   const ink = useResolveClassNames("text-foreground").color;
   const ground = useResolveClassNames("bg-card").backgroundColor;
-  const shells = useThreadShellsSelected((threads) => threads);
-  const shellOf = (where: Where | null) =>
-    where?.kind === "cell"
-      ? (shells.find(
-          (thread) => thread.environmentId === where.environmentId && thread.id === where.threadId,
-        ) ?? null)
-      : null;
   // A string, so the selector's answer is equal from one read to the next.
   const waiting = useThreadShellsSelected((threads) => {
     const asking = threads.filter(
@@ -146,10 +144,22 @@ function Button(props: {
     return () => sawAski(Date.now());
   }, [inAski]);
 
-  const backShell = shellOf(back);
+  const backTitle = useThreadShellsSelected((threads) =>
+    back?.kind === "cell"
+      ? (threads.find(
+          (thread) => thread.environmentId === back.environmentId && thread.id === back.threadId,
+        )?.title ?? null)
+      : null,
+  );
   const playing = useTurn();
   const face = faceOf(inAski, back, playing?.phase === "dive" ? playing : null);
-  const faceShell = shellOf(face);
+  const faceShell = useThreadShellsSelected((threads) =>
+    face?.kind === "cell"
+      ? (threads.find(
+          (thread) => thread.environmentId === face.environmentId && thread.id === face.threadId,
+        ) ?? null)
+      : null,
+  );
   const onPipe = usePipeStyle(
     playing === null ? "still" : playing.phase === "dive" ? "leaving" : "arriving",
     PIPE.stagger,
@@ -163,10 +173,21 @@ function Button(props: {
     else openChat({ environmentId: where.environmentId, id: where.threadId });
   };
 
+  const prewarmTarget = () => {
+    const target = turnFrom(here, aski, backTo()).go;
+    if (target.kind === "cell") {
+      startOpeningEnvironmentThread(target.environmentId, target.threadId);
+    }
+  };
+
   const turn = () => {
     if (turning()) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const next = turnFrom(here, aski, backTo());
+    // Start loading the destination chat immediately so it fetches while the button dives.
+    if (next.go.kind === "cell") {
+      startOpeningEnvironmentThread(next.go.environmentId, next.go.threadId);
+    }
     // From a Cell, Aski is told which; from the home, none.
     if (!inAski) carry(aski, here?.kind === "cell" ? here : null);
     const leave = () => {
@@ -192,9 +213,7 @@ function Button(props: {
 
   const show = (what: AskiShow) => {
     if (what.kind === "cell") {
-      const cell = shells.find(
-        (thread) => thread.environmentId === what.environmentId && thread.id === what.threadId,
-      );
+      const cell = readThreadShell(what.environmentId, what.threadId);
       if (cell === undefined) return;
       rememberBack(null);
       openChat({ environmentId: cell.environmentId, id: cell.id });
@@ -260,7 +279,7 @@ function Button(props: {
   ];
   const label = inAski
     ? back?.kind === "cell"
-      ? ASKI_BUTTON.back(backShell?.title ?? "the Cell")
+      ? ASKI_BUTTON.back(backTitle ?? "the Cell")
       : ASKI_BUTTON.backHome
     : ASKI_BUTTON.toAski;
   const said = dot ? `${label}, ${ASKI_BUTTON.answered}` : label;
@@ -287,6 +306,7 @@ function Button(props: {
             accessibilityRole="button"
             accessibilityLabel={said}
             accessibilityHint={inAski ? undefined : ASKI_BUTTON.toAskiHint}
+            onPressIn={prewarmTarget}
             onPress={turn}
             hitSlop={docked?.slop ?? 6}
           >

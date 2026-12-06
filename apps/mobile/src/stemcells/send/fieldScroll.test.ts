@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { fieldScroll, type LaidLine } from "./fieldScroll";
+import { estimateFieldScroll, fieldScroll, type LaidLine } from "./fieldScroll";
 
 const LINE = 22;
 const lines = (count: number): ReadonlyArray<LaidLine> =>
@@ -31,5 +31,28 @@ describe("the lines the composer showed", () => {
 
   it("start at the top with no caret known, as a restored draft opens", () => {
     expect(fieldScroll(lines(44), { ...editor, caret: null })).toBe(0);
+  });
+});
+
+describe("synchronous frame-0 field scroll estimate", () => {
+  const sizedEditor = { width: 300, height: 4 * LINE + 16, inset: 8 };
+  const look = { fontSize: 16, lineHeight: LINE };
+
+  it("returns 0 immediately for short text that fits in the editor", () => {
+    expect(estimateFieldScroll("Hello world", { ...sizedEditor, caret: 11 }, look)).toBe(0);
+    expect(estimateFieldScroll("One\nTwo\nThree", { ...sizedEditor, caret: 13 }, look)).toBe(0);
+  });
+
+  it("scrolls to the bottom for long text with the caret at the end", () => {
+    const body = Array.from({ length: 20 }, (_, i) => `Line ${i + 1}`).join("\n");
+    expect(estimateFieldScroll(body, { ...sizedEditor, caret: body.length }, look)).toBe(
+      20 * LINE + 16 - sizedEditor.height,
+    );
+  });
+
+  it("keeps the caret line in view when editing earlier in a long draft", () => {
+    const body = Array.from({ length: 20 }, (_, i) => `Line ${i + 1}`).join("\n");
+    expect(estimateFieldScroll(body, { ...sizedEditor, caret: 2 }, look)).toBe(0);
+    expect(estimateFieldScroll(body, { ...sizedEditor, caret: null }, look)).toBe(0);
   });
 });

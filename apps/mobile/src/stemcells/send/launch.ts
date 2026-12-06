@@ -50,9 +50,18 @@ const STALE = 60_000;
 
 let next = 1;
 let launches: ReadonlyArray<Launch> = [];
+const EMPTY_LAUNCHES: ReadonlyArray<Launch> = [];
+const byThread = new Map<string, ReadonlyArray<Launch>>();
 const takenBy = new Map<number, string>();
 const listeners = new Set<() => void>();
-const changed = () => listeners.forEach((listener) => listener());
+const changed = () => {
+  byThread.clear();
+  for (const made of launches) {
+    const existing = byThread.get(made.threadKey);
+    byThread.set(made.threadKey, existing === undefined ? [made] : [...existing, made]);
+  }
+  listeners.forEach((listener) => listener());
+};
 
 export function launch(fields: Omit<Launch, "id" | "at">, at = Date.now()): Launch {
   const made = { ...fields, id: next++, at };
@@ -65,15 +74,21 @@ export function launch(fields: Omit<Launch, "id" | "at">, at = Date.now()): Laun
 
 /**
  * The launch a new message takes, by that message alone: the oldest fresh send whose words it
- * carries, else the oldest fresh send made before it. A row drawn again takes its own again.
+ * carries, else the oldest fresh send made before it. When `threadKey` is given, only launches
+ * for that chat can match, so rapid sends across chats never steal each other's flight.
  */
-export function takeLaunch(message: SentMessage, now = Date.now()): Launch | null {
+export function takeLaunch(
+  message: SentMessage,
+  now = Date.now(),
+  threadKey?: string,
+): Launch | null {
   const own = launches.find((made) => takenBy.get(made.id) === message.id);
   if (own !== undefined) return own;
   const made = Date.parse(message.createdAt);
   const open = launches.filter(
     (candidate) =>
       !takenBy.has(candidate.id) &&
+      (threadKey === undefined || candidate.threadKey === threadKey) &&
       now - candidate.at <= SEND_FLIGHT.longest &&
       !(made < candidate.at - EARLIER),
   );
@@ -95,6 +110,10 @@ export function endLaunch(id: number): void {
 }
 
 export const launchesNow = (): ReadonlyArray<Launch> => launches;
+
+/** Referentially stable launches for one chat, so sends elsewhere do not re-render inactive layers. */
+export const launchesForThread = (threadKey: string): ReadonlyArray<Launch> =>
+  byThread.get(threadKey) ?? EMPTY_LAUNCHES;
 
 export function subscribeLaunch(listener: () => void): () => void {
   listeners.add(listener);
