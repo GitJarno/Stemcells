@@ -59,7 +59,7 @@ import {
   type ShelvedCell,
 } from "../upstream/column";
 import { useNowMinuteMs, usePrimaryEnvironmentId } from "../upstream/needs";
-import { useRouteThreadId } from "../upstream/routes";
+import { useRouteNames } from "../upstream/routes";
 import {
   isElectron,
   openAddProject,
@@ -98,7 +98,7 @@ import { awakeWithPlanned } from "../../../../../stemcells/aski/planned.ts";
 import { type Arrival, cellsListed, useArrivals, useArrivalsComing } from "./arrivals";
 import { byRecent, type Launchable, rowStateOf, rowStatusOf } from "./awake";
 import { COLUMN_STAGES, useColumnStore, type ColumnStage } from "./column";
-import { useColumnKeys } from "./columnKeys";
+import { ACT_KEYS, useColumnKeys, useHoverKeys } from "./columnKeys";
 import { stageForm } from "./stageForm";
 import { shows } from "./filter";
 import { Hops } from "./Hops";
@@ -272,6 +272,7 @@ export function Cells() {
   };
   const openCell = useOpenCell();
   const oneChat = useOneChat();
+  useHoverKeys(proxy, lit === null);
   useColumnKeys({
     facts: {
       stage,
@@ -761,7 +762,12 @@ function AwakeCell(props: {
       act={
         row.stage === null
           ? null
-          : { label: SETTLE, icon: <SettledIcon aria-hidden />, run: props.onSleep }
+          : {
+              label: SETTLE,
+              icon: <SettledIcon aria-hidden />,
+              run: props.onSleep,
+              key: ACT_KEYS.settle,
+            }
       }
       onOpened={props.onOpened}
       birth={row.birth ?? null}
@@ -799,6 +805,7 @@ function AsleepCellRow(props: { cell: AsleepCell; now: number }) {
       act={{
         label: WAKE,
         icon: <ActiveIcon aria-hidden />,
+        key: ACT_KEYS.wake,
         run: () => {
           setWaking(true);
           void wake(ref, cell.wakesAt !== null).then((woke) => {
@@ -837,7 +844,7 @@ function CellLine(props: {
   const ref = { ...props.cell, draftId: null };
   const shell = useCellShell(ref);
   // The chat in front: its row is lit, as the one the keys step from.
-  const current = useRouteThreadId() === props.cell.threadId;
+  const current = useRouteNames(props.cell.threadId);
   const birth = props.birth ?? null;
   const born = birth?.row ?? null;
   const row = useRef<HTMLLIElement>(null);

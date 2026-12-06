@@ -23,6 +23,8 @@ export interface RowAct {
   readonly label: string;
   readonly icon: ReactNode;
   readonly run: () => void;
+  /** The letter that runs it while the row is pointed at (`columnKeys.ts`), shown beside it. */
+  readonly key?: string;
 }
 
 /**
@@ -96,6 +98,7 @@ export function RowEnd(props: {
         <button
           type="button"
           aria-label={act.label}
+          aria-keyshortcuts={act.key}
           data-cells-act=""
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
@@ -103,6 +106,11 @@ export function RowEnd(props: {
             act.run();
           }}
         >
+          {act.key ? (
+            <kbd data-cells-act-key="" aria-hidden>
+              {act.key}
+            </kbd>
+          ) : null}
           {act.icon}
         </button>
       )}

@@ -74,11 +74,10 @@ export function useClosesSettledCells(): void {
   useEffect(() => {
     const heard = heardSettles(localStorage, windowsBridge()?.boot.id ?? "page", Date.now());
     return subscribeHandSettles((environmentId, settles) => {
-      // One chat keeps a slept Cell in front until the person moves on. Left unheard, its settle
-      // closes its panes at a start or reconnect with Panes on.
-      if (readOneChat()) return;
       const cells = heard(environmentId, settles);
-      if (cells.length === 0) return;
+      // One chat keeps a slept Cell in front until the person moves on; heard all the same, so
+      // Panes, back on, never closes a Cell woken since.
+      if (cells.length === 0 || readOneChat()) return;
       const out: { left: ReadonlyArray<Left> } = { left: [] };
       updateWorkspace((workspace) => {
         const next = leaveSlateOf(workspace, cells, Date.now());

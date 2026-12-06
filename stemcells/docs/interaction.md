@@ -114,8 +114,15 @@ how a chat lands, so Panes comes back with its tabs as it left them.
 The column answers keys in both, a key being a click on a row
 (`rail/columnKeys.ts`): ⌥⌘↓ and ⌥⌘↑ open the open stage's next and previous
 Cell (from outside the list, its first or last), ⌥⌘← and ⌥⌘→ turn the stage
-as two fingers do, and ⌘1–⌘9 open its first nine in the desktop app. A held
-⌥⌘↓ runs on down the list, which scrolls to keep the row in sight.
+as two fingers do, and ⌘1–⌘9 open its first nine (these two in the desktop
+app, as a browser keeps them for its tabs). A held ⌥⌘↓ runs on down the
+list, which scrolls to keep the row in sight.
+
+A row under the pointer takes a letter for its act: S settles an awake Cell,
+A wakes a settled one, and the act shows its letter while the letters are
+live. They are live once the pointer has moved since the last key, and never
+over words being written, so a letter typed with the pointer resting on the
+column stays the writer's.
 
 ## A plan's Cells in Active
 

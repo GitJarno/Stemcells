@@ -1,7 +1,7 @@
 /**
  * The column's keys, in either layout, each a click on a row (`stemcells/docs/interaction.md`).
  * ⌥⌘ is the free pair: ⌥↑ is T3's (a queued message), ⌃↑ the Mac's Mission Control, ⌘↑ the
- * caret's.
+ * caret's. S and A are the pointed-at row's own act, on the keyboard's left where the hand is.
  */
 import { useLayoutEffect, useRef } from "react";
 
@@ -48,14 +48,17 @@ const KEYS: ReadonlyArray<{
 }> = [
   { matches: shortcutMatcher("mod+alt+arrowdown"), act: { kind: "step", step: 1 } },
   { matches: shortcutMatcher("mod+alt+arrowup"), act: { kind: "step", step: -1 } },
-  { matches: shortcutMatcher("mod+alt+arrowright"), act: { kind: "turn", step: 1 } },
-  { matches: shortcutMatcher("mod+alt+arrowleft"), act: { kind: "turn", step: -1 } },
-  // A browser keeps ⌘1–⌘9 for its own tabs, so only the desktop app takes them, as T3's do.
+  // A browser keeps ⌥⌘← → and ⌘1–⌘9 for its own tabs, so only the desktop app takes them, as
+  // T3's thread jumps do.
   ...(isElectron
-    ? Array.from({ length: 9 }, (_, index) => ({
-        matches: shortcutMatcher(`mod+${index + 1}`),
-        act: { kind: "jump", index } as const,
-      }))
+    ? [
+        { matches: shortcutMatcher("mod+alt+arrowright"), act: { kind: "turn", step: 1 } as const },
+        { matches: shortcutMatcher("mod+alt+arrowleft"), act: { kind: "turn", step: -1 } as const },
+        ...Array.from({ length: 9 }, (_, index) => ({
+          matches: shortcutMatcher(`mod+${index + 1}`),
+          act: { kind: "jump", index } as const,
+        })),
+      ]
     : []),
 ];
 
@@ -150,3 +153,72 @@ export function useColumnKeys(props: {
 
 /** How long a Cell a key opened stands for the route, while the route catches up. */
 const ROUTE_LAG_MS = 500;
+
+/** The letters of a pointed-at row's act: S settles an awake Cell, A wakes a settled one. */
+export const ACT_KEYS = { settle: "S", wake: "A" } as const;
+
+/** Words are being written where the focus is: a letter there is the writer's. */
+function writing(): boolean {
+  if (isTerminalFocused()) return true;
+  const focused = document.activeElement;
+  if (focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement) {
+    return focused.value !== "";
+  }
+  return focused instanceof HTMLElement && focused.isContentEditable
+    ? (focused.textContent ?? "").trim() !== ""
+    : false;
+}
+
+/**
+ * S or A runs the act of the row under the pointer, as a click on it does, while `heard`. Only
+ * once the pointer has moved since the last key, and never over words being written: a letter
+ * typed with the pointer resting on the column stays the writer's. The column says when the
+ * letters are live (`data-keys`), which shows each act's letter beside it.
+ */
+export function useHoverKeys(column: HTMLElement | null, heard: boolean): void {
+  const latestHeard = useRef(heard);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Point the listeners at this render's standing.
+  useLayoutEffect(() => {
+    latestHeard.current = heard;
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Attach the column's pointer and the window's key listeners; remove on unmount.
+  useLayoutEffect(() => {
+    if (column === null) return;
+    let pointed = false;
+    const live = () => pointed && latestHeard.current && !writing();
+    const show = () => column.toggleAttribute("data-keys", live());
+    const onPointerMove = () => {
+      if (pointed) return;
+      pointed = true;
+      show();
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.isComposing || viewerHearsFirst(event)) return;
+      const bare = !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey;
+      const act =
+        bare && live() && !isCommandPaletteOpen() && !isModelPickerOpen()
+          ? column.querySelector<HTMLButtonElement>(
+              `[data-cells-row]:not([data-leaving]) [data-cells-open]:hover [data-cells-act][aria-keyshortcuts="${CSS.escape(event.key.toUpperCase())}"]`,
+            )
+          : null;
+      if (act === null) {
+        // Any other key gives the floor back to the keyboard until the pointer moves again.
+        if (pointed) {
+          pointed = false;
+          show();
+        }
+        return;
+      }
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!event.repeat) act.click();
+    };
+    column.addEventListener("pointermove", onPointerMove, { passive: true });
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      column.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("keydown", onKeyDown, true);
+      column.removeAttribute("data-keys");
+    };
+  }, [column]);
+}

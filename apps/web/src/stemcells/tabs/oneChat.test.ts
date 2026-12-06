@@ -37,8 +37,8 @@ const thread = (threadId: string): CellRef => ({
 const panesIn = (workspace: Workspace) => workspace.tabs.flatMap(panesOf);
 
 // Opening a chat in One chat goes through upstream's route and `showRoute`, with this lander.
-const open = (workspace: Workspace, threadId: string) =>
-  showRoute(workspace, thread(threadId), ids(), showInFront);
+const open = (workspace: Workspace, threadId: string, visited: ReadonlyArray<string> = []) =>
+  showRoute(workspace, thread(threadId), ids(), showInFront(visited));
 
 describe("One chat", () => {
   it("shows a chat in place of the one in front, and never adds a tab or a pane", () => {
@@ -76,6 +76,17 @@ describe("One chat", () => {
     const shown = focusedAlone(tab);
     expect(panesOf(shown).map((pane) => pane.cell?.threadId)).toEqual(["b"]);
     expect(panesOf(tab)).toHaveLength(2);
+  });
+
+  it("with Aski in front, gives the chat to the Cells' tab last turned to", () => {
+    const two = openTab(openTab(EMPTY_WORKSPACE, ids(), thread("a")), ids(), thread("b"));
+    const [first, second] = two.tabs;
+    const onAski = activateTab(seatAski(two, thread("aski"), ids()), ASKI_TAB_ID);
+    const after = open(onAski, "c", [ASKI_TAB_ID, second!.id, first!.id]);
+    expect(activeTab(after)?.id).toBe(second!.id);
+    expect(focusedPane(after)?.cell?.threadId).toBe("c");
+    const kept = after.tabs.find((tab) => tab.id === first!.id)!;
+    expect(panesOf(kept)[0]?.cell?.threadId).toBe("a");
   });
 
   it("opens a tab when Aski's is the only one", () => {

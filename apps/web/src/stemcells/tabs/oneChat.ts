@@ -6,7 +6,16 @@
 import { useSyncExternalStore } from "react";
 
 import { isAskiTab } from "./askiTab";
-import { activateTab, activeTab, openTab, panesOf, setCell, type Land, type Tab } from "./layout";
+import {
+  activateTab,
+  activeTab,
+  openTab,
+  panesOf,
+  setCell,
+  type Land,
+  type Tab,
+  type Workspace,
+} from "./layout";
 
 const STORAGE_KEY = "stemcells.panes";
 const ON = "on";
@@ -49,15 +58,32 @@ export function useOneChat(): boolean {
 }
 
 /**
- * One chat's landing: a chat no pane shows takes the place of the one in front. Aski's chat
- * never gives up its place: with Aski in front, a Cells' tab takes it, or a tab opens for it.
+ * The Cells' tab in front: the active one, or with Aski in front the Cells' tab last turned to
+ * (`visited`, the latest first), as Aski's button turns back to it.
  */
-export const showInFront: Land = (workspace, cell, ids) => {
-  const front = activeTab(workspace);
-  const shown = front && !isAskiTab(front) ? front : workspace.tabs.find((tab) => !isAskiTab(tab));
-  if (!shown) return openTab(workspace, ids, cell);
-  return setCell(activateTab(workspace, shown.id), shown.focusedPaneId, cell);
-};
+export function frontCellTab(workspace: Workspace, visited: ReadonlyArray<string>): Tab | null {
+  const active = activeTab(workspace);
+  if (active && !isAskiTab(active)) return active;
+  const cells = workspace.tabs.filter((tab) => !isAskiTab(tab));
+  for (const id of visited) {
+    const tab = cells.find((each) => each.id === id);
+    if (tab) return tab;
+  }
+  return cells[0] ?? null;
+}
+
+/**
+ * One chat's landing: a chat no pane shows takes the place of the one in front. Aski's chat
+ * never gives up its place: with Aski in front, the Cells' tab in front takes it, or a tab
+ * opens for it.
+ */
+export const showInFront =
+  (visited: ReadonlyArray<string>): Land =>
+  (workspace, cell, ids) => {
+    const shown = frontCellTab(workspace, visited);
+    if (!shown) return openTab(workspace, ids, cell);
+    return setCell(activateTab(workspace, shown.id), shown.focusedPaneId, cell);
+  };
 
 /** A tab as One chat shows it: its focused pane alone, in the row and column that hold it. */
 export function focusedAlone(tab: Tab): Tab {

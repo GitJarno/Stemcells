@@ -40,9 +40,9 @@ export function useIsIndexRoute(): boolean {
   return useLocation({ select: (location) => location.pathname === "/" });
 }
 
-/** The thread the route names; null on a draft or a page that names none. */
-export function useRouteThreadId(): string | null {
-  return useParams({ strict: false, select: (params) => params.threadId ?? null });
+/** Whether the route names `threadId`: a row renders only when that changes, not on every route. */
+export function useRouteNames(threadId: string): boolean {
+  return useParams({ strict: false, select: (params) => params.threadId === threadId });
 }
 
 /** Reads the thread the route names when asked, without rendering on every route. */

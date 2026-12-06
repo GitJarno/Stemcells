@@ -111,7 +111,7 @@ import { watchFlights } from "../surfaces/flight";
 import { TabStrip } from "./TabStrip";
 import { useMountedPages } from "./useMountedPages";
 import { useNewCell } from "./useNewCell";
-import { focusedAlone, showInFront, useOneChat } from "./oneChat";
+import { focusedAlone, frontCellTab, showInFront, useOneChat } from "./oneChat";
 import { useWorkspaceKeys } from "./useWorkspaceKeys";
 import "../tokens/stemcells.css";
 import "./workspace.css";
@@ -253,7 +253,12 @@ export function CellWorkspace(props: {
     updateWorkspace((current) =>
       ofNewCell && routedNewCell !== null
         ? takeNewCell(current, routedNewCell)
-        : showRoute(current, cell, newIds(), oneChat ? showInFront : landHere),
+        : showRoute(
+            current,
+            cell,
+            newIds(),
+            oneChat ? showInFront(useWorkspaceStore.getState().visited) : landHere,
+          ),
     );
     useWorkspaceStore.setState({ takenRoute: routeKey(cell) });
     const holder = paneShowing(readWorkspace(), cell);
@@ -547,17 +552,13 @@ export function CellWorkspace(props: {
   const askiVisiting = askiOn && askiTab === null ? askiAway : null;
   const askiShown = askiTab ?? askiVisiting;
   const stageId = askiVisiting && askiComing ? ASKI_TAB_ID : workspace.activeTabId;
-  // One chat pages through Aski's tab and the Cells' tab in front, the one last turned to: tabs
-  // kept for Panes stay off the pager.
-  const frontCellTabId = oneChat
-    ? tab && !isAskiTab(tab)
-      ? tab.id
-      : visited.find((id) => id !== ASKI_TAB_ID && workspace.tabs.some((each) => each.id === id))
-    : null;
+  // One chat pages through Aski's tab and the Cells' tab in front: tabs kept for Panes stay off
+  // the pager, but the one on stage until its hand-over, so the stage is never empty.
+  const frontCellTabId = oneChat ? (frontCellTab(workspace, visited)?.id ?? null) : null;
   // The new Cell's page is the strip's last, taken or not.
   const workspaceTabIds = workspace.tabs
     .map((candidate) => candidate.id)
-    .filter((id) => !oneChat || id === ASKI_TAB_ID || id === frontCellTabId);
+    .filter((id) => !oneChat || id === ASKI_TAB_ID || id === frontCellTabId || id === stagedTabId);
   const untakenNewCell = !oneChat && newCell !== null && !newCellIsTaken ? newCell : null;
   const tabIds = [
     ...(askiVisiting ? [ASKI_TAB_ID] : []),
@@ -915,6 +916,7 @@ function PaneSlot(props: {
   onClose: ((paneId: string) => void) | null;
 }) {
   const presence = useCellPresence(props.pane.cell);
+  const oneChat = useOneChat();
   const ownsInput = props.ownsInput && !use(ChatsInBackground);
   useLeavesWhenSettled(props.pane, props.onClose !== null && props.aski === null);
   const carried = useCarriedPane() === props.pane.id;
@@ -984,7 +986,11 @@ function PaneSlot(props: {
               <Empty>
                 <EmptyHeader>
                   <EmptyTitle>This Cell is gone</EmptyTitle>
-                  <EmptyDescription>Its chat was deleted. ⌘W closes the pane.</EmptyDescription>
+                  <EmptyDescription>
+                    {oneChat
+                      ? "Its chat was deleted. Pick another Cell in the column."
+                      : "Its chat was deleted. ⌘W closes the pane."}
+                  </EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : null}

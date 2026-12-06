@@ -447,6 +447,29 @@
   width: 0.75rem;
   height: 0.75rem;
 }
+/* The act's letter, while the column's letters are live (`columnKeys.ts`): the act widens
+   leftwards on the plate's own ground, fading in over the words it covers. */
+[data-cells-act-key] {
+  display: none;
+  margin-inline-end: 0.3125rem;
+  padding: 0 0.25rem;
+  border-radius: var(--sc-radius-chip);
+  box-shadow: inset 0 0 0 1px var(--sc-hairline);
+  font-family: var(--sc-font-ui);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+}
+[data-stemcells-cells][data-keys] [data-cells-act-key] {
+  display: inline-block;
+}
+[data-stemcells-cells][data-keys] [data-cells-act] {
+  --cells-act-ground: color-mix(in srgb, var(--sc-hot) 60%, var(--sidebar));
+  padding-inline-start: 0.875rem;
+  background: linear-gradient(to right, transparent, var(--cells-act-ground) 0.5rem);
+}
+[data-stemcells-cells][data-keys] [aria-current="true"] [data-cells-act] {
+  --cells-act-ground: var(--sc-hot);
+}
 [data-cells-act]:hover {
   color: var(--sc-text);
 }

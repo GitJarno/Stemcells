@@ -210,7 +210,7 @@ vi.mock("../upstream/column", () => ({
 
 vi.mock("../upstream/routes", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../upstream/routes")>()),
-  useRouteThreadId: () => route.thread,
+  useRouteNames: (threadId: string) => route.thread === threadId,
   useRouteThreadReader: () => () => route.thread,
 }));
 vi.mock("../upstream/settle", () => ({
@@ -247,7 +247,8 @@ vi.mock("../upstream/cellRow", () => ({
 }));
 vi.mock("../project/ProjectMark", () => ({ ProjectMark: () => null }));
 vi.mock("../upstream/rail", () => ({
-  isElectron: false,
+  // The desktop app, whose column also turns its stages by key.
+  isElectron: true,
   openSearch: () => undefined,
   openAddProject: () => undefined,
   SidebarHostPressureWarning: () => <div data-testid="upstream-load-warning" />,
@@ -540,6 +541,55 @@ describe("the Cells' column", () => {
     // Input's queue: the chat in front isn't in it, so down takes the longest waiting.
     await userEvent.keyboard("{Meta>}{Alt>}{ArrowDown}{/Alt}{/Meta}");
     expect(spies.open).toHaveBeenLastCalledWith({ environmentId: "env", threadId: "thread-a" });
+  });
+
+  it("settles the row under the pointer with S and wakes a settled one with A, showing the letter", async () => {
+    setup(null);
+    // The sleep runs until the test ends it, failed, so its Cell is back in Active for the cases
+    // after it.
+    const sleeping: Array<(slept: boolean) => void> = [];
+    spies.settle
+      .mockReset()
+      .mockImplementation(() => new Promise<boolean>((resolve) => sleeping.push(resolve)));
+    spies.wake.mockReset().mockResolvedValue(true);
+    await using _ended = {
+      [Symbol.asyncDispose]: () =>
+        act(async () => {
+          for (const end of sleeping.splice(0)) end(false);
+        }),
+    };
+    await using screen = await render(<Column />);
+    const awake = screen.getByRole("list", { name: "Active" });
+    const column = document.querySelector("[data-stemcells-cells]")!;
+    // Words being written keep their letters, wherever the pointer rests.
+    const field = document.createElement("textarea");
+    document.body.append(field);
+    await using _field = { [Symbol.asyncDispose]: async () => field.remove() };
+    field.value = "draft";
+    field.focus();
+    await userEvent.hover(awake.getByText("Chat thread-l1"));
+    expect(column.hasAttribute("data-keys")).toBe(false);
+    await userEvent.keyboard("s");
+    expect(spies.settle).not.toHaveBeenCalled();
+    // With nothing being written, the letter is the pointed-at row's act, shown beside it.
+    field.value = "";
+    await userEvent.hover(awake.getByText("Chat thread-l2"));
+    expect(column.hasAttribute("data-keys")).toBe(true);
+    await expect
+      .element(awake.getByRole("button", { name: "Settle", exact: true }).nth(1))
+      .toHaveAttribute("aria-keyshortcuts", "S");
+    await userEvent.keyboard("s");
+    expect(spies.settle).toHaveBeenCalledWith({ environmentId: "env", threadId: "thread-l2" });
+    // A is a settled row's: on an awake one it does nothing, and the keyboard has the floor
+    // again until the pointer moves.
+    await userEvent.keyboard("a");
+    expect(spies.wake).not.toHaveBeenCalled();
+    expect(column.hasAttribute("data-keys")).toBe(false);
+    await userEvent.click(screen.getByRole("button", { name: /^Settled\s*\d+$/ }));
+    const asleep = screen.getByRole("list", { name: "Settled" });
+    await userEvent.hover(asleep.getByText("Nightly report"));
+    await userEvent.keyboard("a");
+    expect(spies.wake).toHaveBeenCalledWith({ environmentId: "env", threadId: "thread-z" }, true);
   });
 
   it("opens a Cell's chat from its row", async () => {
