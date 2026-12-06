@@ -44,7 +44,7 @@ export function AskiSettingsPanel() {
         <SettingsRow
           id="aski-tab-on"
           title="Aski's tab"
-          description="Aski's chat, first in the tab strip, with what needs you beside it. Off, there is no Aski tab and no Aski chat is started; a Cell that asks still glows in Active and asks in its chat."
+          description="Aski's chat, behind Aski's button and ⌘., and first in the tab strip with Panes on. Off, there is no Aski tab and no Aski chat is started; a Cell that asks still asks in its chat."
           control={
             <Switch
               checked={askiTab}

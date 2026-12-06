@@ -48,6 +48,8 @@ const changes = vi.hoisted(() => {
     },
   };
 });
+/** The thread the route names: the chat in front. */
+const route = vi.hoisted(() => ({ thread: null as string | null }));
 /** The app's update as the desktop reports it; each test sets it in `setup`. */
 const desktop = vi.hoisted(() => ({
   update: null as DesktopUpdateState | null,
@@ -206,6 +208,11 @@ vi.mock("../upstream/column", () => ({
   useOpenCell: () => spies.open,
 }));
 
+vi.mock("../upstream/routes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../upstream/routes")>()),
+  useRouteThreadId: () => route.thread,
+  useRouteThreadReader: () => () => route.thread,
+}));
 vi.mock("../upstream/settle", () => ({
   useSettleCell: () => spies.settle,
   useWakeCell: () => spies.wake,
@@ -349,6 +356,7 @@ function setup(update: DesktopUpdateState | null, providers: ReadonlyArray<Provi
   desktop.update = update;
   desktop.providers = providers;
   useColumnStore.setState({ project: null, stage: "awake" });
+  route.thread = null;
   useUpdateWanted.setState({ wanted: false });
   useProviderRun.setState({ started: [], failures: {} });
   spies.download.mockClear();
@@ -423,8 +431,16 @@ describe("the Cells' column", () => {
         awake.element().querySelector(`[data-cells-thread="${id}"] [data-cells-row-mark]`)!,
       ).color;
     expect(markColour("thread-l1")).not.toBe(markColour("thread-l2"));
-    // One chrome: no row wears a field or a band, flying or not, and every word stays inside.
-    expect(awake.element().querySelector("[data-cells-light], [data-cells-band]")).toBeNull();
+    // Only a flying Cell's row is lit, as on the phone: its field shows and its band crosses.
+    const field = (id: string) =>
+      awake.element().querySelector<HTMLElement>(`[data-cells-thread="${id}"] [data-cells-light]`)!;
+    await vi.waitFor(() =>
+      expect(field("thread-w").querySelector("[data-cells-band]")?.getAnimations()).toHaveLength(1),
+    );
+    expect(getComputedStyle(field("thread-w")).opacity).toBe("1");
+    expect(field("thread-l2").querySelector("[data-cells-band]")?.getAnimations()).toHaveLength(0);
+    await vi.waitFor(() => expect(getComputedStyle(field("thread-l2")).opacity).toBe("0"));
+    // Every word stays inside its row.
     const list = awake.element().getBoundingClientRect();
     for (const row of rows) {
       const plate = row.querySelector<HTMLElement>("[data-cells-open]")!.getBoundingClientRect();
@@ -493,6 +509,37 @@ describe("the Cells' column", () => {
     await userEvent.click(asleep.getByRole("button", { name: "Wake", exact: true }).first());
     // A timed sleep wakes with upstream's unsnooze.
     expect(spies.wake).toHaveBeenCalledWith({ environmentId: "env", threadId: "thread-z" }, true);
+  });
+
+  it("lights the chat in front, and steps through the open stage and its neighbours by key", async () => {
+    setup(null);
+    spies.open.mockClear();
+    route.thread = "thread-l2";
+    await using screen = await render(<Column />);
+    const awake = screen.getByRole("list", { name: "Active" });
+    const plate = (id: string) =>
+      awake.element().querySelector(`[data-cells-thread="${id}"] [data-cells-open]`);
+    await expect.element(awake.getByText("Chat thread-l2")).toBeVisible();
+    expect(plate("thread-l2")?.getAttribute("aria-current")).toBe("true");
+    expect(plate("thread-l1")?.getAttribute("aria-current")).toBeNull();
+    // Active stands l1, l2, w, a, b: down from l2 is w, and down again, before the route has
+    // caught up, a; up from there is w.
+    await userEvent.keyboard("{Meta>}{Alt>}{ArrowDown}{/Alt}{/Meta}");
+    expect(spies.open).toHaveBeenLastCalledWith({ environmentId: "env", threadId: "thread-w" });
+    await userEvent.keyboard("{Meta>}{Alt>}{ArrowDown}{/Alt}{/Meta}");
+    expect(spies.open).toHaveBeenLastCalledWith({ environmentId: "env", threadId: "thread-a" });
+    route.thread = "thread-a";
+    await userEvent.keyboard("{Meta>}{Alt>}{ArrowUp}{/Alt}{/Meta}");
+    expect(spies.open).toHaveBeenLastCalledWith({ environmentId: "env", threadId: "thread-w" });
+    route.thread = "thread-l2";
+    // Sideways turns the stage, as two fingers do; the chat in front stays.
+    spies.open.mockClear();
+    await userEvent.keyboard("{Meta>}{Alt>}{ArrowLeft}{/Alt}{/Meta}");
+    expect(useColumnStore.getState().stage).toBe("needs");
+    expect(spies.open).not.toHaveBeenCalled();
+    // Input's queue: the chat in front isn't in it, so down takes the longest waiting.
+    await userEvent.keyboard("{Meta>}{Alt>}{ArrowDown}{/Alt}{/Meta}");
+    expect(spies.open).toHaveBeenLastCalledWith({ environmentId: "env", threadId: "thread-a" });
   });
 
   it("opens a Cell's chat from its row", async () => {

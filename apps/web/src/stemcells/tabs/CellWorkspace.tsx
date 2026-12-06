@@ -111,6 +111,7 @@ import { watchFlights } from "../surfaces/flight";
 import { TabStrip } from "./TabStrip";
 import { useMountedPages } from "./useMountedPages";
 import { useNewCell } from "./useNewCell";
+import { focusedAlone, showInFront, useOneChat } from "./oneChat";
 import { useWorkspaceKeys } from "./useWorkspaceKeys";
 import "../tokens/stemcells.css";
 import "./workspace.css";
@@ -169,6 +170,8 @@ export function CellWorkspace(props: {
   const [askiChat, setAskiChat] = useState<AskiChat>({ status: "starting" });
   // Aski's tab is the person's to turn on (Settings › Aski); off, it leaves the strip.
   const askiOn = useAskiTabOn();
+  // One chat (the default) or Panes (`oneChat.ts`): one chat lands in place of the one in front.
+  const oneChat = useOneChat();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The switch lives in local storage, outside the workspace store: off, Aski's stored tab goes.
   useEffect(() => {
     if (!askiOn) updateWorkspace(withoutAski);
@@ -191,7 +194,7 @@ export function CellWorkspace(props: {
   const newCellIsTaken = newCellTaken(workspace, newCell);
   const lastTabOnStage =
     workspace.tabs.length > 0 && workspace.tabs.at(-1)?.id === workspace.activeTabId;
-  const newCellMotion = useNewCell(lastTabOnStage && !newCellIsTaken).motion;
+  const newCellMotion = useNewCell(!oneChat && lastTabOnStage && !newCellIsTaken).motion;
   const askiAway = useAskiElsewhere();
   // Aski's tab on its way here from another window: its page holds the
   // stage meanwhile, so the strip doesn't slide back while the move lands.
@@ -244,12 +247,13 @@ export function CellWorkspace(props: {
       return;
     }
     // The new Cell's draft, routed to (a reload, the sidebar): its tab is taken.
+    // One chat has no new Cell's tab: its draft lands in front as any chat does.
     const routedNewCell = useWorkspaceStore.getState().newCell;
-    const ofNewCell = isNewCellDraft(cell, routedNewCell);
+    const ofNewCell = !oneChat && isNewCellDraft(cell, routedNewCell);
     updateWorkspace((current) =>
       ofNewCell && routedNewCell !== null
         ? takeNewCell(current, routedNewCell)
-        : showRoute(current, cell, newIds(), landHere),
+        : showRoute(current, cell, newIds(), oneChat ? showInFront : landHere),
     );
     useWorkspaceStore.setState({ takenRoute: routeKey(cell) });
     const holder = paneShowing(readWorkspace(), cell);
@@ -377,13 +381,26 @@ export function CellWorkspace(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Provide the new-tab command while mounted.
   useEffect(() => provideNewCellTab(() => provideNewTab()), []);
 
-  const openNewPane = (scope: NewCellScope | null = null) =>
+  const openNewPane = (scope: NewCellScope | null = null) => {
+    // One chat: upstream's new thread, whose route lands it in front.
+    if (oneChat) {
+      openQueue.current = openQueue.current.then(() =>
+        openNewCell(scope).then(
+          () => undefined,
+          () => undefined,
+        ),
+      );
+      return;
+    }
     openCellInto((current) => addPaneOutsideAski(current, newIds(), gridWidth()), scope);
+  };
   const provideNewPane = useEffectEvent(openNewPane);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Provide the new-pane command while mounted.
   useEffect(() => provideNewCellPane((scope) => provideNewPane(scope)), []);
 
   const openBeside = (cell: CellRef) => {
+    // One chat: it comes in front, as any chat routed to does.
+    if (oneChat) return navigateToCell(cell);
     // A chat open in another window: that window comes forward. Aski comes here.
     if (bringAski(cell) || revealElsewhere(cell)) return;
     updateWorkspace((current) =>
@@ -488,18 +505,19 @@ export function CellWorkspace(props: {
       },
       closeTab: () => {
         const current = readWorkspace();
+        if (oneChat) return false;
         if (!current.activeTabId || current.tabs.length < 2 || inAskiTab()) return false;
         closeTabAndRoute(current.activeTabId);
         return true;
       },
       splitRight: () => {
-        if (!focusedPane(readWorkspace()) || inAskiTab()) return false;
+        if (oneChat || !focusedPane(readWorkspace()) || inAskiTab()) return false;
         const width = gridWidth();
         openCellInto((current) => splitRightOutsideAski(current, newIds(), width));
         return true;
       },
       splitDown: () => {
-        if (!focusedPane(readWorkspace()) || inAskiTab()) return false;
+        if (oneChat || !focusedPane(readWorkspace()) || inAskiTab()) return false;
         openCellInto((current) => splitDownOutsideAski(current, newIds()));
         return true;
       },
@@ -511,8 +529,8 @@ export function CellWorkspace(props: {
           return true;
         }
         // The last pane of the last tab is left to upstream: on the desktop, ⌘W
-        // closes the window.
-        if (!pane || holdsOnePane(readWorkspace())) return false;
+        // closes the window. One chat has no panes to close.
+        if (oneChat || !pane || holdsOnePane(readWorkspace())) return false;
         closePaneAndRoute(pane.id);
         return true;
       },
@@ -529,9 +547,18 @@ export function CellWorkspace(props: {
   const askiVisiting = askiOn && askiTab === null ? askiAway : null;
   const askiShown = askiTab ?? askiVisiting;
   const stageId = askiVisiting && askiComing ? ASKI_TAB_ID : workspace.activeTabId;
+  // One chat pages through Aski's tab and the Cells' tab in front, the one last turned to: tabs
+  // kept for Panes stay off the pager.
+  const frontCellTabId = oneChat
+    ? tab && !isAskiTab(tab)
+      ? tab.id
+      : visited.find((id) => id !== ASKI_TAB_ID && workspace.tabs.some((each) => each.id === id))
+    : null;
   // The new Cell's page is the strip's last, taken or not.
-  const workspaceTabIds = workspace.tabs.map((candidate) => candidate.id);
-  const untakenNewCell = newCell !== null && !newCellIsTaken ? newCell : null;
+  const workspaceTabIds = workspace.tabs
+    .map((candidate) => candidate.id)
+    .filter((id) => !oneChat || id === ASKI_TAB_ID || id === frontCellTabId);
+  const untakenNewCell = !oneChat && newCell !== null && !newCellIsTaken ? newCell : null;
   const tabIds = [
     ...(askiVisiting ? [ASKI_TAB_ID] : []),
     ...workspaceTabIds,
@@ -600,35 +627,40 @@ export function CellWorkspace(props: {
     >
       <ChatsInBackground value={props.background === true}>
         {keeper}
-        <TabStrip
-          tabs={cellTabs}
-          activeTabId={stageId}
-          litTabId={litId}
-          aski={
-            askiOn
-              ? {
-                  active: askiShown !== null && litId === ASKI_TAB_ID,
-                  cell: askiShown ? (panesOf(askiShown)[0]?.cell ?? null) : null,
-                  chat: askiChat,
-                }
-              : null
-          }
-          newCell={newCell ? { tab: newCellTab(newCell), taken: newCellIsTaken } : null}
-          newTabRef={newTabRef}
-          windowTabs={workspace.tabs.length}
-          onActivate={activateTabAndRoute}
-          onClose={(tabId) => {
-            if (readWorkspace().tabs.length > 1) closeTabAndRoute(tabId);
-          }}
-          onMove={(tabId, toIndex) =>
-            // The strip counts the Cells' tabs; Aski's comes before them.
-            updateWorkspace((current) =>
-              moveTabAfterAski(current, tabId, toIndex + (askiTab ? 1 : 0)),
-            )
-          }
-          onNew={openNewTab}
-          onRename={(tabId, name) => updateWorkspace((current) => nameTab(current, tabId, name))}
-        />
+        {/* One chat has no strip: the band stays, the window's title bar, as over every page. */}
+        {oneChat ? (
+          <div data-stemcells-band="" aria-hidden />
+        ) : (
+          <TabStrip
+            tabs={cellTabs}
+            activeTabId={stageId}
+            litTabId={litId}
+            aski={
+              askiOn
+                ? {
+                    active: askiShown !== null && litId === ASKI_TAB_ID,
+                    cell: askiShown ? (panesOf(askiShown)[0]?.cell ?? null) : null,
+                    chat: askiChat,
+                  }
+                : null
+            }
+            newCell={newCell ? { tab: newCellTab(newCell), taken: newCellIsTaken } : null}
+            newTabRef={newTabRef}
+            windowTabs={workspace.tabs.length}
+            onActivate={activateTabAndRoute}
+            onClose={(tabId) => {
+              if (readWorkspace().tabs.length > 1) closeTabAndRoute(tabId);
+            }}
+            onMove={(tabId, toIndex) =>
+              // The strip counts the Cells' tabs; Aski's comes before them.
+              updateWorkspace((current) =>
+                moveTabAfterAski(current, tabId, toIndex + (askiTab ? 1 : 0)),
+              )
+            }
+            onNew={openNewTab}
+            onRename={(tabId, name) => updateWorkspace((current) => nameTab(current, tabId, name))}
+          />
+        )}
         <div data-stemcells-slate="">
           {tab === null ? (
             <div data-stemcells-page="">
@@ -641,7 +673,7 @@ export function CellWorkspace(props: {
               tabIds={tabIds}
               activeId={stageId ?? tab.id}
               onTurn={activateTabAndRoute}
-              newCellId={newCell?.ids.tab ?? null}
+              newCellId={oneChat ? null : (newCell?.ids.tab ?? null)}
               newTabRef={newTabRef}
               onMotion={newCellMotion}
               onAim={(tabId) =>
@@ -656,7 +688,7 @@ export function CellWorkspace(props: {
                 return (
                   <PagerPage key={tabId} tabId={tabId} onStage={onStage}>
                     <TabPage
-                      tab={pageTab}
+                      tab={oneChat ? focusedAlone(pageTab) : pageTab}
                       onStage={onStage}
                       aski={isAskiTab(pageTab) ? askiChat : null}
                       routeOwnerId={routeOwnerId ?? null}
@@ -664,8 +696,11 @@ export function CellWorkspace(props: {
                       gridRef={gridRef}
                       onFocus={focusPaneAndRoute}
                       onClose={
-                        // Aski's pane never closes, nor the last pane of the last tab.
-                        isAskiTab(pageTab) || holdsOnePane(workspace) ? null : closePaneAndRoute
+                        // Aski's pane never closes, nor the last pane of the last tab, nor One
+                        // chat's, which only gives its place to the next chat.
+                        oneChat || isAskiTab(pageTab) || holdsOnePane(workspace)
+                          ? null
+                          : closePaneAndRoute
                       }
                     />
                   </PagerPage>

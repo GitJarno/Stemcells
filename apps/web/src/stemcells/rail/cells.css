@@ -514,6 +514,21 @@
 [data-light]:not([data-light="flying"]) > [data-cells-light] {
   opacity: 0;
 }
+/* The band while the Cell flies, crossing on the composer's beat; only its
+   transform moves (`RowBand` in Cells.tsx). At rest it waits off the row. */
+[data-cells-band] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in srgb, var(--cells-row-tone) 28%, transparent),
+    transparent
+  );
+  transform: translateX(-100vw);
+}
 [data-cells-row][data-leaving] [data-cells-light] {
   opacity: 0;
 }
@@ -874,4 +889,9 @@ a[data-better-item]:focus-visible > svg {
 [data-cells-hop-eyes] + [data-cells-hop-eyes] {
   position: absolute;
   inset: 0;
+}
+
+/* The chat in front: its row stands on the pointer's plate, held. */
+[data-cells-open][aria-current="true"] {
+  background: var(--sc-hot);
 }

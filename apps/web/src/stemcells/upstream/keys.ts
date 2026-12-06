@@ -5,6 +5,7 @@ import { formatShortcutLabel } from "../../keybindings";
 
 export { isCommandPaletteOpen } from "../../commandPaletteBus";
 export { isTerminalFocused } from "../../lib/terminalFocus";
+export { isModelPickerOpen } from "../../modelPickerVisibility";
 
 function parse(shortcut: string) {
   const parsed = parseKeybindingShortcut(shortcut);

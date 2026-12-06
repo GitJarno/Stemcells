@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { landCells, type LandingWindow } from "../tabs/landing";
 import type { CellRef, Land, Workspace } from "../tabs/layout";
 import { newCellTaken } from "../tabs/newCell";
+import { readOneChat } from "../tabs/oneChat";
 import { newIds, updateWorkspace, useWorkspaceStore } from "../tabs/store";
 import { cellProject, cellsKnown, subscribeArrivals } from "../upstream/landing";
 import type { Placed } from "./arrangement";
@@ -63,6 +64,8 @@ export function opensNoTab(threadIds: readonly string[]): void {
 }
 
 export async function landNewCells(arrived: readonly CellRef[]): Promise<void> {
+  // One chat shows the chat the person picks: a new Cell shows in the column, not in front.
+  if (readOneChat()) return;
   const cells = arrived.filter((cell) => !tabless.has(cell.threadId));
   if (cells.length === 0) return;
   // A Cell started a moment ago has no project here until its chat shows.
