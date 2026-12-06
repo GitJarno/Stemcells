@@ -6,6 +6,7 @@ import {
   FolderPlusIcon,
   ListIcon,
   MessageCircleQuestionIcon,
+  PinIcon,
   SearchIcon,
   SettingsIcon,
   SquarePenIcon,
@@ -60,6 +61,7 @@ import {
 } from "../upstream/column";
 import { useNowMinuteMs, usePrimaryEnvironmentId } from "../upstream/needs";
 import { useRouteNames } from "../upstream/routes";
+import { contextMenuSourceOf } from "../upstream/chatHeader";
 import {
   isElectron,
   openAddProject,
@@ -87,6 +89,7 @@ import {
   ALL_CHATS,
   EMPTY_WORDS,
   PANES_WORDS,
+  PINNED,
   SETTLE,
   STAGE_WORDS,
   WAKE,
@@ -99,6 +102,7 @@ import { type Arrival, cellsListed, useArrivals, useArrivalsComing } from "./arr
 import { byRecent, type Launchable, rowStateOf, rowStatusOf } from "./awake";
 import { COLUMN_STAGES, useColumnStore, type ColumnStage } from "./column";
 import { ACT_KEYS, useColumnKeys, useHoverKeys } from "./columnKeys";
+import { openRowMenu, RowMenu, RowRename, useRowRenaming } from "./rowMenu";
 import { stageForm } from "./stageForm";
 import { shows } from "./filter";
 import { Hops } from "./Hops";
@@ -394,6 +398,7 @@ export function Cells() {
             />
           ))}
         </nav>
+        <RowMenu />
         <Hops
           standings={cells === null ? NO_STANDINGS : standingsOf(cells, shelves.asleep)}
           environmentId={environmentId}
@@ -845,6 +850,7 @@ function CellLine(props: {
   const shell = useCellShell(ref);
   // The chat in front: its row is lit, as the one the keys step from.
   const current = useRouteNames(props.cell.threadId);
+  const renaming = useRowRenaming(props.cell.threadId);
   const birth = props.birth ?? null;
   const born = birth?.row ?? null;
   const row = useRef<HTMLLIElement>(null);
@@ -867,7 +873,23 @@ function CellLine(props: {
       inert={props.leaving}
     >
       <div data-cells-row-fold="">
-        <div {...rowPlateProps({ light, onOpen, current })} data-cells-lines="">
+        <div
+          {...rowPlateProps({
+            light,
+            onOpen,
+            current,
+            onMenu: (event) => {
+              event.preventDefault();
+              openRowMenu({
+                cell: props.cell,
+                x: event.clientX,
+                y: event.clientY,
+                source: contextMenuSourceOf(event),
+              });
+            },
+          })}
+          data-cells-lines=""
+        >
           {light === null ? null : (
             <RowField>
               <RowBand on={light.state === "flying"} />
@@ -886,7 +908,12 @@ function CellLine(props: {
                   projectId={born.projectId}
                 />
               ) : null}
-              <RowTitle>{props.title}</RowTitle>
+              {renaming ? <RowRename cell={props.cell} /> : <RowTitle>{props.title}</RowTitle>}
+              {props.pinned ? (
+                <span data-cells-row-pin="" role="img" aria-label={PINNED}>
+                  <PinIcon aria-hidden />
+                </span>
+              ) : null}
               <RowMark look={props.look} />
             </span>
             <span data-cells-row-says="" data-look={props.look}>

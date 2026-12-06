@@ -23,6 +23,8 @@ import { useColumnStore } from "./column";
 import { UpdateDriver } from "./UpdateBanner";
 
 const spies = vi.hoisted(() => ({
+  menu: vi.fn(),
+  rename: vi.fn((_title: string): string | undefined => undefined),
   settle: vi.fn(),
   wake: vi.fn(),
   open: vi.fn(),
@@ -212,6 +214,15 @@ vi.mock("../upstream/routes", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../upstream/routes")>()),
   useRouteNames: (threadId: string) => route.thread === threadId,
   useRouteThreadReader: () => () => route.thread,
+}));
+// Upstream's thread menu, as the row opens it: the menu's own items are upstream's.
+vi.mock("../upstream/chatHeader", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../upstream/chatHeader")>()),
+  useCellMenuAt:
+    (cell: { threadId: string } | null, onStartRename: () => void) =>
+    (position: { x: number; y: number }) =>
+      spies.menu(cell?.threadId, position, onStartRename),
+  useCellRenaming: () => ({ title: "Chat thread-l1", commitRename: spies.rename }),
 }));
 vi.mock("../upstream/settle", () => ({
   useSettleCell: () => spies.settle,
@@ -561,18 +572,20 @@ describe("the Cells' column", () => {
     await using screen = await render(<Column />);
     const awake = screen.getByRole("list", { name: "Active" });
     const column = document.querySelector("[data-stemcells-cells]")!;
-    // Words being written keep their letters, wherever the pointer rests.
-    const field = document.createElement("textarea");
-    document.body.append(field);
-    await using _field = { [Symbol.asyncDispose]: async () => field.remove() };
-    field.value = "draft";
-    field.focus();
+    // Words being written keep their letters, wherever the pointer rests: a draft in the
+    // composer (an editable, as upstream's is).
+    const composer = document.createElement("div");
+    composer.contentEditable = "true";
+    document.body.append(composer);
+    await using _composer = { [Symbol.asyncDispose]: async () => composer.remove() };
+    composer.textContent = "draft";
+    composer.focus();
     await userEvent.hover(awake.getByText("Chat thread-l1"));
     expect(column.hasAttribute("data-keys")).toBe(false);
     await userEvent.keyboard("s");
     expect(spies.settle).not.toHaveBeenCalled();
     // With nothing being written, the letter is the pointed-at row's act, shown beside it.
-    field.value = "";
+    composer.textContent = "";
     await userEvent.hover(awake.getByText("Chat thread-l2"));
     expect(column.hasAttribute("data-keys")).toBe(true);
     await expect
@@ -590,6 +603,34 @@ describe("the Cells' column", () => {
     await userEvent.hover(asleep.getByText("Nightly report"));
     await userEvent.keyboard("a");
     expect(spies.wake).toHaveBeenCalledWith({ environmentId: "env", threadId: "thread-z" }, true);
+  });
+
+  it("opens the thread's menu on a row, renames in the row, and marks a pin", async () => {
+    setup(null);
+    spies.menu.mockClear();
+    spies.rename.mockClear();
+    spies.open.mockClear();
+    await using screen = await render(<Column />);
+    const awake = screen.getByRole("list", { name: "Active" });
+    await userEvent.click(awake.getByText("Chat thread-l1"), { button: "right" });
+    await vi.waitFor(() => expect(spies.menu).toHaveBeenCalledTimes(1));
+    expect(spies.menu.mock.calls[0]?.[0]).toBe("thread-l1");
+    // A right-click is the menu's, never the row's open.
+    expect(spies.open).not.toHaveBeenCalled();
+    // The menu's Rename opens the row's title where it stands.
+    const startRename = spies.menu.mock.calls[0]?.[2] as () => void;
+    await act(async () => startRename());
+    const field = awake.getByRole("textbox", { name: "Title" });
+    await expect.element(field).toHaveValue("Chat thread-l1");
+    await userEvent.clear(field);
+    await userEvent.type(field, "Footer links{Enter}");
+    expect(spies.rename).toHaveBeenCalledWith("Footer links");
+    expect(spies.open).not.toHaveBeenCalled();
+    await expect.element(awake.getByRole("textbox", { name: "Title" })).not.toBeInTheDocument();
+    // Pins lead Active and say so, as the phone's do.
+    const row = (id: string) => awake.element().querySelector(`[data-cells-thread="${id}"]`)!;
+    expect(row("thread-l1").querySelector('[aria-label="Pinned"]')).not.toBeNull();
+    expect(row("thread-w").querySelector('[aria-label="Pinned"]')).toBeNull();
   });
 
   it("opens a Cell's chat from its row", async () => {

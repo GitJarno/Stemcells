@@ -914,6 +914,30 @@ a[data-better-item]:focus-visible > svg {
   inset: 0;
 }
 
+/* A pin, as the phone marks one: a small quiet pin before where the row stands. */
+[data-cells-row-pin] {
+  display: inline-grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 0.6875rem;
+  height: 0.6875rem;
+  color: var(--sc-faint);
+}
+[data-cells-row-pin] > svg {
+  width: 100%;
+  height: 100%;
+}
+/* A title open for a new name fills the title's room. */
+[data-cells-row-rename] {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+[data-cells-row-rename] input {
+  width: 100%;
+  min-width: 0;
+}
+
 /* The chat in front: its row stands on the pointer's plate, held. */
 [data-cells-open][aria-current="true"] {
   background: var(--sc-hot);

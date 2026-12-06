@@ -5,10 +5,11 @@
  * draws them.
  */
 import { CircleCheckIcon, CircleDashedIcon, CirclePauseIcon } from "lucide-react";
-import type { ComponentType, CSSProperties, KeyboardEvent, ReactNode } from "react";
+import type { ComponentType, CSSProperties, KeyboardEvent, MouseEvent, ReactNode } from "react";
 
 import { LINE_WORDS, STATUS_WORDS } from "../../../../../stemcells/words/awake.ts";
 import { SettledIcon } from "../brand/StageGlyph";
+import { openContextMenuFromKeyboard } from "../upstream/chatHeader";
 import type { RowState, RowStatus } from "./awake";
 import { STATUS_ICON } from "./StatusIcon";
 
@@ -35,6 +36,8 @@ export const rowPlateProps = (props: {
   light: RowLight | null;
   onOpen: () => void;
   current?: boolean;
+  /** The row's menu, on a right-click or the keyboard's menu key. */
+  onMenu?: (event: MouseEvent<HTMLElement>) => void;
 }) =>
   ({
     role: "button",
@@ -47,8 +50,11 @@ export const rowPlateProps = (props: {
         ? undefined
         : ({ "--cells-row-tone": `var(${props.light.tone})` } as CSSProperties),
     onClick: props.onOpen,
+    onContextMenu: props.onMenu,
     onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
       if (event.target !== event.currentTarget) return;
+      if (props.onMenu) openContextMenuFromKeyboard(event);
+      if (event.defaultPrevented) return;
       if (event.key !== "Enter" && event.key !== " ") return;
       event.preventDefault();
       props.onOpen();
