@@ -28,6 +28,7 @@ import { openThreadFind } from "../../components/chat/threadFindStore";
 import type { ProjectFaviconProject } from "../../components/ProjectFavicon";
 import { isTrailingDoubleClick } from "../../components/Sidebar.logic";
 import { contextMenuSourceOf } from "../../contextMenuSource";
+import type { ContextMenuSource } from "@t3tools/contracts";
 import { toastManager } from "../../components/ui/toast";
 import { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
@@ -42,6 +43,8 @@ import type { CellRef } from "../tabs/layout";
 import { threadRefOf } from "./routes";
 
 export { EnvironmentMachineIcon } from "../../components/EnvironmentMachineIcon";
+export { contextMenuSourceOf, openContextMenuFromKeyboard } from "../../contextMenuSource";
+export type { ContextMenuSource } from "@t3tools/contracts";
 
 /** Why a chat's new title wasn't applied: it isn't loaded here, or this window may not change it. */
 const CANT_RENAME_CELL = "Can't rename this Cell here";
@@ -99,21 +102,10 @@ const NO_CONFIG = Atom.make(null);
  * renames, a right-click opens the menu at the pointer.
  */
 export function useCellThreadMenu(cell: CellRef | null) {
-  const threadRef = cell ? threadRefOf(cell) : null;
   const { shell, canRename, commitRename: rename } = useCellRename(cell);
-  const project = useProject(shell ? scopeProjectRef(shell.environmentId, shell.projectId) : null);
   const [renamingKey, setRenamingKey] = useState<string | null>(null);
   const key = shell ? `${shell.environmentId}:${shell.id}` : null;
   const renaming = canRename && key !== null && renamingKey === key;
-  // "Share with guest", where upstream's header offers it.
-  const canShareWithGuest = useAtomValue(
-    threadRef ? canShareWithGuestAtom(threadRef.environmentId) : NO_CHAT,
-  );
-  // "Find in thread", where upstream's header offers it: a sent chat on a server that finds.
-  const serverConfig = useAtomValue(
-    threadRef ? serverEnvironment.configValueAtom(threadRef.environmentId) : NO_CONFIG,
-  );
-  const canFind = shell !== null && serverConfig?.threadFind === true;
 
   const startRename = () => {
     if (!shell || !readEnvironmentScope(shell.environmentId, AuthOrchestrationOperateScope)) return;
@@ -126,13 +118,7 @@ export function useCellThreadMenu(cell: CellRef | null) {
     return refused;
   };
 
-  const { openMenu, closeMenu } = useThreadActionMenu({
-    threadRef: shell ? threadRef : null,
-    projectCwd: project?.workspaceRoot ?? null,
-    onStartRename: startRename,
-    onFind: canFind ? (ref) => openThreadFind(scopedThreadKey(ref)) : undefined,
-    canShareWithGuest,
-  });
+  const { openMenu, closeMenu } = useCellActionMenu(cell, startRename);
   /** Opens the menu under the clicked element, as upstream's header does. */
   const onClick = (event: ReactMouseEvent<HTMLElement>) => {
     if (isTrailingDoubleClick(event.detail)) return;
@@ -160,6 +146,52 @@ export function useCellThreadMenu(cell: CellRef | null) {
     commitRename,
     cancelRename,
   };
+}
+
+/**
+ * Upstream's thread menu for a chat, with what its header offers: "Share with guest" where the
+ * environment shares, "Find in thread" for a sent chat on a server that finds.
+ */
+function useCellActionMenu(cell: CellRef | null, onStartRename: (() => void) | undefined) {
+  const threadRef = cell ? threadRefOf(cell) : null;
+  const shell = useQuietThreadShell(threadRef);
+  const project = useProject(shell ? scopeProjectRef(shell.environmentId, shell.projectId) : null);
+  const canShareWithGuest = useAtomValue(
+    threadRef ? canShareWithGuestAtom(threadRef.environmentId) : NO_CHAT,
+  );
+  const serverConfig = useAtomValue(
+    threadRef ? serverEnvironment.configValueAtom(threadRef.environmentId) : NO_CONFIG,
+  );
+  const canFind = shell !== null && serverConfig?.threadFind === true;
+  return useThreadActionMenu({
+    threadRef: shell ? threadRef : null,
+    projectCwd: project?.workspaceRoot ?? null,
+    onStartRename,
+    onFind: canFind ? (ref) => openThreadFind(scopedThreadKey(ref)) : undefined,
+    canShareWithGuest,
+  });
+}
+
+/**
+ * A row's menu, as upstream's sidebar opens its thread rows' on a right-click: the thread's menu
+ * at a point, for `cell`, Rename handed to `onStartRename`. Null until the chat is loaded here.
+ */
+export function useCellMenuAt(
+  cell: CellRef | null,
+  onStartRename: () => void,
+): ((position: { x: number; y: number }, source: ContextMenuSource) => void) | null {
+  const shell = useQuietThreadShell(cell ? threadRefOf(cell) : null);
+  const { openMenu } = useCellActionMenu(cell, onStartRename);
+  return shell ? openMenu : null;
+}
+
+/** Renames a chat from somewhere other than its header (a row): the title and the commit. */
+export function useCellRenaming(cell: CellRef): {
+  readonly title: string | null;
+  readonly commitRename: (title: string) => string | undefined;
+} {
+  const { shell, commitRename } = useCellRename(cell);
+  return { title: shell?.title ?? null, commitRename };
 }
 
 /**
