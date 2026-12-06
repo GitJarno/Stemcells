@@ -1,7 +1,7 @@
 // Add to Chat: the newest photos and videos, camera first; a tap picks one in order, a second lets
-// it go, and "Add N" hands them to T3's picking (`staged.ts`), smaller or as shot (`originals.ts`).
-// Every action stands at the top: react-native-screens can lay the card out taller than the sheet
-// shows, which once hid a bar at its foot below the screen; the top always shows.
+// it go; "Add N" hands them to T3's picking (`staged.ts`), "Originals" sends them as shot
+// (`originals.ts`). Every action stands at the top: react-native-screens can lay the card out
+// taller than the sheet shows, which once hid a bar at its foot; the top always shows.
 
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
@@ -41,8 +41,7 @@ import {
   shotOf,
   shotsFrom,
 } from "./library";
-import { setOriginalsOn, useOriginalsOn } from "./originalsSwitch";
-import { GO, GO_ORIGINALS, numberOf, toggle } from "./picks";
+import { GO, numberOf, READ_AT_ONCE, toggle } from "./picks";
 import { pickingThese } from "./staged";
 
 /** Photos and videos asked of the library at a time. */
@@ -51,7 +50,7 @@ const PAGE = 90;
 const GAP = 2;
 /** How long the Add pill says the cap after a refused tap, ms. */
 const SAYS_CAP_FOR = 1600;
-const capOf = (limit: number) => `Up to ${limit} at a time`;
+const CAP = `Up to ${GO} at a time`;
 /** Part height, then the whole screen. */
 const DETENTS = formSheetDetents(0.62);
 
@@ -134,9 +133,6 @@ function Card(props: {
   const capTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const shake = useSharedValue(0);
   const reduced = useReducedMotion();
-  const originals = useOriginalsOn();
-  const limit = originals ? GO_ORIGINALS : GO;
-  const cap = capOf(limit);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Ask for photo access and load the newest page once; drop late answers and the cap timer on unmount.
   useEffect(() => {
@@ -194,7 +190,13 @@ function Card(props: {
 
   const add = async (picked: readonly string[], asShot: boolean) => {
     if (picked.length === 0) return;
-    const read = await Promise.allSettled(picked.map((id) => (asShot ? originalOf : shotOf)(id)));
+    const read: PromiseSettledResult<ImagePicker.ImagePickerAsset>[] = [];
+    for (let at = 0; at < picked.length; at += READ_AT_ONCE) {
+      const some = picked.slice(at, at + READ_AT_ONCE);
+      read.push(
+        ...(await Promise.allSettled(some.map((id) => (asShot ? originalOf : shotOf)(id)))),
+      );
+    }
     const shots = read.flatMap((shot) => (shot.status === "fulfilled" ? [shot.value] : []));
     if (shots.length < picked.length) {
       Alert.alert("Couldn't add them all", "One or more couldn't be read from the library.");
@@ -203,10 +205,10 @@ function Card(props: {
       await pickingThese(shots, props.onPickMedia, asShot).finally(() => void forgetCopies());
     }
   };
-  const thenAdd = (door: () => Promise<void>) => {
+  const thenAdd = (door: () => Promise<void>, asShot = false) => {
     const picked = picks;
     props.leave(async () => {
-      await add(picked, originals);
+      await add(picked, asShot);
       await door();
     });
   };
@@ -218,12 +220,12 @@ function Card(props: {
     ...shots.map((shot) => ({ kind: "shot", shot }) as const),
   ];
   const size = width > 0 ? (width - 2 * GAP) / 3 : 0;
-  const full = picks.length >= limit;
+  const full = picks.length >= GO;
 
   /** A tap on a dimmed photo: the Add pill shakes its head and the title says the cap for a moment. */
   const refuse = () => {
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    AccessibilityInfo.announceForAccessibility(cap);
+    AccessibilityInfo.announceForAccessibility(CAP);
     if (!reduced) {
       shake.set(withSequence(...[6, -6, 4, -4, 0].map((x) => withTiming(x, { duration: 60 }))));
     }
@@ -232,16 +234,10 @@ function Card(props: {
     capTimer.current = setTimeout(() => setSayingCap(false), SAYS_CAP_FOR);
   };
   const tap = (id: string) => {
-    const next = toggle(picks, id, limit);
+    const next = toggle(picks, id);
     if (next.toggled === "full") return refuse();
     void Haptics.selectionAsync();
     setPicks(next.picks);
-  };
-  /** Originals on or off; going back to the smaller kind keeps the first picks its go takes. */
-  const switchOriginals = () => {
-    void Haptics.selectionAsync();
-    setOriginalsOn(!originals);
-    if (originals) setPicks((picked) => picked.slice(0, GO));
   };
 
   return (
@@ -261,9 +257,9 @@ function Card(props: {
           numberOfLines={1}
           adjustsFontSizeToFit
         >
-          {sayingCap ? cap : access === "none" ? "Photos" : "Recents"}
+          {sayingCap ? CAP : access === "none" ? "Photos" : "Recents"}
         </AppText>
-        {props.supportsFiles ? (
+        {props.supportsFiles && picks.length === 0 ? (
           <IconButton
             variant="tonal"
             icon="folder"
@@ -279,16 +275,17 @@ function Card(props: {
             onPress={() => thenAdd(props.onPickMedia)}
           />
         ) : (
-          <AddPill
-            picks={picks.length}
-            sayingCap={sayingCap}
-            cap={cap}
-            shake={shake}
-            onPress={() => thenAdd(async () => {})}
-          />
+          <>
+            <OriginalsPill onPress={() => thenAdd(async () => {}, true)} />
+            <AddPill
+              picks={picks.length}
+              sayingCap={sayingCap}
+              shake={shake}
+              onPress={() => thenAdd(async () => {})}
+            />
+          </>
         )}
       </View>
-      <OriginalsSwitch on={originals} onPress={switchOriginals} />
       {size > 0 ? (
         // oxlint-disable-next-line t3code/require-registered-list-scroll -- the grid scrolls inside a form sheet, which has no header to register with.
         <LegendList
@@ -326,7 +323,6 @@ function Card(props: {
                 size={size}
                 number={numberOf(picks, item.shot.id)}
                 dimmed={full}
-                cap={cap}
                 onPress={() => tap(item.shot.id)}
               />
             )
@@ -399,7 +395,6 @@ function ShotTile(props: {
   readonly number: number | undefined;
   /** The go is full and this one isn't in it. */
   readonly dimmed: boolean;
-  readonly cap: string;
   readonly onPress: () => void;
 }) {
   const { id, videoMs } = props.shot;
@@ -412,7 +407,7 @@ function ShotTile(props: {
       accessibilityLabel={length === null ? "Photo" : `Video, ${length}`}
       accessibilityState={{ selected: picked }}
       accessibilityValue={picked ? { text: `Picked, ${props.number}` } : undefined}
-      accessibilityHint={dimmed ? props.cap : undefined}
+      accessibilityHint={dimmed ? CAP : undefined}
       onPress={props.onPress}
       className="bg-card active:opacity-70"
       style={{ width: props.size, height: props.size, opacity: dimmed ? 0.4 : 1 }}
@@ -455,7 +450,6 @@ function ShotTile(props: {
 function AddPill(props: {
   readonly picks: number;
   readonly sayingCap: boolean;
-  readonly cap: string;
   readonly shake: SharedValue<number>;
   readonly onPress: () => void;
 }) {
@@ -466,7 +460,7 @@ function AddPill(props: {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`Add ${props.picks}`}
-        accessibilityValue={props.sayingCap ? { text: props.cap } : undefined}
+        accessibilityValue={props.sayingCap ? { text: CAP } : undefined}
         onPress={props.onPress}
         className="h-12 min-w-24 items-center justify-center rounded-full bg-primary px-5 active:opacity-80"
       >
@@ -479,37 +473,22 @@ function AddPill(props: {
 }
 
 /**
- * Which kind the picks go as, under the title: smaller and without where they were taken (T3's
- * sizing), or originals, as shot, with it. A tap swaps them; the card remembers.
+ * "Originals", left of "Add N": the picks as shot, full size, with where they were taken
+ * (`originals.ts`), where Add sends them smaller and without it.
  */
-function OriginalsSwitch(props: { readonly on: boolean; readonly onPress: () => void }) {
+function OriginalsPill(props: { readonly onPress: () => void }) {
   return (
-    <View className="items-center pb-2">
-      <Pressable
-        accessibilityRole="switch"
-        accessibilityLabel="Originals"
-        accessibilityState={{ checked: props.on }}
-        accessibilityHint="Full size as shot, with where it was taken"
-        onPress={props.onPress}
-        hitSlop={8}
-        className={
-          props.on
-            ? "h-8 justify-center rounded-full bg-primary px-3.5 active:opacity-80"
-            : "h-8 justify-center rounded-full bg-card px-3.5 active:opacity-70"
-        }
-      >
-        <AppText
-          className={
-            props.on
-              ? "text-[13px] font-semibold text-primary-foreground"
-              : "text-[13px] font-medium text-foreground-muted"
-          }
-          numberOfLines={1}
-        >
-          {props.on ? "Originals · with location" : "Smaller · no location"}
-        </AppText>
-      </Pressable>
-    </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Originals"
+      accessibilityHint="Adds them full size, as shot, with where they were taken"
+      onPress={props.onPress}
+      className="h-12 items-center justify-center rounded-full bg-card px-4 active:opacity-70"
+    >
+      <AppText className="text-[17px] font-semibold text-foreground" numberOfLines={1}>
+        Originals
+      </AppText>
+    </Pressable>
   );
 }
 

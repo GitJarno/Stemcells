@@ -1,7 +1,7 @@
-// Originals: with the switch on (`originalsSwitch.ts`), Add to Chat sends the library's own files
-// untouched (full size, as shot, all metadata, location too) as draft files that never go to a
-// model as images (`upstream/substitutes/composerImages.ts`): an agent gets a file only as its
-// path on the Mac. T3's upload path loads this, so it loads no native module.
+// Originals: Add to Chat's "Originals" sends the library's own files untouched (full size, as shot,
+// all metadata, location too) as draft files that never go to a model as images
+// (`upstream/substitutes/composerImages.ts`): an agent gets a file only as its path on the Mac.
+// T3's upload path loads this, so it loads no native module.
 
 import type { ImagePickerAsset } from "expo-image-picker";
 
