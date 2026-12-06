@@ -82,12 +82,11 @@ export function NativeScrollViewMarker(
         })
       : props.children;
   const chat = useChatInView();
-  const place = useKeepsPlace(child?.props.ref, child?.props.onScroll ?? undefined);
+  const chatKey = chat === null ? undefined : `${chat.environmentId}:${chat.threadId}`;
+  const place = useKeepsPlace(child?.props.ref, child?.props.onScroll ?? undefined, chatKey);
   const sending = useSyncExternalStore(
     subscribeLaunch,
-    () =>
-      chat !== null &&
-      launchesNow().some((made) => made.threadKey === `${chat.environmentId}:${chat.threadId}`),
+    () => chatKey !== undefined && launchesNow().some((made) => made.threadKey === chatKey),
   );
   const reads = useReadsBack(
     chat?.threadId ?? null,

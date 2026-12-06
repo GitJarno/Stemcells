@@ -8,7 +8,7 @@ import { useEffect, useEffectEvent, useState } from "react";
  * The feed's dip (ms): out as the keyboard starts down, back as the words land, or after `wait`.
  * It is put `run` (px) before its end, and scrolls that last stretch.
  */
-export const FAR_SEND = { out: 90, back: 180, wait: 400, run: 160 } as const;
+export const FAR_SEND = { out: 60, back: 140, wait: 350, run: 160 } as const;
 
 /** Further from its end than its own height, a feed shares no row with where a send leaves it. */
 export const isFar = (fromEnd: number, viewport: number): boolean =>

@@ -4,6 +4,8 @@
 import { type Ref, useLayoutEffect, useRef } from "react";
 import type { NativeScrollEvent, NativeSyntheticEvent, ScrollViewInstance } from "react-native";
 
+import { expectedPin, pinOf } from "../send/pin";
+
 type Scrolled = (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
 
 function handOn(own: Ref<ScrollViewInstance> | undefined, node: ScrollViewInstance | null) {
@@ -15,18 +17,23 @@ function handOn(own: Ref<ScrollViewInstance> | undefined, node: ScrollViewInstan
 export function useKeepsPlace(
   own: Ref<ScrollViewInstance> | undefined,
   scrolled: Scrolled | undefined,
+  chatKey?: string,
 ) {
   const view = useRef<ScrollViewInstance | null>(null);
   const place = useRef<number | null>(null);
   const left = useRef<number | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- puts the native scroll view back where it stood, as the chat shows again
   useLayoutEffect(() => {
-    if (left.current !== null) view.current?.scrollTo({ y: left.current, animated: false });
+    const activeSend =
+      chatKey !== undefined && (expectedPin(chatKey) !== null || pinOf(chatKey) !== null);
+    if (left.current !== null && !activeSend) {
+      view.current?.scrollTo({ y: left.current, animated: false });
+    }
     left.current = null;
     return () => {
       left.current = place.current;
     };
-  }, []);
+  }, [chatKey]);
   return {
     ref: (node: ScrollViewInstance | null) => {
       view.current = node;

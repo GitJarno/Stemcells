@@ -522,3 +522,27 @@ it("takes no end from the scroll view beyond the room the list keeps now, nor wh
   keyboardHeard.get("keyboardDidHide")!();
   expect(report(500)).toBe(500);
 });
+
+it("restores drawn readiness immediately when a warm chat's scroll view re-attaches after Activity hide/show", () => {
+  const key = "env-1:thread-13";
+  shown({ ...feed, dataKey: key, data: [reply("r1")] });
+  const scrollView = { getInnerViewRef: () => null };
+  act(() => {
+    last().refScrollView(scrollView);
+  });
+  expect(feedDrawn(key)).toBe(false);
+  act(() => {
+    last().onReady();
+  });
+  expect(feedDrawn(key)).toBe(true);
+  // React `<Activity mode="hidden">` detaches the scroll ref, then re-attaches it on return
+  // without LegendList firing `onReady` again.
+  act(() => {
+    last().refScrollView(null);
+  });
+  expect(feedDrawn(key)).toBe(false);
+  act(() => {
+    last().refScrollView(scrollView);
+  });
+  expect(feedDrawn(key)).toBe(true);
+});

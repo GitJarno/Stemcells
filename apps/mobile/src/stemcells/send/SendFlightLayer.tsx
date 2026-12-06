@@ -29,8 +29,15 @@ import {
 import { useComposerDraft } from "../upstream/sendFlight";
 import { feedLag, type FeedScroll, useFeedScroll } from "./feedScroll";
 import { feedDrawn, subscribeFeedScrolls } from "./feedScrollRef";
-import { fieldScroll } from "./fieldScroll";
-import { endLaunch, holdLayer, type Launch, launchesNow, stood, subscribeLaunch } from "./launch";
+import { estimateFieldScroll, fieldScroll } from "./fieldScroll";
+import {
+  endLaunch,
+  holdLayer,
+  type Launch,
+  launchesForThread,
+  stood,
+  subscribeLaunch,
+} from "./launch";
 import { useFarSendVeil } from "./FarSendVeil";
 import { usePinHold } from "./PinHold";
 import { hideField } from "./probes";
@@ -130,7 +137,7 @@ function amend(key: string, change: Partial<Clock>) {
 }
 
 export function SendFlightLayer(props: { readonly threadKey: string }) {
-  const launches = useSyncExternalStore(subscribeLaunch, launchesNow);
+  const launches = useSyncExternalStore(subscribeLaunch, () => launchesForThread(props.threadKey));
   const feed = useFeedScroll(props.threadKey);
   usePinHold(props.threadKey, feed);
   useFarSendVeil(props.threadKey, feed);
@@ -139,11 +146,9 @@ export function SendFlightLayer(props: { readonly threadKey: string }) {
   useEffect(() => holdLayer(props.threadKey), [props.threadKey]);
   return (
     <>
-      {launches
-        .filter((made) => made.threadKey === props.threadKey)
-        .map((made) => (
-          <Flight key={made.id} launch={made} feed={feed} drawn={drawn} />
-        ))}
+      {launches.map((made) => (
+        <Flight key={made.id} launch={made} feed={feed} drawn={drawn} />
+      ))}
     </>
   );
 }
@@ -188,11 +193,12 @@ function Flight(props: {
   const lastWords = useSharedValue<FlightBox | null>(null);
   const lastPictures = useSharedValue<ReadonlyArray<FlightBox | null>>([]);
   const lastPlace = useSharedValue<FlightBox | null>(null);
+  const lastScrollY = useSharedValue<number | null>(null);
   const slide = useSharedValue({ x: 0, y: 0, at: 0 });
   const fieldBack = useSharedValue(false);
   const finished = useSharedValue(false);
-  // Known once the typed words are laid out at the editor's width; -1 until then.
-  const lift = useSharedValue(launch.editor === null || launch.look === null ? 0 : -1);
+  // Seeded synchronously from editor geometry so frame 1 stands immediately; refined on `onTextLayout`.
+  const lift = useSharedValue(estimateFieldScroll(launch.text, launch.editor, launch.look));
   const typedEditor = launch.editor;
   const onTypedLayout = (event: TextLayoutEvent) => {
     if (typedEditor === null) return;
@@ -329,10 +335,16 @@ function Flight(props: {
     }
 
     // The feed scrolls itself on (to its end, once the keyboard has gone): its rows' places jump
-    // there at once while the screen slides there, so the ghosts slide with the screen.
+    // there at once while the screen slides there, so the ghosts slide with the screen. An in-place
+    // layout change with an unchanged scroll offset (such as a fold or attachment box) is not a slide.
+    const scrollY = feed.offset.value?.y ?? null;
+    const prevScrollY = lastScrollY.value;
+    lastScrollY.value = scrollY;
+    const scrolledJump =
+      scrollY === null || prevScrollY === null || Math.abs(scrollY - prevScrollY) > JUMP / 2;
     const was = lastPlace.value;
     lastPlace.value = place;
-    if (was !== null) {
+    if (was !== null && scrolledJump) {
       const dx = place.x - was.x;
       const dy = place.y - was.y;
       if (Math.abs(dx) > JUMP || Math.abs(dy) > JUMP) {

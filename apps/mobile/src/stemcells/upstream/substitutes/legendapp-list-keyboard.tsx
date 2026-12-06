@@ -16,7 +16,7 @@ import type { LegendListRef } from "@legendapp/list/react-native";
 import { CHAT_LIST_ANCHOR_OFFSET } from "@t3tools/shared/chatList";
 import { KeyboardController, KeyboardEvents } from "react-native-keyboard-controller";
 
-import { FAR_SEND, isDipped, isFar, useFarSend } from "../../send/farSend";
+import { FAR_SEND, isDipped, isFar, subscribeDips, useFarSend } from "../../send/farSend";
 import { feedReady, feedScrollRef } from "../../send/feedScrollRef";
 import { launchesNow, type SentMessage, subscribeLaunch, takeLaunch } from "../../send/launch";
 import { sentMessageOf } from "../sentRows";
@@ -240,10 +240,17 @@ function ChatList<ItemT>({
   }, [come, dataKey]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A message sent while the person reads further up is under the screen, where the list draws no row to take its send's flight: the newest of the feed's rows does.
   useEffect(() => {
-    if (sending && newest !== null) takeLaunch(newest);
-  }, [newest, sending]);
+    if (
+      sending &&
+      newest !== null &&
+      (awaited === null || expecting === null || newest.id !== awaited.before)
+    ) {
+      takeLaunch(newest, undefined, typeof dataKey === "string" ? dataKey : undefined);
+    }
+  }, [newest, sending, awaited, expecting, dataKey]);
+  const dipped = useSyncExternalStore(subscribeDips, () => isDipped(dataKey));
   const [pinnedBefore, setPinnedBefore] = useState(pinnedId);
-  if (!sending && pinnedBefore !== pinnedId) setPinnedBefore(pinnedId);
+  if (!sending && !dipped && pinnedBefore !== pinnedId) setPinnedBefore(pinnedId);
   const drawn = useSyncExternalStore(
     subscribePins,
     () => typeof dataKey === "string" && standOf(dataKey) !== null,

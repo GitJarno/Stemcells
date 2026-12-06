@@ -2,7 +2,7 @@
 // left mounted behind the one in front (`chat/warm.ts`), tells each to its words, its feed's end
 // and its pictures' viewer, closes on return to a Cell settled elsewhere, and in Aski's chat puts
 // under a message the Cells it found (`recall/recall.ts`) and its plan (`aski/plan/usePlanFeed.ts`).
-import { Activity, memo, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Activity, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { View } from "react-native";
 
 import {
@@ -25,6 +25,46 @@ export * from "../../../features/threads/ThreadDetailScreen";
 const behind = (props: ThreadDetailScreenProps, held: ThreadDetailScreenProps) =>
   props.contentPresentation.kind === "loading" && held.contentPresentation.kind === "ready";
 
+/**
+ * While a revisited warm chat refreshes from the server, keep its ready feed visible so nothing
+ * flashes a loading state, while merging any newly sent optimistic/pending entries and live
+ * composer state so a message sent immediately after switching appears on frame 0.
+ */
+function mergeBehind(
+  front: ThreadDetailScreenProps,
+  held: ThreadDetailScreenProps,
+): ThreadDetailScreenProps {
+  let feed = held.selectedThreadFeed;
+  if (front.selectedThreadFeed.length > 0) {
+    const heldIds = new Set(held.selectedThreadFeed.map((entry) => entry.id));
+    const added = front.selectedThreadFeed.filter(
+      (entry) =>
+        !heldIds.has(entry.id) && entry.type === "message" && entry.message.role === "user",
+    );
+    if (added.length > 0) feed = [...held.selectedThreadFeed, ...added];
+  }
+  return {
+    ...held,
+    selectedThread: front.selectedThread,
+    selectedThreadFeed: feed,
+    selectedThreadQueueCount: front.selectedThreadQueueCount,
+    dispatchingMessageId: front.dispatchingMessageId,
+    activeThreadBusy: front.activeThreadBusy,
+    canOperateThread: front.canOperateThread,
+    canStopThread: front.canStopThread,
+    composerDraftKey: front.composerDraftKey,
+    queuedRunEdit: front.queuedRunEdit,
+    isSavingQueuedEdit: front.isSavingQueuedEdit,
+    connectionStateLabel: front.connectionStateLabel,
+    connectionError: front.connectionError,
+    activePendingApproval: front.activePendingApproval,
+    activePendingApprovals: front.activePendingApprovals,
+    activePendingUserInput: front.activePendingUserInput,
+    activePendingUserInputDrafts: front.activePendingUserInputDrafts,
+    activePendingUserInputAnswers: front.activePendingUserInputAnswers,
+  };
+}
+
 /** The props each kept chat was last drawn with: its handler props call these, whenever they are called. */
 const drawn = new Map<string, ThreadDetailScreenProps>();
 const latest = (key: string) => drawn.get(key);
@@ -40,6 +80,7 @@ export function ThreadDetailScreen(props: ThreadDetailScreenProps) {
     latest,
     passing: props.draftMode !== undefined,
     behind,
+    mergeBehind,
   });
   if (chats !== warm) setWarm(chats);
   const mine = useRef(new Set<string>());
@@ -88,29 +129,35 @@ const FRONT = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, zInd
 const BEHIND = { ...FRONT, zIndex: 0, opacity: 0 } as const;
 
 const Chat = memo(function Chat(props: ThreadDetailScreenProps) {
-  const chat = {
-    environmentId: props.selectedThread.environmentId,
-    threadId: props.selectedThread.id,
-  };
+  const { environmentId, threadCwd, canOperateThread } = props;
+  const threadEnvironmentId = props.selectedThread.environmentId;
+  const threadId = props.selectedThread.id;
+  // Stable context objects: without memoization, every streaming token recreates `ChatInView`
+  // and `AskChatContext` and forces every visible markdown block and scroll marker to re-render.
+  const chat = useMemo(
+    () => ({ environmentId: threadEnvironmentId, threadId }),
+    [threadEnvironmentId, threadId],
+  );
+  const galleryPlace = useMemo(
+    () => ({ environmentId, threadId, workspaceRoot: threadCwd }),
+    [environmentId, threadId, threadCwd],
+  );
+  const askChat = useMemo(
+    () => ({ environmentId: threadEnvironmentId, threadId, canAnswer: canOperateThread }),
+    [threadEnvironmentId, threadId, canOperateThread],
+  );
   useClosesOnReturn(chat);
-  const aski = useIsAskiChat(chat.threadId);
+  const aski = useIsAskiChat(threadId);
   const feed = usePlanFeed(
-    useRecallFeed(props.selectedThreadFeed, chat.environmentId, aski),
-    chat.environmentId,
-    chat.threadId,
+    useRecallFeed(props.selectedThreadFeed, threadEnvironmentId, aski),
+    threadEnvironmentId,
+    threadId,
     aski,
   );
   return (
     <ChatInView value={chat}>
-      <ChatGallery
-        feed={props.selectedThreadFeed}
-        place={{
-          environmentId: props.environmentId,
-          threadId: props.selectedThread.id,
-          workspaceRoot: props.threadCwd,
-        }}
-      >
-        <AskChatContext value={{ ...chat, canAnswer: props.canOperateThread }}>
+      <ChatGallery feed={props.selectedThreadFeed} place={galleryPlace}>
+        <AskChatContext value={askChat}>
           <UpstreamThreadDetailScreen {...props} selectedThreadFeed={feed} />
         </AskChatContext>
       </ChatGallery>

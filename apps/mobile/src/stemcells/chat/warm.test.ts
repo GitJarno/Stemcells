@@ -74,4 +74,21 @@ describe("keepWarm", () => {
     const read = keepWarm(back, chat("a", { feed: ["a", "reply", "new"] }), 3);
     expect(read[0]?.props.feed).toEqual(["a", "reply", "new"]);
   });
+
+  it("merges newly sent optimistic messages while a warm chat refreshes", () => {
+    const shown = turns(chat("a", { feed: ["a", "reply"] }), chat("b"));
+    const back = keepWarm(
+      shown,
+      {
+        ...chat("a", { feed: ["optimistic"], ready: false }),
+        mergeBehind: (front, held) => ({
+          ...held,
+          feed: [...held.feed, ...front.feed.filter((item) => !held.feed.includes(item))],
+        }),
+      },
+      3,
+    );
+    expect(back[0]?.props.ready).toBe(true);
+    expect(back[0]?.props.feed).toEqual(["a", "reply", "optimistic"]);
+  });
 });

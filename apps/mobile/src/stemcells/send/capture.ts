@@ -9,7 +9,7 @@ import { editorProbe, hideField, trayProbe } from "./probes";
 import { FLIGHT_FROM } from "./targets";
 
 /** How long the send waits for its ghost to stand on the words before it goes without one (ms). */
-const STAND = 120;
+const STAND = 50;
 
 /** A launched send: settle `ready` before sending, and `cancel` if the send doesn't go. */
 export interface Launched {

@@ -80,19 +80,24 @@ export function useTargets(launchId: number): Targets {
 /** In a message's words: the flying launch these are the words of, decided once. */
 export function useFlyingWords(text: string): number | null {
   const [launchId] = useState(() => {
+    const flying = flyingLaunches();
+    if (flying.length === 0) return null;
     const words = shownWords(text);
-    return words === "" ? null : (flyingLaunches().find((made) => made.text === words)?.id ?? null);
+    return words === "" ? null : (flying.find((made) => made.text === words)?.id ?? null);
   });
   return launchId;
 }
 
 /** In a message's pictures: the flying launch these are the pictures of, decided once. */
 export function useFlyingPictures(keys: ReadonlyArray<string>): number | null {
-  const [launchId] = useState(
-    () =>
-      flyingLaunches().find((made) => made.pictures.some((picture) => keys.includes(picture.key)))
-        ?.id ?? null,
-  );
+  const [launchId] = useState(() => {
+    if (keys.length === 0) return null;
+    const flying = flyingLaunches();
+    if (flying.length === 0) return null;
+    return (
+      flying.find((made) => made.pictures.some((picture) => keys.includes(picture.key)))?.id ?? null
+    );
+  });
   return launchId;
 }
 

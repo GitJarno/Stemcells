@@ -4,17 +4,15 @@
 // a video plays full screen in the player the feed's video links open.
 
 import { Image } from "expo-image";
+import { type ReactNode, use, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import {
-  type ComponentRef,
-  type ReactNode,
-  use,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
-import { type LayoutChangeEvent, Platform, Pressable, View } from "react-native";
+  Dimensions,
+  type LayoutChangeEvent,
+  Platform,
+  Pressable,
+  View,
+  type ViewInstance,
+} from "react-native";
 import { useAnimatedRef } from "react-native-reanimated";
 import { useResolveClassNames } from "uniwind";
 
@@ -49,6 +47,11 @@ import { rememberSentMedia, type SentMedia, sentMedia } from "./sentMedia";
 
 const TILE = "overflow-hidden rounded-[14px] bg-user-bubble-foreground/15";
 
+// Last measured media-row width per rounded window width, so newly sent media mounts at its final
+// square size on frame 0 instead of popping from 0 to 192–392 pt a frame later.
+const lastWidthByScreen = new Map<number, number>();
+const screenWidthBucket = () => Math.round(Dimensions.get("window").width);
+
 export function MessageMedia(props: {
   readonly environmentId: EnvironmentId;
   /** The same from Send to the sent message, whose attachments delivery gives new ids. */
@@ -77,13 +80,32 @@ function MediaSet(props: {
 }) {
   const { environmentId, media } = props;
   const flying = useFlyingPictures((props.pending ?? []).map((attachment) => attachment.id));
-  const row = useRef<ComponentRef<typeof View>>(null);
-  const [width, setWidth] = useState(0);
-  // The set's height comes from its width, so its first frame is measured before it paints: a
-  // set drawn at a guess would grow the row under the feed's follow of its end.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reads the width the message's column gives the set, synchronously before the first paint.
-  useLayoutEffect(() => row.current?.measure((_x, _y, measured) => setWidth(measured)), []);
-  const onLayout = (event: LayoutChangeEvent) => setWidth(event.nativeEvent.layout.width);
+  const row = useRef<ViewInstance>(null);
+  const [width, setWidth] = useState(() => lastWidthByScreen.get(screenWidthBucket()) ?? 0);
+  // The set's height comes from its width, so its first frame is measured synchronously before it
+  // paints: a set drawn at 0 pops the row by 192–392 pt under the feed's follow and send flight.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Reads the width the message's column gives the set synchronously before first paint.
+  useLayoutEffect(() => {
+    const node = row.current;
+    if (node === null) return;
+    const apply = (measured: number) => {
+      if (measured <= 0) return;
+      lastWidthByScreen.set(screenWidthBucket(), measured);
+      setWidth((current) => (Math.abs(current - measured) > 0.5 ? measured : current));
+    };
+    const rectWidth = node.getBoundingClientRect?.().width;
+    if (typeof rectWidth === "number" && rectWidth > 0) {
+      apply(rectWidth);
+      return;
+    }
+    node.measure?.((_x, _y, measured) => apply(measured));
+  }, []);
+  const onLayout = (event: LayoutChangeEvent) => {
+    const measured = event.nativeEvent.layout.width;
+    if (measured <= 0) return;
+    lastWidthByScreen.set(screenWidthBucket(), measured);
+    setWidth((current) => (Math.abs(current - measured) > 0.5 ? measured : current));
+  };
   const { cell } = mediaSet(width, media.length);
   const labelOf = attachmentLabeller(
     props.attachments.length > 0 ? props.attachments : (props.pending ?? []),
