@@ -226,9 +226,8 @@ The chat is where these meet, on both surfaces.
   shows under them once they land, on Change, then they go. A send that makes
   no message here (queued, refused) lets its ghost go where it stands, on
   Leave; under Reduce Motion the message enters.
-  - The Mac: the composer's send hands over (`send/flight.ts`); the ghost
-    is a copy of the bubble, so it lands looking exactly as the message, and
-    is copied again as the message folds, a frame after it shows.
+  - The Mac: nothing flies; upstream's send stands, its optimistic message
+    in place at once. A ghost over the message it lands on showed it twice.
   - The phone: probes over upstream's editor and tray give the start, the
     message's own words and pictures give the landing, and the feed hands
     the person's message to `Stemcells.sent` (`upstream/seams/ThreadFeed.ts`),
