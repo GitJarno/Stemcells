@@ -3,12 +3,14 @@
 // files. A tap picks a photo or lets it go; once a go is full, a tap on
 // another is refused, and the card says why.
 
+/** Photos a go takes, half T3's attachment cap (100), so a day's shots go in one or two. */
+export const GO = 50;
+
 /**
- * Photos a go takes. T3's picker takes up to its attachment cap (100), but
- * each photo is read into the draft whole; ten keeps a go quick, and the
- * card offers another.
+ * Picks read from the library at once: a smaller one is drawn again at full size first, and ten
+ * at a time keeps that within the phone's memory.
  */
-export const GO = 10;
+export const READ_AT_ONCE = 10;
 
 export type Toggled = "picked" | "unpicked" | "full";
 

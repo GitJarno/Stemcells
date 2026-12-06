@@ -1,7 +1,7 @@
 // Add to Chat: the newest photos and videos, camera first; a tap picks one in order, a second lets
-// it go, and "Add N" hands them to T3's own picking (`staged.ts`). Another door adds the picks first.
-// Every action stands in the top row: react-native-screens can lay the card out taller than the
-// sheet shows, which once hid a bar at its foot below the screen; the top always shows.
+// it go; "Add N" hands them to T3's picking (`staged.ts`), "Originals" sends them as shot
+// (`originals.ts`). Every action stands at the top: react-native-screens can lay the card out
+// taller than the sheet shows, which once hid a bar at its foot; the top always shows.
 
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
@@ -36,11 +36,12 @@ import {
   chooseMore,
   forgetCopies,
   onLibraryChange,
+  originalOf,
   type Shot,
   shotOf,
   shotsFrom,
 } from "./library";
-import { GO, numberOf, toggle } from "./picks";
+import { GO, numberOf, READ_AT_ONCE, toggle } from "./picks";
 import { pickingThese } from "./staged";
 
 /** Photos and videos asked of the library at a time. */
@@ -187,21 +188,27 @@ function Card(props: {
     setMore(page.length === PAGE);
   };
 
-  const add = async (picked: readonly string[]) => {
+  const add = async (picked: readonly string[], asShot: boolean) => {
     if (picked.length === 0) return;
-    const read = await Promise.allSettled(picked.map(shotOf));
+    const read: PromiseSettledResult<ImagePicker.ImagePickerAsset>[] = [];
+    for (let at = 0; at < picked.length; at += READ_AT_ONCE) {
+      const some = picked.slice(at, at + READ_AT_ONCE);
+      read.push(
+        ...(await Promise.allSettled(some.map((id) => (asShot ? originalOf : shotOf)(id)))),
+      );
+    }
     const shots = read.flatMap((shot) => (shot.status === "fulfilled" ? [shot.value] : []));
     if (shots.length < picked.length) {
       Alert.alert("Couldn't add them all", "One or more couldn't be read from the library.");
     }
     if (shots.length > 0) {
-      await pickingThese(shots, props.onPickMedia).finally(() => void forgetCopies());
+      await pickingThese(shots, props.onPickMedia, asShot).finally(() => void forgetCopies());
     }
   };
-  const thenAdd = (door: () => Promise<void>) => {
+  const thenAdd = (door: () => Promise<void>, asShot = false) => {
     const picked = picks;
     props.leave(async () => {
-      await add(picked);
+      await add(picked, asShot);
       await door();
     });
   };
@@ -252,7 +259,7 @@ function Card(props: {
         >
           {sayingCap ? CAP : access === "none" ? "Photos" : "Recents"}
         </AppText>
-        {props.supportsFiles ? (
+        {props.supportsFiles && picks.length === 0 ? (
           <IconButton
             variant="tonal"
             icon="folder"
@@ -268,12 +275,15 @@ function Card(props: {
             onPress={() => thenAdd(props.onPickMedia)}
           />
         ) : (
-          <AddPill
-            picks={picks.length}
-            sayingCap={sayingCap}
-            shake={shake}
-            onPress={() => thenAdd(async () => {})}
-          />
+          <>
+            <OriginalsPill onPress={() => thenAdd(async () => {}, true)} />
+            <AddPill
+              picks={picks.length}
+              sayingCap={sayingCap}
+              shake={shake}
+              onPress={() => thenAdd(async () => {})}
+            />
+          </>
         )}
       </View>
       {size > 0 ? (
@@ -459,6 +469,26 @@ function AddPill(props: {
         </AppText>
       </Pressable>
     </Animated.View>
+  );
+}
+
+/**
+ * "Originals", left of "Add N": the picks as shot, full size, with where they were taken
+ * (`originals.ts`), where Add sends them smaller and without it.
+ */
+function OriginalsPill(props: { readonly onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel="Originals"
+      accessibilityHint="Adds them full size, as shot, with where they were taken"
+      onPress={props.onPress}
+      className="h-12 items-center justify-center rounded-full bg-card px-4 active:opacity-70"
+    >
+      <AppText className="text-[17px] font-semibold text-foreground" numberOfLines={1}>
+        Originals
+      </AppText>
+    </Pressable>
   );
 }
 

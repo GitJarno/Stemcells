@@ -1,7 +1,7 @@
 // The phone's photo library, for Add to Chat: access, the newest photos and videos, and a picked
-// one as T3's picker hands it over (`staged.ts`). T3 never asks for the library; the card asks when
-// it first opens. A build made before the library's module was added has none, and keeps T3's
-// own menu.
+// one as T3's picker hands it over (`staged.ts`), or as shot (`originalOf`). T3 never asks for the
+// library; the card asks when it first opens. A build made before the library's module was added
+// has none, and keeps T3's own menu.
 
 import { requireOptionalNativeModule } from "expo";
 import type { ImagePickerAsset } from "expo-image-picker";
@@ -76,9 +76,9 @@ export function onLibraryChange(changed: () => void): () => void {
 }
 
 /**
- * `id` as T3's picker hands it over, as Photos shows it, from iCloud if need be. Unlike the
- * system's picker, the card can't let the person leave out where it was taken, so it never
- * sends it: a JPEG is redrawn (T3 sends one's EXIF; it redraws a HEIC), a video goes placeless.
+ * `id` as T3's picker hands it over, as Photos shows it, from iCloud if need be. Where it was
+ * taken goes only with Originals on (`originalOf`), so here it never does: a JPEG is redrawn
+ * (T3 sends one's EXIF; it redraws a HEIC), a video goes placeless.
  */
 export async function shotOf(id: string): Promise<ImagePickerAsset> {
   const { Asset, MediaType } = await library();
@@ -113,6 +113,63 @@ export async function shotOf(id: string): Promise<ImagePickerAsset> {
   } finally {
     image.release();
   }
+}
+
+/**
+ * `id` as shot, for Originals (`originals.ts`): the library's own file before any edit, from
+ * iCloud if need be, never redrawn and never placeless. The person chose to send it so.
+ */
+export async function originalOf(id: string): Promise<ImagePickerAsset> {
+  const { Asset, AssetUriVersion, MediaType } = await library();
+  const asset = new Asset(id);
+  const [uri, filename, mediaType] = await Promise.all([
+    asset.getUri({ version: AssetUriVersion.ORIGINAL }),
+    asset.getFilename(),
+    asset.getMediaType(),
+  ]);
+  const { File } = await import("expo-file-system");
+  const fileName = nameAsShot(filename, uri);
+  return {
+    assetId: id,
+    type: mediaType === MediaType.VIDEO ? "video" : "image",
+    uri,
+    fileName,
+    mimeType: originalMimeType(fileName),
+    fileSize: new File(uri).size ?? undefined,
+    width: 0,
+    height: 0,
+  };
+}
+
+/** The library's name for a shot, with the extension of the file it handed over (a slow-motion video comes back exported as `.mov`). */
+export function nameAsShot(filename: string, uri: string): string {
+  const extension = /\.([a-z0-9]{1,10})$/i.exec(decodeURIComponent(uri))?.[1];
+  if (extension === undefined) return filename;
+  const base = filename.replace(/\.[^.]*$/, "") || "original";
+  return filename.toLowerCase().endsWith(`.${extension.toLowerCase()}`)
+    ? filename
+    : `${base}.${extension}`;
+}
+
+/** Types a camera writes that T3's own tables don't name. */
+const CAMERA_TYPES: Readonly<Record<string, string>> = {
+  heic: "image/heic",
+  heif: "image/heif",
+  dng: "image/x-adobe-dng",
+  tif: "image/tiff",
+  tiff: "image/tiff",
+  avif: "image/avif",
+};
+
+/** An original's type by its name: T3's for pictures and videos it knows, a camera's otherwise. */
+export function originalMimeType(name: string): string {
+  const extension = /\.([^.]+)$/.exec(name)?.[1]?.toLowerCase() ?? "";
+  return (
+    imageMimeType({ name, mimeType: "" }) ??
+    videoMimeType({ name, mimeType: "" }) ??
+    CAMERA_TYPES[extension] ??
+    "application/octet-stream"
+  );
 }
 
 /**
