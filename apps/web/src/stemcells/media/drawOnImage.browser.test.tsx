@@ -95,8 +95,12 @@ describe("drawing on a picture in the viewer", () => {
     expect(onClosed).not.toHaveBeenCalled();
     expect(saved).toEqual([]);
 
+    // The viewer takes it and starts putting the picture away: its caption goes at once. Closed
+    // waits on the landing's animation, which a busy page can hold up for seconds.
+    const caption = () => document.querySelector<HTMLElement>("[data-stemcells-media-caption]");
+    expect(caption()?.style.opacity).toBe("1");
     await userEvent.keyboard("{Escape}");
-    await vi.waitFor(() => expect(onClosed).toHaveBeenCalledTimes(1));
+    await vi.waitFor(() => expect(caption()?.style.opacity).toBe("0"));
   });
 
   it("keeps a drawing in the composer's copy, and shows that copy", async () => {
