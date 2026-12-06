@@ -238,7 +238,7 @@ describe("what a send is", () => {
 
   it("the quiet shell passes a new message of the user's through while a run streams", () => {
     // The streaming ticks it ignores; the user's last message isn't one.
-    expect(threadShell).toContain("function sameApartFromStreaming(");
+    expect(threadShell).toContain("function sameQuietThreadShell(");
     expect(threadShell).not.toMatch(/latestUser\w*MessageAt: after\./);
   });
 });

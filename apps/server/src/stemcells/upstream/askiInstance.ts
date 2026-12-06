@@ -18,7 +18,7 @@ import {
 import * as Effect from "effect/Effect";
 
 import { ASKI_INSTANCE_ID } from "../aski/instanceId.ts";
-import { askiThreadOf } from "../needs/derive.ts";
+import { askiThreadOf } from "../aski/askiThread.ts";
 
 type InstanceSettings = Pick<ServerSettings, "providerInstances" | "projectSettingsOverrides">;
 

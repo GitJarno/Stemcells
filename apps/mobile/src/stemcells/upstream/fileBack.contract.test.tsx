@@ -109,6 +109,10 @@ vi.mock("./substitutes/AppBar", () => ({
 }));
 vi.mock("../../components/ui/useBarInset", () => ({ useContentTopInset: () => 0 }));
 vi.mock("../../components/ui/EmptyState", () => ({ EmptyState: stub }));
+vi.mock("../../components/ui/Toast", () => ({ Toast: stub }));
+vi.mock("react-native-safe-area-context", () => ({
+  useSafeAreaInsets: () => ({ top: 0, right: 0, bottom: 0, left: 0 }),
+}));
 vi.mock("../../components/ui/FilePreviewModal", () => ({ FilePreviewModal: stub }));
 vi.mock("../../components/LoadingScreen", () => ({ LoadingScreen: stub }));
 vi.mock("../../lib/attachmentDocument", () => ({
