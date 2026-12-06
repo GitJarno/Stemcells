@@ -1,9 +1,8 @@
-// Originals: with the switch on, Add to Chat sends the library's own files untouched (full size, as
-// shot, all metadata, location too) as draft files that never go to a model as images
-// (`upstream/substitutes/composerImages.ts`): an agent gets a file only as its path on the Mac.
-// Off unless the person turns it on; kept in a file of ours on this phone.
+// Originals: with the switch on (`originalsSwitch.ts`), Add to Chat sends the library's own files
+// untouched (full size, as shot, all metadata, location too) as draft files that never go to a
+// model as images (`upstream/substitutes/composerImages.ts`): an agent gets a file only as its
+// path on the Mac. T3's upload path loads this, so it loads no native module.
 
-import { useSyncExternalStore } from "react";
 import type { ImagePickerAsset } from "expo-image-picker";
 
 import {
@@ -12,7 +11,6 @@ import {
   type DraftComposerAttachment,
   PROVIDER_SEND_TURN_MAX_ATTACHMENTS,
 } from "../upstream/draftFiles";
-import { readKept, writeKept } from "../upstream/kept";
 
 /** What starts an original's draft id: the draft keeps it through restarts and the outbox. */
 const MARK = "original-";
@@ -61,30 +59,4 @@ export async function attachOriginals(
     }
   }
   return { attachments, error };
-}
-
-const FILE = "attach-originals";
-const ON = "on";
-
-let on: boolean | null = null;
-const listeners = new Set<() => void>();
-
-const read = (): boolean => {
-  on ??= readKept(FILE) === ON;
-  return on;
-};
-
-const subscribe = (listener: () => void) => {
-  listeners.add(listener);
-  return () => void listeners.delete(listener);
-};
-
-export function setOriginalsOn(next: boolean): void {
-  on = next;
-  for (const listener of listeners) listener();
-  void writeKept(FILE, next ? ON : "off");
-}
-
-export function useOriginalsOn(): boolean {
-  return useSyncExternalStore(subscribe, read);
 }

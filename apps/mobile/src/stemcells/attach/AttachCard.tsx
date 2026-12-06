@@ -41,7 +41,7 @@ import {
   shotOf,
   shotsFrom,
 } from "./library";
-import { setOriginalsOn, useOriginalsOn } from "./originals";
+import { setOriginalsOn, useOriginalsOn } from "./originalsSwitch";
 import { GO, GO_ORIGINALS, numberOf, toggle } from "./picks";
 import { pickingThese } from "./staged";
 

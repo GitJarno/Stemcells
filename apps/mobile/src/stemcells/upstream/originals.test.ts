@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import type { ImagePickerAsset } from "expo-image-picker";
 
 /**
- * Originals (`originals.ts`, `upstream/substitutes/composerImages.ts`): what Add to Chat stages
+ * Originals (`attach/originals.ts`, `substitutes/composerImages.ts`): what Add to Chat stages
  * as originals joins the draft as files with their bytes untouched, and never uploads as an
  * image, which would hand a model its bytes and so where it was taken. The case that matters
  * is a small JPEG: T3 would redraw it, then promote it to an image.
@@ -56,8 +56,8 @@ vi.mock("../../lib/uuid", () => ({ uuidv4: () => "attachment-id" }));
 
 const upstream = await import("../../lib/composerImages");
 const { isComposerImageAttachment, pickComposerMedia } =
-  await import("../upstream/substitutes/composerImages");
-const { pickingThese } = await import("./staged");
+  await import("./substitutes/composerImages");
+const { pickingThese } = await import("../attach/staged");
 
 const shot = (fileName: string, mimeType: string, fileSize: number): ImagePickerAsset => ({
   uri: `file:///library/${fileName}`,
