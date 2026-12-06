@@ -690,6 +690,21 @@ const CASES: Readonly<Record<string, Case>> = {
       ],
     },
   },
+  "apps/mobile/src/lib/composerImages.ts": {
+    exports: view("apps/mobile/src/lib/composerImages.ts", "composerImages.ts"),
+    importers: {
+      // Add to Chat's originals join the draft through the composer's photo picking.
+      "apps/mobile/src/state/use-composer-attachment-actions.ts": [
+        "../lib/composerImages",
+        ["pickComposerMedia"],
+      ],
+      // Whether an attachment uploads as an image, which a model is handed whole, or a file.
+      "apps/mobile/src/lib/attachmentUpload.ts": [
+        "./composerImages",
+        ["isComposerImageAttachment"],
+      ],
+    },
+  },
   "packages/client-runtime/src/state/subagentDisplay.ts": {
     exports: [
       Object.keys(UpstreamSubagentDisplay),
@@ -1040,6 +1055,9 @@ describe("the phone's substitutes for upstream modules", () => {
     >();
     expectTypeOf<typeof import("./attachmentDownload")>().toEqualTypeOf<
       typeof import("../../../lib/attachmentDownload")
+    >();
+    expectTypeOf<typeof import("./composerImages")>().toEqualTypeOf<
+      typeof import("../../../lib/composerImages")
     >();
     expectTypeOf<typeof import("./expo-image-picker")>().toEqualTypeOf<
       typeof import("expo-image-picker")

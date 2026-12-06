@@ -10,6 +10,9 @@
  */
 export const GO = 10;
 
+/** Photos a go takes as originals: they're copied as they are, never read into the draft. */
+export const GO_ORIGINALS = 50;
+
 export type Toggled = "picked" | "unpicked" | "full";
 
 /** `picks` after a tap on `id`, and what the tap did. */
