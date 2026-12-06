@@ -13,6 +13,13 @@ export const SEARCH_CELLS = "Search Cells";
 /** The Mac column's foot button that opens upstream's list in its place: every chat, by its project. */
 export const ALL_CHATS = "All chats, by project";
 
+/** The column's foot switch between the Mac's layouts (`tabs/oneChat.ts`), and what each is. */
+export const PANES_WORDS = {
+  label: "Panes",
+  on: "On · tabs, Cells side by side",
+  off: "Off · one chat at a time",
+} as const;
+
 /** What an active row's status icon says, to one who can't see it. */
 export const STATUS_WORDS = {
   working: FLYING,

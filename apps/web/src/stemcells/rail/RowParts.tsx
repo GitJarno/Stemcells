@@ -23,13 +23,23 @@ export interface RowAct {
   readonly label: string;
   readonly icon: ReactNode;
   readonly run: () => void;
+  /** The letter that runs it while the row is pointed at (`columnKeys.ts`), shown beside it. */
+  readonly key?: string;
 }
 
-/** The row's plate: the whole line is one press, and Enter or Space on it is the same. */
-export const rowPlateProps = (props: { light: RowLight | null; onOpen: () => void }) =>
+/**
+ * The row's plate: the whole line is one press, and Enter or Space on it is the same. `current`
+ * marks the chat in front.
+ */
+export const rowPlateProps = (props: {
+  light: RowLight | null;
+  onOpen: () => void;
+  current?: boolean;
+}) =>
   ({
     role: "button",
     tabIndex: 0,
+    "aria-current": props.current ? "true" : undefined,
     "data-cells-open": "",
     "data-light": props.light?.state,
     style:
@@ -88,6 +98,7 @@ export function RowEnd(props: {
         <button
           type="button"
           aria-label={act.label}
+          aria-keyshortcuts={act.key}
           data-cells-act=""
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
@@ -95,6 +106,11 @@ export function RowEnd(props: {
             act.run();
           }}
         >
+          {act.key ? (
+            <kbd data-cells-act-key="" aria-hidden>
+              {act.key}
+            </kbd>
+          ) : null}
           {act.icon}
         </button>
       )}

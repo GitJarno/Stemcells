@@ -9,6 +9,7 @@ import { useEffect } from "react";
 import { subscribeHandSettles } from "../needs/settles";
 import type { HandSettle } from "../needs/wire";
 import type { CellRef } from "../tabs/layout";
+import { readOneChat } from "../tabs/oneChat";
 import { keepLeft, leaveSlateOf, settlesAmong, type Left } from "../tabs/settled";
 import { updateWorkspace } from "../tabs/store";
 import { windowsBridge } from "./bridge";
@@ -74,7 +75,9 @@ export function useClosesSettledCells(): void {
     const heard = heardSettles(localStorage, windowsBridge()?.boot.id ?? "page", Date.now());
     return subscribeHandSettles((environmentId, settles) => {
       const cells = heard(environmentId, settles);
-      if (cells.length === 0) return;
+      // One chat keeps a slept Cell in front until the person moves on; heard all the same, so
+      // Panes, back on, never closes a Cell woken since.
+      if (cells.length === 0 || readOneChat()) return;
       const out: { left: ReadonlyArray<Left> } = { left: [] };
       updateWorkspace((workspace) => {
         const next = leaveSlateOf(workspace, cells, Date.now());

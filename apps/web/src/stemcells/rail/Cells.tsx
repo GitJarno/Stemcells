@@ -2,6 +2,7 @@ import { useLocation, useNavigate } from "@tanstack/react-router";
 import {
   ChevronDownIcon,
   ChevronsLeftIcon,
+  Columns2Icon,
   FolderPlusIcon,
   ListIcon,
   MessageCircleQuestionIcon,
@@ -28,7 +29,9 @@ import { leaving, page, useSettleAtOnce, useWakeByHand } from "../needs/live";
 import { useNeeds } from "../needs/stream";
 import type { CellStanding, Condition } from "../needs/wire";
 import { toneTokenOf } from "../glow/light";
+import { resweep, rowCrossing, sweep } from "../motion/beat";
 import { drawnMoonPhase } from "../motion/moon";
+import { type Sight, watchSight } from "../motion/sight";
 import { skyAtStage } from "../motion/sky";
 import { ProjectMark } from "../project/ProjectMark";
 import { currentActivity } from "../cell/activity";
@@ -38,6 +41,7 @@ import { activityOfStatus } from "../tabs/cellMood";
 import { useCellCalls, useCellSubagentsAway } from "../upstream/cellWork";
 import { useCellStatus } from "../upstream/status";
 import { openNewCellPane } from "../tabs/commands";
+import { setPanesOn, useOneChat } from "../tabs/oneChat";
 import {
   CellAge,
   CellProjectMark,
@@ -55,6 +59,7 @@ import {
   type ShelvedCell,
 } from "../upstream/column";
 import { useNowMinuteMs, usePrimaryEnvironmentId } from "../upstream/needs";
+import { useRouteNames } from "../upstream/routes";
 import {
   isElectron,
   openAddProject,
@@ -81,6 +86,7 @@ import {
   ACTIVITY_WORDS,
   ALL_CHATS,
   EMPTY_WORDS,
+  PANES_WORDS,
   SETTLE,
   STAGE_WORDS,
   WAKE,
@@ -92,6 +98,7 @@ import { awakeWithPlanned } from "../../../../../stemcells/aski/planned.ts";
 import { type Arrival, cellsListed, useArrivals, useArrivalsComing } from "./arrivals";
 import { byRecent, type Launchable, rowStateOf, rowStatusOf } from "./awake";
 import { COLUMN_STAGES, useColumnStore, type ColumnStage } from "./column";
+import { ACT_KEYS, useColumnKeys, useHoverKeys } from "./columnKeys";
 import { stageForm } from "./stageForm";
 import { shows } from "./filter";
 import { Hops } from "./Hops";
@@ -106,6 +113,7 @@ import {
   type RowAct,
   RowCell,
   RowEnd,
+  RowField,
   type RowLight,
   type RowLook,
   RowMark,
@@ -120,6 +128,7 @@ import { ColumnSky } from "./Sky";
 import { StagePager } from "./StagePager";
 import { useRailUndoNotice } from "./undoNotice";
 import { useHoldOpening } from "../opening/handle";
+import { reducedMotion } from "../tokens/motion";
 import { UndoLine } from "./UndoLine";
 import { UnlessBetter, UpdateBanner } from "./UpdateBanner";
 import "../tokens/stemcells.css";
@@ -261,6 +270,30 @@ export function Cells() {
     awake: staying.length,
     asleep: asleepCount,
   };
+  const openCell = useOpenCell();
+  const oneChat = useOneChat();
+  useHoverKeys(proxy, lit === null);
+  useColumnKeys({
+    facts: {
+      stage,
+      rows: {
+        needs: asking.map((row) => row.cell),
+        // A planned row opens once its Cell is listed; one leaving is on its way to sleep.
+        awake: awakeShown
+          .filter((row) => row.stage !== null && !row.leaving)
+          .map((row) => row.cell),
+        asleep: asleep
+          .slice(0, ASLEEP_SHOWN)
+          .map(({ environmentId, threadId }) => ({ environmentId, threadId })),
+      },
+    },
+    heard: lit === null,
+    onTurn: setStage,
+    onOpen: (cell) => {
+      openCell(cell);
+      if (stage === "needs") inboxOpened(cell.threadId);
+    },
+  });
 
   return (
     <div ref={setProxy} data-stemcells-cells="" data-stemcells-proxy="">
@@ -386,6 +419,14 @@ export function Cells() {
           </RailButton>
           <UsageButton on={onUsage} />
           <span data-cells-foot-gap="" />
+          <RailButton
+            label={PANES_WORDS.label}
+            detail={oneChat ? PANES_WORDS.off : PANES_WORDS.on}
+            on={!oneChat}
+            onClick={() => setPanesOn(oneChat)}
+          >
+            <Columns2Icon />
+          </RailButton>
           <RailButton label={ALL_CHATS} onClick={() => setWidth("list")}>
             <ListIcon />
           </RailButton>
@@ -721,7 +762,12 @@ function AwakeCell(props: {
       act={
         row.stage === null
           ? null
-          : { label: SETTLE, icon: <SettledIcon aria-hidden />, run: props.onSleep }
+          : {
+              label: SETTLE,
+              icon: <SettledIcon aria-hidden />,
+              run: props.onSleep,
+              key: ACT_KEYS.settle,
+            }
       }
       onOpened={props.onOpened}
       birth={row.birth ?? null}
@@ -759,6 +805,7 @@ function AsleepCellRow(props: { cell: AsleepCell; now: number }) {
       act={{
         label: WAKE,
         icon: <ActiveIcon aria-hidden />,
+        key: ACT_KEYS.wake,
         run: () => {
           setWaking(true);
           void wake(ref, cell.wakesAt !== null).then((woke) => {
@@ -796,6 +843,8 @@ function CellLine(props: {
   const open = useOpenCell();
   const ref = { ...props.cell, draftId: null };
   const shell = useCellShell(ref);
+  // The chat in front: its row is lit, as the one the keys step from.
+  const current = useRouteNames(props.cell.threadId);
   const birth = props.birth ?? null;
   const born = birth?.row ?? null;
   const row = useRef<HTMLLIElement>(null);
@@ -818,7 +867,12 @@ function CellLine(props: {
       inert={props.leaving}
     >
       <div data-cells-row-fold="">
-        <div {...rowPlateProps({ light, onOpen })} data-cells-lines="">
+        <div {...rowPlateProps({ light, onOpen, current })} data-cells-lines="">
+          {light === null ? null : (
+            <RowField>
+              <RowBand on={light.state === "flying"} />
+            </RowField>
+          )}
           <RowCell>
             <CellMark cell={ref} points={ROW_POINTS} forms={born !== null} driver={born?.driver} />
           </RowCell>
@@ -852,4 +906,62 @@ function CellLine(props: {
       </div>
     </li>
   );
+}
+
+/** The band's width, a little wider than a word's sheen: a row is wider than a word. */
+const BAND_WIDTH = 48;
+/** The composer's lean (`glow/light.ts`): a shear, its top ahead. */
+const BAND_LEAN = "skewX(-24deg)";
+
+/**
+ * The flying Cell's band, crossing its own row on the composer's beat (`motion/beat.ts`), as the
+ * phone's rows cross theirs: slowly, so a list of flying Cells reads as work going on rather
+ * than flashes. Only a transform moves; it holds unseen, steps beside another app and stays
+ * still with less motion. A landing lets the pass under way finish, and the field fades.
+ */
+function RowBand(props: { on: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const { on } = props;
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Own the band's crossing and its size, motion and sight watchers while the Cell flies.
+  useLayoutEffect(() => {
+    const band = ref.current;
+    const plate = band?.closest("[data-cells-open]");
+    const column = band?.closest("[data-stemcells-cells]");
+    if (!on || !band || !plate || !column) return;
+    let crossingNow: Animation | null = null;
+    let sight: Sight = "focused";
+    const aim = () => {
+      if (reducedMotion() || sight === "hidden") {
+        crossingNow?.cancel();
+        crossingNow = null;
+        return;
+      }
+      const { from, to } = rowCrossing(plate.getBoundingClientRect().width, BAND_WIDTH);
+      const stepped = sight === "unfocused";
+      if (crossingNow) resweep(crossingNow, from, to, BAND_LEAN, stepped);
+      else crossingNow = sweep(band, from, to, BAND_LEAN, stepped);
+    };
+    aim();
+    // oxlint-disable-next-line t3code/no-raw-resize-observer -- The place goes to the band's animation, never into React state.
+    const sized = new ResizeObserver(aim);
+    sized.observe(column);
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    motion.addEventListener("change", aim);
+    // The plate, which holds still: the band itself rests off it.
+    const unwatch = watchSight(plate, (now) => {
+      sight = now;
+      aim();
+    });
+    return () => {
+      sized.disconnect();
+      motion.removeEventListener("change", aim);
+      unwatch();
+      const pass = crossingNow?.effect?.getComputedTiming().currentIteration;
+      if (typeof pass === "number") crossingNow?.effect?.updateTiming({ iterations: pass + 1 });
+      else crossingNow?.cancel();
+    };
+  }, [on]);
+
+  return <span ref={ref} data-cells-band="" style={{ width: BAND_WIDTH }} />;
 }

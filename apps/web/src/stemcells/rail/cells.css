@@ -447,6 +447,29 @@
   width: 0.75rem;
   height: 0.75rem;
 }
+/* The act's letter, while the column's letters are live (`columnKeys.ts`): the act widens
+   leftwards on the plate's own ground, fading in over the words it covers. */
+[data-cells-act-key] {
+  display: none;
+  margin-inline-end: 0.3125rem;
+  padding: 0 0.25rem;
+  border-radius: var(--sc-radius-chip);
+  box-shadow: inset 0 0 0 1px var(--sc-hairline);
+  font-family: var(--sc-font-ui);
+  font-size: 0.6875rem;
+  line-height: 1rem;
+}
+[data-stemcells-cells][data-keys] [data-cells-act-key] {
+  display: inline-block;
+}
+[data-stemcells-cells][data-keys] [data-cells-act] {
+  --cells-act-ground: color-mix(in srgb, var(--sc-hot) 60%, var(--sidebar));
+  padding-inline-start: 0.875rem;
+  background: linear-gradient(to right, transparent, var(--cells-act-ground) 0.5rem);
+}
+[data-stemcells-cells][data-keys] [aria-current="true"] [data-cells-act] {
+  --cells-act-ground: var(--sc-hot);
+}
 [data-cells-act]:hover {
   color: var(--sc-text);
 }
@@ -513,6 +536,21 @@
 }
 [data-light]:not([data-light="flying"]) > [data-cells-light] {
   opacity: 0;
+}
+/* The band while the Cell flies, crossing on the composer's beat; only its
+   transform moves (`RowBand` in Cells.tsx). At rest it waits off the row. */
+[data-cells-band] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  background: linear-gradient(
+    to right,
+    transparent,
+    color-mix(in srgb, var(--cells-row-tone) 28%, transparent),
+    transparent
+  );
+  transform: translateX(-100vw);
 }
 [data-cells-row][data-leaving] [data-cells-light] {
   opacity: 0;
@@ -874,4 +912,9 @@ a[data-better-item]:focus-visible > svg {
 [data-cells-hop-eyes] + [data-cells-hop-eyes] {
   position: absolute;
   inset: 0;
+}
+
+/* The chat in front: its row stands on the pointer's plate, held. */
+[data-cells-open][aria-current="true"] {
+  background: var(--sc-hot);
 }
