@@ -86,10 +86,13 @@ that hands the words to Aski.
 A Cell's row stands where the person last brought it forward and moves only
 when they act.
 
-- **Its light** is a glow from the Cell in its provider's tone, amber while
-  it asks (the ask itself is answered in its chat), faint once its landing is seen. A flying Cell's
-  band crosses its row on the composer's beat (`glow-pass`, `glow-rest`), stepped beside another app
-  and held off screen. A landing lets the pass under way finish, and the glow stays.
+- **Its light**, on the Mac and the phone alike: a flying Cell's row is a
+  field in its provider's tone, and a band crosses it on the composer's beat
+  (`glow-pass`, `glow-rest`), stepped beside another app and held off screen.
+  Asking and landed rows are dark; their icon and time say the rest. A
+  landing lets the pass under way finish, and the field fades.
+- **The chat in front** has its row lit on the Mac, as the one the keys
+  step from (below).
 - **Moving** is one system on the Mac and the phone
   (`motion/listMotion.ts`): a row moves to its new slot, enters where it
   lands (fading in, its light blooming once the first time its stage is
@@ -98,6 +101,28 @@ when they act.
   (`rail/Hops.tsx`, the phone's `home/hops.ts`).
 - **Reduce Motion**: no band, nothing glides or flies; rows stand in place
   and an entering row's light still blooms.
+
+## One chat and Panes
+
+The Mac has two layouts, switched by Panes in the column's foot
+(`tabs/oneChat.ts`). **One chat**, the default, is T3's own: the column
+picks the chat, and a chat opened anywhere takes the place of the one in
+front; nothing opens a tab or splits, and a Cell started elsewhere waits in
+the column. **Panes** is tabs, with Cells side by side. One chat changes only
+how a chat lands, so Panes comes back with its tabs as it left them.
+
+The column answers keys in both, a key being a click on a row
+(`rail/columnKeys.ts`): ⌥⌘↓ and ⌥⌘↑ open the open stage's next and previous
+Cell (from outside the list, its first or last), ⌥⌘← and ⌥⌘→ turn the stage
+as two fingers do, and ⌘1–⌘9 open its first nine (these two in the desktop
+app, as a browser keeps them for its tabs). A held ⌥⌘↓ runs on down the
+list, which scrolls to keep the row in sight.
+
+A row under the pointer takes a letter for its act: S settles an awake Cell,
+A wakes a settled one, and the act shows its letter while the letters are
+live. They are live once the pointer has moved since the last key, and never
+over words being written, so a letter typed with the pointer resting on the
+column stays the writer's.
 
 ## A plan's Cells in Active
 

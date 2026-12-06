@@ -594,3 +594,10 @@
 [data-stemcells-pane] .chat-markdown-table-container [data-slot="scroll-area-viewport"] {
   --fade-size: var(--sc-table-fade);
 }
+
+/* One chat has no tab strip: the band it stood in stays, the window's title
+   bar over the slate, as over every other page (pages/frame.css). */
+[data-stemcells-band] {
+  flex-shrink: 0;
+  height: var(--stemcells-band);
+}
