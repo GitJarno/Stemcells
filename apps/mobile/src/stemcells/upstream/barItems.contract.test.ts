@@ -27,6 +27,14 @@ describe("what stays in a chat's bar on the Duo", () => {
     );
   });
 
+  // A seam (`seams/mobile.md`): taken away while a new chat is open, the button left its spot on
+  // the folded Duo's rail empty through the push and the pop, instead of turning into Back.
+  it("keeps the folded home's New Cell button in its bar while a new chat is open", () => {
+    expect(read("features/layout/workspace/WorkspaceToolbar.tsx")).toContain(
+      'const nativeToolbarCompose = deviceType === "duo-folded" && compose !== null;',
+    );
+  });
+
   // `composeInBar` (`chat/header.ts`) stands the New Cell button after the capsule on the open Duo
   // with no vertical bar; a button it misses lands on the Cell's name.
   it("gives the open Duo's chats, not a draft, a New Cell button after their bar's other items", () => {
