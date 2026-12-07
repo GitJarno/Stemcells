@@ -78,3 +78,19 @@ it("never lets a slow answer for a period left behind replace the one picked sin
   await slow;
   expect(shownOf(heldSent(), 7)).toEqual({ status: "shown", summary: WEEK, dim: false });
 });
+
+it("asks for hourly resolution on the 24h window", async () => {
+  const { readSent } = await setup();
+  primary.answers.push(answer(WEEK));
+  await readSent(1);
+  expect(primary.asked).toEqual([
+    {
+      path: "/api/stemcells/devices",
+      params: {
+        days: "1",
+        tz: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        resolution: "hour",
+      },
+    },
+  ]);
+});

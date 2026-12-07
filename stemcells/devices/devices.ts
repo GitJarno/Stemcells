@@ -62,8 +62,10 @@ export interface MessageMarks {
   readonly delegatedCompletion?: unknown;
   readonly idleCompaction?: unknown;
   readonly restartContinuationOfRunId?: unknown;
+  readonly steerFollowUpOfRunId?: unknown;
   readonly usageLimitContinuationOfRunId?: unknown;
   readonly usageLimitRecoveryRequestId?: unknown;
+  readonly workflowScript?: unknown;
   readonly context?: unknown;
 }
 
@@ -74,11 +76,12 @@ const AUTOMATIC: ReadonlyArray<keyof MessageMarks> = [
   "senderThreadId",
   "linkedSender",
   "guestMessageId",
-  // Work the app sends on its own: a delegate's report, a compaction, a resend after a restart
-  // or a usage limit.
+  // Work the app sends on its own: a delegate's report, a compaction, a steer retry, a resend
+  // after a restart or a usage limit.
   "delegatedCompletion",
   "idleCompaction",
   "restartContinuationOfRunId",
+  "steerFollowUpOfRunId",
   "usageLimitContinuationOfRunId",
   "usageLimitRecoveryRequestId",
 ];
@@ -86,6 +89,7 @@ const AUTOMATIC: ReadonlyArray<keyof MessageMarks> = [
 /** Whether the person typed and sent this message, rather than a Cell, a guest or the app. */
 export function isPersons(message: MessageMarks): boolean {
   if (message.createdBy !== undefined && message.createdBy !== "user") return false;
+  if (message.workflowScript === true) return false;
   if (AUTOMATIC.some((mark) => message[mark] !== undefined && message[mark] !== null)) return false;
   const context = message.context;
   // A guest's message the person let through carries the guest's name in its context.
@@ -150,10 +154,21 @@ export interface DeviceDay {
   readonly counts: Readonly<Record<string, number>>;
 }
 
+export interface DeviceHour {
+  /** Start of the UTC hour, ISO string (`YYYY-MM-DDTHH:00:00.000Z`). */
+  readonly hourStart: string;
+  /** Messages sent that hour, by device name. */
+  readonly counts: Readonly<Record<string, number>>;
+}
+
+export type DevicesResolution = "day" | "hour";
+
 /** `GET /api/stemcells/devices`, as the server sends it. */
 export interface DevicesSummary {
   /** Every day of the window, oldest first, empty days too. */
   readonly days: ReadonlyArray<DeviceDay>;
+  /** Present when asked at hourly resolution (`24h`): 24 whole-hour buckets, oldest first. */
+  readonly hours?: ReadonlyArray<DeviceHour>;
   /** Each device's messages in the window, most first. */
   readonly devices: ReadonlyArray<DeviceTotal>;
   readonly total: number;
@@ -190,6 +205,18 @@ export function isTimeZone(timeZone: string): boolean {
   }
 }
 
+const HOUR_MS = 3_600_000;
+const utcHourFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "UTC",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+function hourIso(ms: number): string {
+  const whole = Math.floor(ms / HOUR_MS) * HOUR_MS;
+  return `${dayIn(whole, "UTC")}T${utcHourFormat.format(whole)}:00:00.000Z`;
+}
+
 /** The `days` days up to and including today in `timeZone`, oldest first. */
 function windowDays(days: number, now: number, timeZone: string): string[] {
   const out: string[] = [];
@@ -200,15 +227,65 @@ function windowDays(days: number, now: number, timeZone: string): string[] {
   return out.reverse();
 }
 
+/** The 24 whole UTC hours ending with the hour containing `now`, oldest first. */
+function windowHours(now: number): string[] {
+  const endHour = Math.floor(now / HOUR_MS) * HOUR_MS;
+  const out: string[] = [];
+  for (let i = 23; i >= 0; i--) out.push(hourIso(endHour - i * HOUR_MS));
+  return out;
+}
+
 export function summarize(input: {
   readonly rows: ReadonlyArray<SentRow>;
   readonly name: (row: SentRow) => string;
   readonly days: number;
+  readonly resolution?: DevicesResolution;
   readonly now: number;
   readonly timeZone: string;
   readonly heardSince: string | null;
   readonly firstAt: string | null;
 }): DevicesSummary {
+  const firstDay = input.firstAt === null ? null : dayIn(Date.parse(input.firstAt), input.timeZone);
+  if (input.resolution === "hour") {
+    const hours = windowHours(input.now);
+    const byHour = new Map(hours.map((hourStart) => [hourStart, new Map<string, number>()]));
+    const byDay = new Map<string, Map<string, number>>();
+    for (const hourStart of hours) {
+      const day = dayIn(Date.parse(hourStart), input.timeZone);
+      if (!byDay.has(day)) byDay.set(day, new Map<string, number>());
+    }
+    const totals = new Map<string, DeviceTotal>();
+    let total = 0;
+    for (const row of input.rows) {
+      const ms = Date.parse(row.at);
+      if (!Number.isFinite(ms)) continue;
+      const hourKey = hourIso(ms);
+      const counts = byHour.get(hourKey);
+      if (!counts) continue;
+      const name = input.name(row);
+      counts.set(name, (counts.get(name) ?? 0) + 1);
+      const dayCounts = byDay.get(dayIn(ms, input.timeZone));
+      if (dayCounts) dayCounts.set(name, (dayCounts.get(name) ?? 0) + 1);
+      const was = totals.get(name);
+      totals.set(name, { name, kind: row.kind, count: (was?.count ?? 0) + 1 });
+      total++;
+    }
+    return {
+      days: [...byDay.entries()]
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([day, counts]) => ({ day, counts: Object.fromEntries(counts) })),
+      hours: hours.map((hourStart) => ({
+        hourStart,
+        counts: Object.fromEntries(byHour.get(hourStart)!),
+      })),
+      devices: [...totals.values()].sort(
+        (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+      ),
+      total,
+      heardSince: input.heardSince,
+      firstDay,
+    };
+  }
   const days = windowDays(input.days, input.now, input.timeZone);
   const byDay = new Map(days.map((day) => [day, new Map<string, number>()]));
   const totals = new Map<string, DeviceTotal>();
@@ -227,6 +304,6 @@ export function summarize(input: {
     devices: [...totals.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
     total,
     heardSince: input.heardSince,
-    firstDay: input.firstAt === null ? null : dayIn(Date.parse(input.firstAt), input.timeZone),
+    firstDay,
   };
 }

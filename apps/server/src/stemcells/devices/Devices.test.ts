@@ -126,4 +126,28 @@ it.layer(NodeServices.layer)("Devices", (it) => {
       assert.strictEqual(summary.devices[0]?.name, "Computer");
     }).pipe(Effect.scoped),
   );
+
+  it.effect("returns 24 hourly buckets when queried at hour resolution", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW);
+      const file = yield* scratch;
+      const devices = yield* make(fakeSource(file, [], []).source);
+      hear({
+        messageId: "h1",
+        threadId: "a",
+        at: "2026-12-05T09:15:00.000Z",
+        device: "Phone B",
+        kind: "mobile",
+        surface: "mobile",
+      });
+      yield* TestClock.adjust("1 second");
+      const summary = yield* devices.summary({ days: 1, timeZone: "UTC", resolution: "hour" });
+      assert.strictEqual(summary.hours?.length, 24);
+      assert.strictEqual(summary.total, 1);
+      assert.deepStrictEqual(summary.hours?.[22], {
+        hourStart: "2026-12-05T09:00:00.000Z",
+        counts: { "Phone B": 1 },
+      });
+    }).pipe(Effect.scoped),
+  );
 });

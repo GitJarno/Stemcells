@@ -97,6 +97,7 @@ export async function sendThreadCommand(
       return run(threadEnvironment.startTurn, {
         environmentId,
         input: {
+          creationSource: "mobile",
           threadId,
           message: message(command.text),
           runtimeMode: shell.runtimeMode,
@@ -119,6 +120,7 @@ export async function sendThreadCommand(
       return run(threadEnvironment.startTurn, {
         environmentId,
         input: {
+          creationSource: "mobile",
           threadId,
           message: message(buildPlanMessage(command.markdown)),
           runtimeMode: shell.runtimeMode,

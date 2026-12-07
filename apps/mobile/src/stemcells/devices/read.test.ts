@@ -75,3 +75,30 @@ it("leaves out a machine that can't answer, and has nothing when none can", asyn
   expect(await readDevices(["older", "away", "relayed"], 30, "UTC", ask)).toBeNull();
   expect(await readDevices([], 30, "UTC", ask)).toBeNull();
 });
+
+it("asks for hourly resolution on 24h and sums hourly buckets across machines", async () => {
+  const work24: DevicesSummary = {
+    ...WORK,
+    hours: [
+      { hourStart: "2026-12-05T09:00:00.000Z", counts: { Mac: 3 } },
+      { hourStart: "2026-12-05T10:00:00.000Z", counts: { "Phone A": 1 } },
+    ],
+  };
+  const home24: DevicesSummary = {
+    ...HOME,
+    hours: [
+      { hourStart: "2026-12-05T09:00:00.000Z", counts: { "Phone A": 2 } },
+      { hourStart: "2026-12-05T10:00:00.000Z", counts: {} },
+    ],
+  };
+  const ask = machines({ work: Response.json(work24), home: Response.json(home24) });
+  const summary = await readDevices(["work", "home"], 1, "UTC", ask);
+  expect(ask.mock.calls).toEqual([
+    ["work", "/api/stemcells/devices?days=1&tz=UTC&resolution=hour"],
+    ["home", "/api/stemcells/devices?days=1&tz=UTC&resolution=hour"],
+  ]);
+  expect(summary?.hours).toEqual([
+    { hourStart: "2026-12-05T09:00:00.000Z", counts: { Mac: 3, "Phone A": 2 } },
+    { hourStart: "2026-12-05T10:00:00.000Z", counts: { "Phone A": 1 } },
+  ]);
+});
