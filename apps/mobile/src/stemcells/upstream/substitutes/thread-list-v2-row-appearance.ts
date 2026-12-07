@@ -26,13 +26,25 @@ const CARD = {
   overflow: "hidden",
 } satisfies ViewStyle;
 
+/** Sidebar rows put the 2 pt gap outside the pill, keeping the same row height while letting a selected row's light fill it edge-to-edge. */
+const SIDEBAR_CONTAINER = {
+  ...Upstream.THREAD_LIST_V2_SIDEBAR_ROW_CONTAINER_STYLE,
+  marginVertical: 2,
+} satisfies ViewStyle;
+
 export function getThreadListV2RowAppearance(
   theme: MobileThemeVariables,
   sidebarPane: boolean,
   selected: boolean,
 ): ReturnType<typeof Upstream.getThreadListV2RowAppearance> {
   const kept = Upstream.getThreadListV2RowAppearance(theme, sidebarPane, selected);
-  if (sidebarPane) return kept;
+  if (sidebarPane) {
+    return {
+      ...kept,
+      cardStyle: kept.cardStyle ? { ...kept.cardStyle, paddingVertical: 8 } : kept.cardStyle,
+      swipeContainerStyle: SIDEBAR_CONTAINER,
+    };
+  }
   const card = theme["--color-grouped-card"];
   return {
     ...kept,

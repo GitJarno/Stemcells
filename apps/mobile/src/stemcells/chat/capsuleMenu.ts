@@ -39,7 +39,7 @@ export function cellMenuActions(
   const stage: MenuAction[] = [];
   if (state.asleep !== null) stage.push({ id: "wake", title: WAKE, image: "bolt" });
   else {
-    if (state.sleeps) stage.push({ id: "sleep", title: SETTLE, image: "moon" });
+    if (state.sleeps) stage.push({ id: "sleep", title: SETTLE, image: "checkmark.circle" });
     if (state.snoozable)
       stage.push({
         id: "snooze",

@@ -3,7 +3,7 @@
 // control (`StagePill.tsx`). Where a word would truncate in the narrow column, every stage reads
 // its icon and count instead, as the Mac's do (`stageForm`).
 
-import { type ComponentProps, useState } from "react";
+import { useState } from "react";
 import { I18nManager, Pressable, useWindowDimensions, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -13,10 +13,9 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { StageGlyph, type StageGlyphName } from "../brand/StageGlyph";
-import { AppText, SymbolView } from "../upstream/cells";
+import { AppText } from "../upstream/cells";
 import { GlassSurface } from "../upstream/footSearch";
 import { stageForm } from "../line/kit";
-import { STATUS_SYMBOL } from "../line/StatusSymbol";
 import { SEARCH_BUTTON } from "./footSearch";
 
 /** Between the glass's edge and the chosen stage's capsule. */
@@ -25,15 +24,17 @@ const INSET = 4;
 const PAD = 8;
 const ICON = 14;
 
-type StageMark =
-  | { readonly symbol: ComponentProps<typeof SymbolView>["name"]; readonly tint: string }
-  | { readonly glyph: StageGlyphName; readonly tint: string };
+type StageMark = {
+  readonly glyph: StageGlyphName;
+  readonly tint: string;
+  readonly activeTint?: string;
+};
 
-/** The person's turn, a bolt and the night: Input's mark is its rows' own, the others the web's. */
+/** Each stage's glyph: a question mark, a bolt and a completion ring, shared with the web. */
 const STAGE_MARKS: Readonly<Partial<Record<string, StageMark>>> = {
-  needs: { symbol: STATUS_SYMBOL.input.name, tint: "accent-stage-input" },
+  needs: { glyph: "input", tint: "accent-stage-input" },
   awake: { glyph: "active", tint: "accent-stage-working" },
-  asleep: { glyph: "settled", tint: "accent-foreground-muted" },
+  asleep: { glyph: "settled", tint: "accent-foreground-muted", activeTint: "accent-stage-done" },
 };
 
 export function StageGlass<Stage extends string>(props: {
@@ -122,10 +123,13 @@ export function StageGlass<Stage extends string>(props: {
               className="flex-1 flex-row items-center justify-center gap-1 rounded-full active:opacity-70"
               style={{ paddingHorizontal: PAD }}
             >
-              {form !== "icons" || mark === undefined ? null : "glyph" in mark ? (
-                <StageGlyph glyph={mark.glyph} size={icon} colorClassName={mark.tint} />
-              ) : (
-                <SymbolView name={mark.symbol} size={icon} tintColorClassName={mark.tint} />
+              {form !== "icons" || mark === undefined ? null : (
+                <StageGlyph
+                  glyph={mark.glyph}
+                  size={icon}
+                  colorClassName={selected && mark.activeTint ? mark.activeTint : mark.tint}
+                  active={selected}
+                />
               )}
               <AppText textRole="footnote" numberOfLines={1} className={ink}>
                 {form === "icons" ? option.count : option.label}

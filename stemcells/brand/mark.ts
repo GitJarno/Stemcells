@@ -20,12 +20,45 @@ export const WORDMARK =
 export const WORDMARK_VIEW_BOX = "1.4 27.7 390.6 73.4";
 
 /**
- * The stages' glyphs on a 24-unit square, stroked 2 units wide with round caps and joins, as
- * the apps' other light glyphs are. Active is a bolt in one stroke, its two long strokes bowed
- * alike; Settled a plain crescent, rest after work. Never filled.
+ * The stages' glyphs on a 24-unit square, with round caps and joins matching Lucide and SF
+ * Symbols. Each has a resting and an active pose: Input is a bare question mark, Active a closed
+ * bolt that fills when selected, and Settled a broken completion ring with a bold checkmark.
  */
 export const GLYPH_VIEW_BOX = "0 0 24 24";
-export const GLYPH_STROKE = 2;
-export const ACTIVE_GLYPH =
-  "M15.5 2.5C13.9 6.4 10.9 10.2 6.25 13.75L17.75 10.25C15.6 14.1 12.6 17.9 8.5 21.5";
-export const SETTLED_GLYPH = "M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a9 9 0 0 0 10.7 10.7Z";
+
+export interface StageGlyphSpec {
+  readonly paths: readonly string[];
+  readonly dot?: {
+    readonly cx: number;
+    readonly cy: number;
+    readonly r: number;
+    readonly activeR: number;
+  };
+  readonly strokeWidth: number;
+  readonly activeStrokeWidth: number;
+  readonly fillOnActive?: boolean;
+}
+
+export const STAGE_GLYPHS = {
+  input: {
+    paths: ["M8.3 8.1a3.85 3.85 0 0 1 7.6.7c0 2.35-2.45 3.0-3.35 3.95-.38.4-.55.9-.55 1.75"],
+    dot: { cx: 12, cy: 19.6, r: 1.7, activeR: 1.9 },
+    strokeWidth: 2.8,
+    activeStrokeWidth: 3.2,
+  },
+  active: {
+    paths: [
+      "M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z",
+    ],
+    strokeWidth: 2,
+    activeStrokeWidth: 2,
+    fillOnActive: true,
+  },
+  settled: {
+    paths: ["M21.801 10A10 10 0 1 1 17 3.335", "m9 11 3 3L22 4"],
+    strokeWidth: 2.2,
+    activeStrokeWidth: 2.6,
+  },
+} as const satisfies Record<string, StageGlyphSpec>;
+
+export type StageGlyphName = keyof typeof STAGE_GLYPHS;

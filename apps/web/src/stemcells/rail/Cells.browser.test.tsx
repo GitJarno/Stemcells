@@ -730,6 +730,37 @@ describe("the stages in a column too narrow for their words", () => {
     frame.style.width = "288px";
     await expect.element(nav).toHaveAttribute("data-form", "words");
   });
+
+  it("fills the Active bolt and bolds Input and Settled while each stage is open", async () => {
+    setup(null);
+    await using screen = await render(<Column />);
+    const input = screen.getByRole("button", { name: /^Input\s*\d+$/ });
+    const active = screen.getByRole("button", { name: /^Active\s*\d+$/ });
+    const settled = screen.getByRole("button", { name: /^Settled\s*\d+$/ });
+
+    // Active opens filled; Input has its bare question-mark dot; Settled has its two-path ring check.
+    expect(active.element().querySelector("[data-cells-stage-mark] path")).toHaveAttribute(
+      "fill",
+      "currentColor",
+    );
+    expect(input.element().querySelector("[data-cells-stage-mark] circle")).not.toBeNull();
+    expect(settled.element().querySelectorAll("[data-cells-stage-mark] path")).toHaveLength(2);
+    const settledRestStroke = settled
+      .element()
+      .querySelector("[data-cells-stage-mark] svg")
+      ?.getAttribute("stroke-width");
+
+    await settled.click();
+    expect(active.element().querySelector("[data-cells-stage-mark] path")).toHaveAttribute(
+      "fill",
+      "none",
+    );
+    const settledOpenStroke = settled
+      .element()
+      .querySelector("[data-cells-stage-mark] svg")
+      ?.getAttribute("stroke-width");
+    expect(Number(settledOpenStroke)).toBeGreaterThan(Number(settledRestStroke));
+  });
 });
 
 describe("swiping the column", () => {

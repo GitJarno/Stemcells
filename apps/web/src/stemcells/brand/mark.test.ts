@@ -8,6 +8,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   MARK_LETTERS,
   MARK_VIEW_BOX,
+  STAGE_GLYPHS,
   WORDMARK,
   WORDMARK_VIEW_BOX,
 } from "../../../../../stemcells/brand/mark.ts";
@@ -43,5 +44,17 @@ describe("Stemcells' marks", () => {
   it("box each mark with no air around it", () => {
     expect(MARK_VIEW_BOX).toBe(tightBox(MARK_LETTERS));
     expect(WORDMARK_VIEW_BOX).toBe(tightBox(WORDMARK));
+  });
+
+  it("defines bold stage glyphs with distinct resting and active poses", () => {
+    expect(STAGE_GLYPHS.input.paths).toHaveLength(1);
+    expect(STAGE_GLYPHS.input.dot.activeR).toBeGreaterThan(STAGE_GLYPHS.input.dot.r);
+    expect(STAGE_GLYPHS.input.activeStrokeWidth).toBeGreaterThan(STAGE_GLYPHS.input.strokeWidth);
+    expect(STAGE_GLYPHS.active.paths).toHaveLength(1);
+    expect(STAGE_GLYPHS.active.fillOnActive).toBe(true);
+    expect(STAGE_GLYPHS.settled.paths).toHaveLength(2);
+    expect(STAGE_GLYPHS.settled.activeStrokeWidth).toBeGreaterThan(
+      STAGE_GLYPHS.settled.strokeWidth,
+    );
   });
 });
