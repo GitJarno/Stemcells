@@ -5,7 +5,6 @@ import {
   Columns2Icon,
   FolderPlusIcon,
   ListIcon,
-  MessageCircleQuestionIcon,
   PinIcon,
   SearchIcon,
   SettingsIcon,
@@ -20,7 +19,7 @@ import {
   type ReactNode,
 } from "react";
 
-import { ActiveIcon, SettledIcon } from "../brand/StageGlyph";
+import { ActiveIcon, InputIcon, SettledIcon } from "../brand/StageGlyph";
 import { onListOf } from "../needs/CardList";
 import { conditionLineOf } from "../needs/conditionLines";
 import { inputOf, waitingSince } from "../inbox/loop";
@@ -579,9 +578,9 @@ function ProjectFilter(props: {
 
 const ALL_PROJECTS = "";
 
-/** Each stage's mark: the person's turn, a bolt and the night, as the phone's. */
+/** Each stage's mark: a question mark, a bolt and a completion ring, as the phone's. */
 const STAGE_ICONS = {
-  needs: MessageCircleQuestionIcon,
+  needs: InputIcon,
   awake: ActiveIcon,
   asleep: SettledIcon,
 } as const;
@@ -629,7 +628,7 @@ function StageRow(props: {
       onClick={props.onOpen}
     >
       <span data-cells-stage-mark="" aria-hidden>
-        <Icon />
+        <Icon active={props.open} />
       </span>
       <span data-cells-stage-label="">
         <span>{STAGE_WORDS[props.stage]}</span>

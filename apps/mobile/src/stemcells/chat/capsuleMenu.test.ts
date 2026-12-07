@@ -68,3 +68,12 @@ it("waits for a turn to end before it continues on another machine", () => {
   expect(offer(true)?.attributes?.disabled).toBe(true);
   expect(offer(false)?.attributes?.disabled).toBe(false);
 });
+
+it("uses the completion check for Settle and the bolt for Wake", () => {
+  const actions = (state: CellMenuState) =>
+    cellMenuActions(state, presets).flatMap((section) => section.subactions ?? []);
+  expect(actions(awake).find((action) => action.id === "sleep")?.image).toBe("checkmark.circle");
+  expect(
+    actions({ ...awake, asleep: "settled" }).find((action) => action.id === "wake")?.image,
+  ).toBe("bolt");
+});

@@ -710,6 +710,9 @@
 [data-cells-stage="asleep"] [data-cells-stage-mark] {
   color: var(--sc-dim);
 }
+[data-cells-stage="asleep"][data-open="true"] [data-cells-stage-mark] {
+  color: var(--sc-success);
+}
 [data-cells-stage-held] {
   margin-inline-start: auto;
   color: var(--sc-faint);

@@ -1,36 +1,53 @@
 // The stages' glyphs (`stemcells/brand/mark.ts`), the web's paths stroked in the place's own colour.
-import Svg, { Path } from "react-native-svg";
+import Svg, { Circle, Path } from "react-native-svg";
 import { withUniwind } from "uniwind";
 
 import {
-  ACTIVE_GLYPH,
-  GLYPH_STROKE,
   GLYPH_VIEW_BOX,
-  SETTLED_GLYPH,
+  STAGE_GLYPHS,
+  type StageGlyphName,
+  type StageGlyphSpec,
 } from "../../../../../stemcells/brand/mark.ts";
 
-const ThemedPath = withUniwind(Path);
+const ThemedSvg = withUniwind(Svg);
 
-const GLYPHS = { active: ACTIVE_GLYPH, settled: SETTLED_GLYPH } as const;
-
-export type StageGlyphName = keyof typeof GLYPHS;
+export type { StageGlyphName };
 
 export function StageGlyph(props: {
   readonly glyph: StageGlyphName;
   readonly size: number;
   readonly colorClassName: string;
+  readonly active?: boolean;
 }) {
+  const spec: StageGlyphSpec = STAGE_GLYPHS[props.glyph];
+  const active = props.active === true;
+  const filled = active && spec.fillOnActive === true;
+  const strokeWidth = active ? spec.activeStrokeWidth : spec.strokeWidth;
   return (
-    <Svg width={props.size} height={props.size} viewBox={GLYPH_VIEW_BOX}>
-      <ThemedPath
-        d={GLYPHS[props.glyph]}
-        colorClassName={props.colorClassName}
-        fill="none"
-        stroke="currentColor"
-        strokeWidth={GLYPH_STROKE}
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </Svg>
+    <ThemedSvg
+      width={props.size}
+      height={props.size}
+      viewBox={GLYPH_VIEW_BOX}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={strokeWidth}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      colorClassName={props.colorClassName}
+      accessible={false}
+    >
+      {spec.paths.map((d) => (
+        <Path key={d} d={d} fill={filled ? "currentColor" : "none"} />
+      ))}
+      {spec.dot ? (
+        <Circle
+          cx={spec.dot.cx}
+          cy={spec.dot.cy}
+          r={active ? spec.dot.activeR : spec.dot.r}
+          fill="currentColor"
+          stroke="none"
+        />
+      ) : null}
+    </ThemedSvg>
   );
 }

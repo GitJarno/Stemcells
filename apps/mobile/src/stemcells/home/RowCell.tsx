@@ -11,7 +11,7 @@ import {
   use,
   useEffect,
 } from "react";
-import { Pressable, View, type ViewStyle } from "react-native";
+import { Platform, Pressable, View, type ViewStyle } from "react-native";
 import { useAnimatedRef, useReducedMotion } from "react-native-reanimated";
 import { useResolveClassNames } from "uniwind";
 
@@ -191,18 +191,29 @@ export function CellBesideRow(props: {
 /** The card's padding, `pl-3 pr-4 py-3` (`upstream/substitutes/thread-list-v2-row-appearance.ts`): its light fills the card. */
 const AWAKE_FILL = { position: "absolute", top: -12, right: -16, bottom: -12, left: -12 } as const;
 /**
- * In the iPad's and the unfolded Duo's sidebar, T3's row (12 by 10 padding, corners of 12): a lit
- * row's field is that shape, a little in from its top and bottom, so two lit rows never meet.
+ * In the iPad's and the unfolded Duo's sidebar, matches the row pill's exact padding and corner
+ * radius (`thread-list-v2-row-appearance.ts`) so a selected row's light never leaves top/bottom strips.
  */
-const SIDEBAR_FIELD = {
-  position: "absolute",
-  top: -8,
-  right: -12,
-  bottom: -8,
-  left: -12,
-  borderRadius: 10,
-  overflow: "hidden",
-} as const;
+const SIDEBAR_FIELD =
+  Platform.OS === "android"
+    ? ({
+        position: "absolute",
+        top: -10,
+        right: -12,
+        bottom: -10,
+        left: -12,
+        borderRadius: 20,
+        overflow: "hidden",
+      } as const)
+    : ({
+        position: "absolute",
+        top: -8,
+        right: -12,
+        bottom: -8,
+        left: -12,
+        borderRadius: 12,
+        overflow: "hidden",
+      } as const);
 /** Every row on the home's tabs, Awake's and Asleep's: room to tap one, and dark between their glows. */
 const ROW_HEIGHT = 52;
 /** What a row's own padding takes of that: a card's `py-3`, a slim row's `py-2`. */
