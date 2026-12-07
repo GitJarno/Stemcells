@@ -17,11 +17,14 @@ import * as Clock from "effect/Clock";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 
+import { ASKI_PERSONA } from "../../../../../stemcells/aski/persona.ts";
 import type { ProjectionStoreV2Shape } from "../../orchestration-v2/ProjectionStore.ts";
 import type { ProjectService } from "../../project/ProjectService.ts";
-import { elsewhereNow } from "../peers/elsewhere.ts";
 import { newsFor, planForMessage, tieMessage } from "../aski/book.ts";
+import { isCurrentAskiThread } from "../aski/identity.ts";
+import { ASKI_INSTANCE_ID } from "../aski/instanceId.ts";
 import { newsNote, planNote } from "../aski/note.ts";
+import { elsewhereNow } from "../peers/elsewhere.ts";
 import { cellsOnTheWire } from "../peers/onTheWire.ts";
 import { providerTextOf, type ThreadFacts } from "../peers/frame.ts";
 import { mailOf } from "../peers/link.ts";
@@ -129,6 +132,38 @@ const toldCap = 2_000;
 // provider, a handoff) is told anew. Recorded as the text is built: a turn the provider then
 // refuses leaves it told until the roster changes.
 const told = new WeakMap<object, Map<string, string>>();
+// Per server, which provider threads of Aski's chat have already received Aski's persona. Keyed
+// by `${threadId}\t${activeProviderThreadId}`, so switching Aski to another provider or model
+// (or restarting / compacting) automatically delivers Aski's persona on the next turn.
+const toldPersona = new WeakMap<object, Set<string>>();
+
+const isAskiShell = (shell: OrchestrationV2ThreadShell | null): boolean =>
+  shell !== null &&
+  shell.lineage.parentThreadId === null &&
+  (isCurrentAskiThread(shell.id) || shell.providerInstanceId === ASKI_INSTANCE_ID);
+
+const askiPersonaNote = (
+  store: object,
+  threadId: ThreadId,
+  activeProviderThreadId: string | null | undefined,
+): string | null => {
+  const seen = toldPersona.get(store) ?? new Set<string>();
+  toldPersona.set(store, seen);
+  const key = `${threadId}\t${activeProviderThreadId ?? ""}`;
+  if (seen.has(key)) return null;
+  seen.add(key);
+  if (seen.size > toldCap) seen.delete(seen.values().next().value!);
+  return `Stemcells, telling you, not the person: you are Aski (thread ${threadId}). Follow these instructions for the rest of this chat:\n\n${ASKI_PERSONA}`;
+};
+
+const forgetPersonaForThread = (store: object, threadId: ThreadId): void => {
+  const seen = toldPersona.get(store);
+  if (seen === undefined) return;
+  const prefix = `${threadId}\t`;
+  for (const key of seen) {
+    if (key.startsWith(prefix)) seen.delete(key);
+  }
+};
 
 const millisOf = (shell: OrchestrationV2ThreadShell) =>
   Math.max(
@@ -203,13 +238,21 @@ export const text = Effect.fn("Stemcells.peers.text")(function* (
   if (!cellsOnTheWire()) return upstreamTextOf(message);
   const repos = yield* repoKeysOf(projects);
   const words = yield* framed(store, threadId, message, repos);
+  const trimmed = words.trimStart();
   // A command (`/compact`, a provider's own) works only as the text's start.
-  if (words.trimStart().startsWith("/")) return words;
-  const note = yield* rosterNote(store, threadId, repos).pipe(
-    Effect.catchCause((cause) =>
-      Effect.logWarning("Stemcells couldn't say who's here", cause).pipe(Effect.as(null)),
-    ),
-  );
+  if (trimmed.startsWith("/")) {
+    if (/^\/compact\b/i.test(trimmed)) forgetPersonaForThread(store, threadId);
+    return words;
+  }
+  const self = yield* store.getThreadShell(threadId).pipe(Effect.orElseSucceed(() => null));
+  const aski = isAskiShell(self);
+  const note = aski
+    ? askiPersonaNote(store, threadId, self?.activeProviderThreadId)
+    : yield* rosterNote(store, threadId, repos).pipe(
+        Effect.catchCause((cause) =>
+          Effect.logWarning("Stemcells couldn't say who's here", cause).pipe(Effect.as(null)),
+        ),
+      );
   // A message the person wrote to Aski's chat that a plan was made from: Aski reads what came of it.
   const now = yield* Clock.currentTimeMillis;
   const plan =

@@ -7,7 +7,8 @@ import { type ReactNode, useMemo } from "react";
 import { Platform } from "react-native";
 
 import * as Upstream from "../../../features/home/HomeScreen";
-import { askiChatsOf } from "../../aski/chat";
+import { allAskiChatIds, useAskiVersion } from "../../aski/chat";
+import { useScratchProjectKeys } from "../../aski/useAskiChat";
 import { HomeFront } from "../../home/HomeFront";
 import { inEffect, NO_PICKS, type Picks } from "../../home/picks";
 import { useMinute } from "../../home/state";
@@ -40,6 +41,8 @@ export function HomeScreen(props: Props) {
   const inFront = props.visible;
   const now = useMinute();
   const readings = useReadings();
+  useAskiVersion();
+  const scratch = useScratchProjectKeys();
   const picked = usePicks();
   const ours = Platform.OS === "ios" && workspace !== null;
   const scope = scopeOf(ours ? picked : NO_PICKS, props);
@@ -80,7 +83,7 @@ export function HomeScreen(props: Props) {
     );
   }
 
-  const aski = askiChatsOf(props.threads);
+  const aski = allAskiChatIds(props.threads, scratch);
   const cells = props.threads.filter(
     (thread) =>
       thread.archivedAt === null &&

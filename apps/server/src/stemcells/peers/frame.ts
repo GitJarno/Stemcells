@@ -4,6 +4,7 @@
 // provider reads is framed.
 
 import { cellNameOf } from "../../../../../stemcells/words/cellNames.ts";
+import { isKnownAskiThread } from "../aski/identity.ts";
 import { ASKI_INSTANCE_ID } from "../aski/instanceId.ts";
 
 /** A thread as the frame reads it, sender or recipient. */
@@ -63,7 +64,8 @@ function whereOf(sender: ThreadFacts, recipient: ThreadFacts): string {
 function isPrincipal(sender: ThreadFacts, recipient: ThreadFacts): boolean {
   return (
     (recipient.relationshipToParent === "subagent" && recipient.parentThreadId === sender.id) ||
-    (sender.providerInstanceId === ASKI_INSTANCE_ID && sender.parentThreadId === null)
+    (sender.parentThreadId === null &&
+      (sender.providerInstanceId === ASKI_INSTANCE_ID || isKnownAskiThread(sender.id)))
   );
 }
 

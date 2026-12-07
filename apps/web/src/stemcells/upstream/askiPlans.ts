@@ -53,7 +53,7 @@ import { environmentServerConfigsAtom } from "../../state/server";
 import { threadEnvironment } from "../../state/threads";
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import { ASKI_DRIVERS, isAskisInstance } from "../aski/setup";
+import { isAskisInstance } from "../aski/setup";
 import { conciseModelName } from "../models/names";
 import type { CellShell } from "./cellRow";
 import type { CellRef } from "../tabs/layout";
@@ -215,17 +215,22 @@ function modelsOf(environmentId: string): ModelEntry[] {
 }
 
 /**
- * The models the compiler thinks with: those of the driver Aski's own chat runs on, on that
- * driver's own instance, which Aski needs installed and on to talk at all (`aski/setup.ts`).
+ * The models the compiler thinks with: a lean-capable installed & enabled provider (Claude, Codex,
+ * or OpenCode), independent of which provider Aski's own chat currently runs on.
  */
 function thinkOf(environmentId: string): PlanWorld["think"] {
   const snapshots = readEnvironmentProviders(environmentId as EnvironmentId) ?? [];
   const usable = (driver: string) =>
-    snapshots.find((each) => each.instanceId === driver && each.installed && each.enabled);
-  const askis = snapshots.find((each) => isAskisInstance(each.instanceId))?.driver;
-  const own =
-    (askis === undefined ? undefined : usable(askis)) ??
-    ASKI_DRIVERS.map(usable).find((each) => each !== undefined);
+    snapshots.find(
+      (each) =>
+        (each.instanceId === driver || each.driver === driver) &&
+        !isAskisInstance(each.instanceId) &&
+        each.installed &&
+        each.enabled,
+    );
+  const own = (["claudeAgent", "codex", "opencode"] as const)
+    .map(usable)
+    .find((each) => each !== undefined);
   if (own === undefined) return null;
   return thinkWith(entriesOf(wordsCatalogOf([own]).catalog.providers), own.instanceId);
 }

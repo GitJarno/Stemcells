@@ -24,6 +24,10 @@ export interface NeedsState {
   readonly settles?: ReadonlyArray<HandSettle>;
   /** Each stop many Cells share; absent until the first list arrives. */
   readonly conditions?: ReadonlyArray<Condition>;
+  /** Aski's active chat on this server, regardless of provider or model. */
+  readonly askiThreadId?: string | null;
+  /** Earlier Aski chats that settled after Fresh Aski. */
+  readonly askiPastThreadIds?: ReadonlyArray<string>;
   /** Whether the list is live; a list kept from before a drop may be stale. */
   readonly live: boolean;
 }
@@ -83,6 +87,8 @@ function stateOf(list: NeedsList, live: boolean): NeedsState {
     cells: list.cells ?? [],
     settles: list.settles ?? [],
     conditions: list.conditions ?? [],
+    ...(list.askiThreadId !== undefined ? { askiThreadId: list.askiThreadId } : {}),
+    ...(list.askiPastThreadIds !== undefined ? { askiPastThreadIds: list.askiPastThreadIds } : {}),
     live,
   };
 }

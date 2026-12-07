@@ -9,12 +9,20 @@ import type { ScopedProjectRef } from "@t3tools/contracts";
 
 import { type ProjectCell, projectSignal } from "../../../../../stemcells/projects/signal.ts";
 import { relativeTime } from "../../lib/time";
-import { ASKI_INSTANCE } from "../aski/chat";
+import { allAskiChatIds, ASKI_INSTANCE } from "../aski/chat";
 
 /** A chat as its project's row counts it at `now` (an ISO time); null for one not a Cell. */
-function projectCellOf(shell: EnvironmentThreadShell, now: string): ProjectCell | null {
+function projectCellOf(
+  shell: EnvironmentThreadShell,
+  now: string,
+  aski: ReadonlySet<string>,
+): ProjectCell | null {
   if (shell.archivedAt !== null || shell.deletedAt !== null) return null;
-  if (shell.lineage.parentThreadId !== null || shell.providerInstanceId === ASKI_INSTANCE) {
+  if (
+    shell.lineage.parentThreadId !== null ||
+    shell.providerInstanceId === ASKI_INSTANCE ||
+    aski.has(shell.id)
+  ) {
     return null;
   }
   const usedAt = getThreadSortTimestamp(shell, "updated_at");
@@ -34,8 +42,9 @@ function cellsByProject(shells: ReadonlyArray<EnvironmentThreadShell>, now: stri
   const known = read.get(shells);
   if (known?.now === now) return known.cells;
   const cells = new Map<string, ProjectCell[]>();
+  const aski = allAskiChatIds(shells);
   for (const shell of shells) {
-    const cell = projectCellOf(shell, now);
+    const cell = projectCellOf(shell, now, aski);
     if (cell === null) continue;
     const key = `${shell.environmentId}:${shell.projectId}`;
     const list = cells.get(key);

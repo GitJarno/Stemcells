@@ -11,13 +11,17 @@ import type { ScopedProjectRef } from "@t3tools/contracts";
 import { type ProjectCell, projectSignal } from "../../../../../stemcells/projects/signal.ts";
 import { useNowMinute } from "../../hooks/useNowMinute";
 import { useQuietThreadShells } from "../../state/entities";
-import { isAskisInstance } from "../aski/setup";
+import { isAskisInstance, isKnownAskiThread } from "../aski/setup";
 import { compactAge } from "./cellRow";
 
 /** A chat as its project's row counts it at `now` (an ISO time); null for one not a Cell. */
 function projectCellOf(shell: EnvironmentThreadShell, now: string): ProjectCell | null {
   if (shell.archivedAt !== null || shell.deletedAt !== null) return null;
-  if (shell.lineage.parentThreadId !== null || isAskisInstance(shell.providerInstanceId)) {
+  if (
+    shell.lineage.parentThreadId !== null ||
+    isAskisInstance(shell.providerInstanceId) ||
+    isKnownAskiThread(shell.id)
+  ) {
     return null;
   }
   const usedAt = getThreadSortTimestamp(shell, "updated_at");

@@ -13,6 +13,7 @@ import { SHOW_TOOL } from "../../../../../stemcells/aski/show.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import { TOOL_SEARCH } from "../../mcp/McpToolExposure.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
+import { isKnownAskiThread } from "../aski/identity.ts";
 import { ASKI_INSTANCE_ID } from "../aski/instanceId.ts";
 import { saidByThePerson } from "../aski/ownWords.ts";
 import { isThePersons } from "./readScope.ts";
@@ -178,7 +179,12 @@ const unreadable = () =>
 const isAskis = Effect.fnUntraced(function* (threads: Threads, threadId: ThreadId) {
   let shell = yield* threads.getThreadShell(threadId);
   for (let hop = 0; shell !== null; hop++) {
-    if (shell.providerInstanceId === ASKI_INSTANCE_ID || hop === MOST_HOPS) return true;
+    if (
+      shell.providerInstanceId === ASKI_INSTANCE_ID ||
+      isKnownAskiThread(shell.id) ||
+      hop === MOST_HOPS
+    )
+      return true;
     const parent = shell.lineage.parentThreadId;
     if (parent === null) return false;
     shell = yield* threads.getThreadShell(parent);
@@ -273,6 +279,7 @@ function safeJson(text: string): unknown {
 const refusalOf = Effect.fnUntraced(function* (name: string, params: unknown, caller: Caller) {
   const askis =
     caller.thread.providerInstanceId === ASKI_INSTANCE_ID ||
+    isKnownAskiThread(caller.thread.threadId) ||
     (filed !== null && (yield* isAskis(filed, caller.thread.threadId)));
   if (askis) return yield* refusedToAski(name, params, caller);
   return filed === null ? null : (REFUSED_TO_AGENTS[name] ?? null);

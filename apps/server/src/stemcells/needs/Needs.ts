@@ -13,6 +13,8 @@ import * as SubscriptionRef from "effect/SubscriptionRef";
 
 import * as UpstreamAsks from "../upstream/asks.ts";
 import * as UpstreamNeeds from "../upstream/needs.ts";
+import { askiThreadOf } from "../aski/askiThread.ts";
+import { onAskiStateChange, pastAskiThreadIds } from "../aski/identity.ts";
 import { leadOf } from "./brief.ts";
 import { stopOf, type Stop } from "../../../../../stemcells/closeOut/closeOut.ts";
 import { actedOf, briefOf, factsOf, type Acted, type Brief } from "./evidence.ts";
@@ -50,6 +52,10 @@ export interface NeedsList {
    * panes, and a phone back from away its chat.
    */
   readonly settles?: ReadonlyArray<HandSettle>;
+  /** Aski's active chat on this server, regardless of which provider or model it uses. */
+  readonly askiThreadId?: string | null;
+  /** Earlier Aski chats that settled after Fresh Aski, still excluded from Cell lists. */
+  readonly askiPastThreadIds?: ReadonlyArray<string>;
 }
 
 /**
@@ -111,8 +117,12 @@ export const make = Effect.fn("Needs.make")(function* (
   let numbering = EMPTY_NUMBERING;
   let sent: NeedsList | null = null;
   let skipped = new Set(yield* skipsFile.load);
-  /** A skip asks the follow loop for a new list, so lists are only ever made one at a time. */
+  /** A skip or Aski identity change asks the follow loop for a new list. */
   const skipsChanged = yield* Queue.sliding<void>(1);
+  const stopAskiWatch = onAskiStateChange(() => {
+    Queue.offerUnsafe(skipsChanged, undefined);
+  });
+  yield* Effect.addFinalizer(() => Effect.sync(stopAskiWatch));
 
   // A card's detail is read once. A miss (answered meanwhile, or unreadable)
   // is read again next time, until the shell says the ask is gone.
@@ -220,16 +230,21 @@ export const make = Effect.fn("Needs.make")(function* (
     settles = settles.filter((settle) => now - settle.at < SETTLES_KEPT_MS);
     // A Cell with an ask is the person's to answer first, whatever else stopped it.
     const asking = new Set(needs.map((need) => need.parentThreadId ?? need.threadId));
-    const conditions = conditionsOf([...shells.values()], now, autoResume, asking);
+    const allShells = [...shells.values()];
+    const conditions = conditionsOf(allShells, now, autoResume, asking);
+    const askiThreadId = askiThreadOf(allShells);
+    const askiPastThreadIds = pastAskiThreadIds();
     const list: NeedsList = {
       needs: needs.toSorted((a, b) => a.number - b.number),
       later: later.toSorted((a, b) => a.until.localeCompare(b.until) || a.number - b.number),
-      cells: standingsOf([...shells.values()], needs, stops, now, briefs, holdsOf(conditions)),
+      cells: standingsOf(allShells, needs, stops, now, briefs, holdsOf(conditions)),
       conditions,
       settles: settles.map((settle) => ({
         threadId: settle.threadId,
         at: DateTime.formatIso(DateTime.makeUnsafe(settle.at)),
       })),
+      askiThreadId,
+      ...(askiPastThreadIds.length > 0 ? { askiPastThreadIds } : {}),
     };
     // Before the list is compared: a landing whose proof wasn't kept yet is handed in again.
     yield* prove(judgedOf(list.cells, shells, acted));

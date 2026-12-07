@@ -8,6 +8,7 @@ import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Effect from "effect/Effect";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { isKnownAskiThread } from "../aski/identity.ts";
 import { ASKI_INSTANCE_ID } from "../aski/instanceId.ts";
 
 export interface ArcRun {
@@ -88,5 +89,9 @@ export const readArcRecords = Effect.fn("StemcellsArcs.readRecords")(function* (
     FROM orchestration_v2_projection_runtime_requests
     WHERE created_at >= ${since} AND thread_id IN (${sql.unsafe(CELLS)})
   `.pipe(NodeSqliteClient.readOnly);
-  return { runs, turns, requests } satisfies ArcRecords;
+  return {
+    runs: runs.filter((row) => !isKnownAskiThread(row.threadId)),
+    turns: turns.filter((row) => !isKnownAskiThread(row.threadId)),
+    requests: requests.filter((row) => !isKnownAskiThread(row.threadId)),
+  } satisfies ArcRecords;
 });

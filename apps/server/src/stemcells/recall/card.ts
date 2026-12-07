@@ -7,6 +7,7 @@ import * as DateTime from "effect/DateTime";
 
 import { stopOf } from "../../../../../stemcells/closeOut/closeOut.ts";
 import type { RecallCard } from "../../../../../stemcells/recall/card.ts";
+import { isKnownAskiThread } from "../aski/identity.ts";
 import { ASKI_INSTANCE_ID } from "../aski/instanceId.ts";
 import { ACTIVE_RUN } from "../needs/derive.ts";
 import { briefOf, capped, factsOf, type RunRecords } from "../needs/evidence.ts";
@@ -63,6 +64,7 @@ export function hasCard(shell: Shell): boolean {
     shell.deletedAt === null &&
     isListed(shell) &&
     shell.providerInstanceId !== ASKI_INSTANCE_ID &&
+    !isKnownAskiThread(shell.id) &&
     shell.latestRunId !== null
   );
 }

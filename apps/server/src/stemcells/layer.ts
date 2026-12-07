@@ -4,6 +4,7 @@ import * as ClaudeLoginRefresh from "./accounts/LoginRefresh.ts";
 import * as ArcsHttp from "./arcs/http.ts";
 import * as AskiCompileHttp from "./aski/compileHttp.ts";
 import * as AskiHttp from "./aski/http.ts";
+import * as AskiIdentity from "./upstream/askiIdentity.ts";
 import * as AsksHttp from "./asks/http.ts";
 import * as AttachmentsHttp from "./attachments/http.ts";
 import * as AutonomyHttp from "./autonomy/http.ts";
@@ -36,10 +37,12 @@ import * as McpIcons from "./upstream/mcpServerIcons.ts";
 // Everything Stemcells adds to the server, mounted by one line in server.ts. Each module
 // says what it adds.
 
+const askiLayer = AskiHttp.layer.pipe(Layer.provideMerge(AskiIdentity.layer));
+
 export const layer = Layer.mergeAll(
   ArcsHttp.layer,
   AskiCompileHttp.layer,
-  AskiHttp.layer,
+  askiLayer,
   AsksHttp.layer,
   AttachmentsHttp.layer,
   ClaudeSetup.layer,

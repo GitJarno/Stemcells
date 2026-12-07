@@ -45,6 +45,7 @@
     "../../scripts/lib/third-party-licenses.ts",
     "../../scripts/lib/brand-assets.ts",
     "../../stemcells/aski/arrivals.ts",
+    "../../stemcells/aski/persona.ts",
     "../../stemcells/aski/planned.ts",
     "../../stemcells/aski/show.ts",
     "../../stemcells/boundary/check.ts",

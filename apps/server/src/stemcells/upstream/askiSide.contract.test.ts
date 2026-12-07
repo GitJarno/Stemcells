@@ -4,6 +4,7 @@
  * chat Aski's and settle the one before by the person's hand.
  */
 import { assert, expect, it } from "@effect/vitest";
+import { afterEach } from "vite-plus/test";
 import {
   CommandId,
   EnvironmentId,
@@ -31,12 +32,17 @@ import * as ProviderReplayHarness from "../../orchestration-v2/testkit/ProviderR
 import * as OrchestrationEventStore from "../../persistence/OrchestrationEventStore.ts";
 import * as SqlitePersistence from "../../persistence/Sqlite.ts";
 import * as ManagedProjectFolders from "../../project/ManagedProjectFolders.ts";
+import { resetAskiState } from "../aski/identity.ts";
 import { askiThreadOf } from "../needs/derive.ts";
 import * as AskiFresh from "./askiFresh.ts";
 import { latestHandSettles } from "./needs.ts";
 import { registerShowTool } from "./showTool.ts";
 
 const environmentId = EnvironmentId.make("environment:aski-side");
+
+afterEach(() => {
+  resetAskiState();
+});
 const project = ProjectId.make("project:aski-side");
 const scratch = ProjectId.make("project:aski-side:scratch");
 const askis = ProviderInstanceId.make("aski");
