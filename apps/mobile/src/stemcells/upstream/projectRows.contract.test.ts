@@ -36,6 +36,13 @@ describe("a project's row in the phone's new chat list", () => {
     expect(rows).not.toContain("selectionTarget.workspaceRoot");
   });
 
+  it("wires the top-right view toggle and default project grid ahead of the list", () => {
+    expect(screen).toContain("const trailing = Stemcells.useProjectPickerTrailing();");
+    expect(screen).toMatch(/<AppBar[\s\S]*?trailing=\{trailing\}/);
+    expect(screen).toContain("const projectPickerGrid = Stemcells.useProjectPickerGrid({");
+    expect(screen).toContain(") : projectPickerGrid !== null ? (");
+  });
+
   it("still finds a project by a folder in its path", () => {
     const website = {
       title: "Website",
