@@ -101,6 +101,10 @@ export const layer = Layer.effect(
       const sameFolder = where !== null && where.projectId === launch.projectId;
       // In that Cell's project it follows that Cell: a worktree of its own only on the person's word.
       const worktree = sameFolder ? act.apart === true : launch.worktree;
+      const baseText =
+        launch.words !== undefined && launch.words.trim().length > 0
+          ? messageOf({ words: launch.words, note: act.note })
+          : messageOf(act);
       const started = yield* PlanStart.start({
         commandId: `stemcells-plan:${due.id}:${act.i}`,
         threadId: act.threadId,
@@ -108,8 +112,8 @@ export const layer = Layer.effect(
         // Started before they landed, it is told nothing of them: there is nothing to build on yet.
         text:
           before.length === 0 || !due.waited
-            ? messageOf(act)
-            : `${messageOf(act)}\n\n${afterNote(before, sameFolder)}`,
+            ? baseText
+            : `${baseText}\n\n${afterNote(before, sameFolder)}`,
         launch,
         worktree,
         beside,

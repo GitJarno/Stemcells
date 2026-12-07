@@ -88,6 +88,53 @@ export function crumbsFor(place: SettingsPlace, catalog: SettingsCatalog = CATAL
       : catalog.providers.find((provider) => provider.driver === place.driver)?.label;
   return ["Settings", page, last ?? ""];
 }
+
+/**
+ * Searches Settings rows and providers by free-text query (matching title, page label, id, or
+ * Cell/thread synonyms). Returns up to `limit` places, best matches first.
+ */
+export function searchPlaces(
+  query: string,
+  limit = 10,
+  catalog: SettingsCatalog = CATALOG,
+): SettingsPlace[] {
+  const tokens = query
+    .toLowerCase()
+    .replace(/\bthreads?\b/g, "cell")
+    .split(/[^a-z0-9]+/u)
+    .filter((token) => token.length > 0 && token !== "settings" && token !== "setting");
+  const pageByPath = new Map(catalog.pages.map((page) => [page.path, page.label]));
+  const scored: Array<{ place: SettingsPlace; score: number }> = [];
+  const score = (hay: string, exactPage: boolean): number => {
+    if (tokens.length === 0) return exactPage ? 1 : 0;
+    const normalized = hay.toLowerCase().replace(/\bthreads?\b/g, "cell");
+    let hits = 0;
+    for (const token of tokens) {
+      if (normalized.includes(token)) hits += 1;
+    }
+    if (hits === 0) return 0;
+    return hits * 10 + (hits === tokens.length ? 20 : 0) + (exactPage ? 5 : 0);
+  };
+  for (const row of catalog.rows) {
+    const pageLabel = pageByPath.get(row.page) ?? "";
+    const exactPage = tokens.length === 1 && pageLabel.toLowerCase() === tokens[0];
+    const s = score(`${pageLabel} ${row.title} ${row.id.replace(/[-_]/g, " ")}`, exactPage);
+    if (s > 0) scored.push({ place: rowPlace(row), score: s });
+  }
+  for (const provider of catalog.providers) {
+    const exactPage = tokens.length === 1 && tokens[0] === "providers";
+    const s = score(`providers ${provider.label} ${provider.driver}`, exactPage);
+    if (s > 0)
+      scored.push({
+        place: { kind: "provider", page: PROVIDERS_PAGE, driver: provider.driver },
+        score: s,
+      });
+  }
+  return scored
+    .sort((a, b) => b.score - a.score)
+    .slice(0, limit)
+    .map((entry) => entry.place);
+}
 const SEPARATOR = /^[ \t]*(?:›|→|»|▸|->|>)[ \t]*/;
 const SETTINGS = /(?<![\p{L}\p{N}_./#@-])Settings(?![\p{L}\p{N}_-])/gu;
 const WORD_BEFORE = /([\p{L}\p{N}_'’.-]+)[ \t]*$/u;

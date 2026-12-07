@@ -101,6 +101,12 @@ export const SWITCH_OFF = "Off";
 export const SWITCH_ON = "On";
 /** Over the exact words a Cell is sent. */
 export const TOLD = "What it's told";
+export const POLISHED = "Polished";
+export const ORIGINAL = "Original";
+export const EDIT_WORDS = "Edit";
+export const DONE_WORDS = "Done";
+export const PROMPT_VERSION = "Prompt version";
+export const TOGGLE_WORKTREE = "Toggle own worktree";
 /** A row's mark for a Cell the person asked to work in a worktree of its own. */
 export const OWN_WORKTREE = "own worktree";
 

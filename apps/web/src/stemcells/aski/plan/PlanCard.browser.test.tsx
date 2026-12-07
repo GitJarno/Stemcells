@@ -184,4 +184,33 @@ describe("a plan's card", () => {
     await userEvent.click(page.getByRole("button", { name: "Cancel" }));
     expect(planOf("plan")).toBeNull();
   });
+
+  it("flips between Polished and Original prompts and supports inline editing before Send", async () => {
+    await using _screen = await show([
+      cell(0, "Audit checkout", {
+        words: "Audit checkout flow for latency. Do not touch billing.",
+        rawWords: "audit checkout and don't touch billing",
+      }),
+    ]);
+    await userEvent.click(rowOf("Audit checkout").getByRole("button", { name: "What it's told" }));
+    expect(document.querySelector("[data-plan-words]")?.textContent).toBe(
+      "Audit checkout flow for latency. Do not touch billing.",
+    );
+    await userEvent.click(rowOf("Audit checkout").getByRole("button", { name: "Original" }));
+    expect(document.querySelector("[data-plan-words]")?.textContent).toBe(
+      "audit checkout and don't touch billing",
+    );
+    await userEvent.click(rowOf("Audit checkout").getByRole("button", { name: "Polished" }));
+    expect(document.querySelector("[data-plan-words]")?.textContent).toBe(
+      "Audit checkout flow for latency. Do not touch billing.",
+    );
+    await userEvent.click(rowOf("Audit checkout").getByRole("button", { name: "Edit" }));
+    const box = rowOf("Audit checkout").getByRole("textbox");
+    await userEvent.clear(box);
+    await userEvent.type(box, "Audit checkout latency only.");
+    await userEvent.click(rowOf("Audit checkout").getByRole("button", { name: "Done" }));
+    expect(document.querySelector("[data-plan-words]")?.textContent).toBe(
+      "Audit checkout latency only.",
+    );
+  });
 });

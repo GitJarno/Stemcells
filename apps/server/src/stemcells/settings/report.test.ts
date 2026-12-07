@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { settingsReport, type MachineSettings } from "./report.ts";
+import { settingsReport, settingsSearchReport, type MachineSettings } from "./report.ts";
 
 const machine: MachineSettings = {
   server: (key) =>
@@ -55,5 +55,17 @@ describe("what stemcells_settings answers", () => {
       "Settings › Cells: a page; name a setting on it.",
       "System Settings › General: no place in Settings reads so.",
     ]);
+  });
+
+  it("searches settings by topic or synonym and includes options for server controls", () => {
+    const out = settingsSearchReport("auto-settle", machine);
+    expect(out).toContain("Settings › Cells › Auto-settle merged Cells: Off (options: On, Off).");
+    const streaming = settingsSearchReport("streaming", machine);
+    expect(streaming).toContain(
+      "Settings › Cells › Response streaming: Paragraph (options: Turn, Paragraph).",
+    );
+    expect(settingsSearchReport("zzzz-nonexistent", machine)).toBe(
+      'No settings matched "zzzz-nonexistent".',
+    );
   });
 });

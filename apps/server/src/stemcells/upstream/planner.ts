@@ -1,6 +1,7 @@
 import { ModelSelection, ProjectId } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
+import * as Option from "effect/Option";
 import * as Path from "effect/Path";
 
 import * as ServerConfig from "../../config.ts";
@@ -36,6 +37,18 @@ export const projectRoots = Effect.fn("Planner.projectRoots")(
       ),
   }),
 );
+
+/** The workspace roots of `ids` when ProjectStoreV2 is mounted; empty map otherwise. */
+export const optionalProjectRoots = Effect.fn("Planner.optionalProjectRoots")(function* (
+  ids: ReadonlyArray<ProjectId>,
+) {
+  const storeOpt = yield* Effect.serviceOption(ProjectStore.ProjectStoreV2);
+  if (Option.isNone(storeOpt) || ids.length === 0) return new Map<string, string>();
+  const shells = yield* storeOpt.value
+    .listShells({ projectIds: ids })
+    .pipe(Effect.orElseSucceed(() => []));
+  return new Map(shells.map((shell) => [shell.id as string, shell.workspaceRoot]));
+});
 
 /** Where Aski keeps what it learned: in the app's own data folder, on this machine. */
 export const askiFolder = Effect.gen(function* () {

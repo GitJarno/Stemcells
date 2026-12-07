@@ -30,11 +30,6 @@ const SIGNS: readonly RegExp[] = [
   ),
   // A project that doesn't exist yet.
   /\b(?:new|another)\s+project\b|\bcreate\s+(?:a\s+)?project\b/iu,
-  // Deleting a project or Cells: the compiler holds these (decision 7).
-  new RegExp(
-    String.raw`\b(?:delete|remove|archive|destroy|wipe|nuke|get\s+rid\s+of|trash)\s+(?:\S+\s+){0,4}?(?:projects?|${CELL}|chats?)\b`,
-    "iu",
-  ),
 ];
 
 /** A question about how things stand ("how many cells are flying?") is talk, whatever nouns it has. */
@@ -42,8 +37,7 @@ const QUESTION =
   /^\s*(?:hey\s+|ok\s+|so\s+)?(?:how|what|what's|whats|where|when|which|who|why|is|are|was|were|did|does|do\s+(?:we|i|you)\s+have|have\s+(?:we|you|i)|can\s+you\s+(?:tell|show|summari[sz]e|find|list|explain)|could\s+you\s+(?:tell|show|summari[sz]e|find|list|explain)|tell\s+me|show\s+me|summari[sz]e|recap)\b/iu;
 
 /** Words for starting, which make even a question a request: "can you start two agents…?" */
-const LAUNCH =
-  /\b(?:spawn|spin\s+up|kick\s+off|fire\s+up|start|launch|create|delete|archive|remove)\b/iu;
+const LAUNCH = /\b(?:spawn|spin\s+up|kick\s+off|fire\s+up|start|launch|create)\b/iu;
 
 /**
  * Whether the compiler should read `text`. `names` are words that set a Cell up on their own:

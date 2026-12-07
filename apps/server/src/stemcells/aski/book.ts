@@ -46,6 +46,8 @@ export interface Launch {
   readonly at: number;
   /** The person won't wait for the Cells it comes after: it starts at once. */
   readonly now?: boolean;
+  /** Edited or original words chosen by the person before Send. */
+  readonly words?: string;
 }
 
 /** How a Cell stands, as the needs list has it (`needs/stage.ts`). */

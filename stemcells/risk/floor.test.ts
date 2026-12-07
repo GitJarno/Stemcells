@@ -78,8 +78,20 @@ describe("the risk floor", () => {
     ["release v2.1 tonight", "release"],
     ["push the build to TestFlight", "release"],
     ["the site goes live at noon", "release"],
+    // Finnish safety floor
+    ["Poista koko projekti", "deletion"],
+    ["tuhoa tuotannon tietokanta", "deletion"],
+    ["julkaise sovellus tuotantoon", "release"],
+    ["maksa lasku heti", "money"],
+    ["lähetä sähköposti asiakkaille", "outreach"],
+    ["tee repo julkiseksi", "access"],
   ])("flags %j as %s", (text, kind) => {
     expect(kinds(text)).toContain(kind);
+  });
+
+  it("recognizes Finnish negations on risky verbs", () => {
+    expect(riskFindings("Älä poista tietokantaa")[0]?.negated).toBe(true);
+    expect(riskFindings("ei julkaise tuotantoon")[0]?.negated).toBe(true);
   });
 
   it.each([

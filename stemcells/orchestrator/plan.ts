@@ -12,6 +12,10 @@ export interface PlaceEntry {
   readonly name: string;
   /** Other names the person gave it, and ones Aski learned from their confirms. */
   readonly aliases?: readonly string[];
+  /** Short project summary (AGENTS.md / CLAUDE.md / README), filled by the server. */
+  readonly description?: string;
+  /** Recent Cell titles in this project, filled by the server for semantic matching. */
+  readonly recentTopics?: readonly string[];
 }
 
 /** A model a Cell can run on. */
@@ -44,6 +48,8 @@ export interface CompileContext {
   readonly cells: readonly LiveCell[];
   /** Speech put some of the message there. */
   readonly dictated: boolean;
+  /** Compact excerpt of the person's prompting preferences (~/.claude/CLAUDE.md), server-filled. */
+  readonly userStyle?: string;
 }
 
 /** The most Cells one message ever starts. */
@@ -131,8 +137,10 @@ export interface StartAct extends ActBase {
   readonly threadId: string;
   /** At most six words. */
   readonly title: string;
-  /** What the Cell is told: the person's own words, or Aski's when `why` has `proposed`. */
+  /** What the Cell is told: the polished prompt, or the person's own words when unpolished. */
   readonly words: string;
+  /** The person's exact sliced words when the compiler polished `words`; absent when identical. */
+  readonly rawWords?: string;
   /** A fixed line from code after the words (a dictated message says so); null for none. */
   readonly note: string | null;
   /** Null while no project is known: the person picks one. */

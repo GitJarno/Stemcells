@@ -173,6 +173,8 @@ export interface QueueRequest {
   readonly worktree: boolean;
   /** The person won't wait for the Cells it comes after: it starts at once, where they work. */
   readonly now?: boolean;
+  /** The Cell's words if the person edited them or switched back to Original before Send. */
+  readonly words?: string;
 }
 
 export type QueueReply = { readonly ok: true } | { readonly ok: false; readonly error: string };

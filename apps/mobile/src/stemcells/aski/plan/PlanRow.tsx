@@ -23,17 +23,22 @@ import {
   drop,
   setNewName,
   setPlace,
+  setWords,
   toggle,
+  toggleApart,
   type TrayAct,
 } from "../../../../../../stemcells/orchestrator/tray.ts";
 import {
   CALL_BACK,
   DROP,
+  ORIGINAL,
   OWN_WORKTREE,
   placeLabel,
+  POLISHED,
   START_NOW,
   SWITCH_OFF,
   SWITCH_ON,
+  TOGGLE_WORKTREE,
   TOLD,
 } from "../../../../../../stemcells/words/plans.ts";
 import { formingFrom } from "../../cell/forming";
@@ -133,7 +138,7 @@ export function PlanRow(props: {
     [act.title, off, switchIt],
   );
   const flip = () => setOpen(!open);
-  const told = open ? <Told act={act} /> : null;
+  const told = open ? <Told id={id} act={act} waiting={waiting} /> : null;
   return (
     <ThreadSwipeable
       threadKey={`plan:${id}:${act.i}`}
@@ -248,7 +253,15 @@ function Task(props: RowProps & { readonly off: boolean; readonly onSwitch: () =
         }}
       />
       {props.apart ? (
-        <AppText className="shrink-0 text-xs text-foreground-muted">{OWN_WORKTREE}</AppText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={TOGGLE_WORKTREE}
+          hitSlop={6}
+          onPress={() => trays.change(id, (tray) => toggleApart(tray, act.i, props.apart))}
+          className="active:opacity-70"
+        >
+          <AppText className="shrink-0 text-xs text-foreground-muted">{OWN_WORKTREE}</AppText>
+        </Pressable>
       ) : null}
     </View>
   );
@@ -422,13 +435,56 @@ function TaskModel(props: {
   );
 }
 
-/** The exact words the Cell is sent, the risky phrases marked. */
-function Told(props: { readonly act: StartAct }) {
+/** The exact words the Cell is sent, with risky phrases marked and a Polished/Original toggle. */
+function Told(props: { readonly id: string; readonly act: StartAct; readonly waiting: boolean }) {
+  const { id, act, waiting } = props;
+  const [polishedWords] = useState(() => (act.rawWords !== undefined ? act.words : null));
+  const showingOriginal = act.rawWords !== undefined && act.words === act.rawWords;
   return (
     <View className="mt-1 gap-1 rounded-xl bg-subtle px-3 py-2">
-      <AppText className="text-xs text-foreground-muted">{TOLD}</AppText>
+      <View className="flex-row items-center justify-between gap-2">
+        <AppText className="text-xs text-foreground-muted">{TOLD}</AppText>
+        {waiting && act.rawWords !== undefined && polishedWords !== null ? (
+          <View className="flex-row items-center gap-1.5">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: !showingOriginal }}
+              hitSlop={6}
+              onPress={() => trays.change(id, (tray) => setWords(tray, act.i, polishedWords))}
+              className="rounded-full border border-border px-2 py-0.5 active:opacity-70"
+            >
+              <AppText
+                className={
+                  !showingOriginal
+                    ? "font-t3-medium text-xs text-foreground"
+                    : "text-xs text-foreground-muted"
+                }
+              >
+                {POLISHED}
+              </AppText>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ selected: showingOriginal }}
+              hitSlop={6}
+              onPress={() => trays.change(id, (tray) => setWords(tray, act.i, act.rawWords!))}
+              className="rounded-full border border-border px-2 py-0.5 active:opacity-70"
+            >
+              <AppText
+                className={
+                  showingOriginal
+                    ? "font-t3-medium text-xs text-foreground"
+                    : "text-xs text-foreground-muted"
+                }
+              >
+                {ORIGINAL}
+              </AppText>
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
       <AppText className="text-sm text-foreground-secondary" selectable>
-        {messageSpans(props.act).map((span, index) =>
+        {messageSpans(act).map((span, index) =>
           span.risky ? (
             // oxlint-disable-next-line react/no-array-index-key -- spans have no identity but their place
             <AppText key={index} className="font-t3-medium text-sm text-warning-foreground">
