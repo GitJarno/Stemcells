@@ -2,12 +2,12 @@
 // whether any of them waits on the person (a feat's card waits then). Pure, over the chats as
 // T3 holds them.
 
-import { askiChatsOf } from "../aski/chat";
+import { allAskiChatIds } from "../aski/chat";
 import { inTab } from "../home/tabs";
 import type { EnvironmentThreadShell } from "../upstream/threads";
 import { MOST_TO_DRESS } from "./kit";
 
-type CrewShell = Parameters<typeof askiChatsOf>[0][number] &
+type CrewShell = Parameters<typeof allAskiChatIds>[0][number] &
   Pick<EnvironmentThreadShell, "archivedAt" | "updatedAt">;
 
 /**
@@ -18,7 +18,7 @@ export function cellsToDress<Shell extends CrewShell>(
   threads: ReadonlyArray<Shell>,
   environmentId: string,
 ): Shell[] {
-  const aski = askiChatsOf(threads);
+  const aski = allAskiChatIds(threads);
   return threads
     .filter(
       (thread) =>

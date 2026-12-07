@@ -1,13 +1,9 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads Aski's persona from the web app's source.
 /**
  * Server behaviour Aski relies on. A failure here after a sync names the
  * contract that moved: the tools Aski's persona calls and the arguments it
  * names, and the launch arguments that carry the persona to Claude and Codex.
  */
-import * as NodeFS from "node:fs";
-import * as NodePath from "node:path";
-import * as NodeURL from "node:url";
-
+import { ASKI_PERSONA } from "../../../../../stemcells/aski/persona.ts";
 import { ClaudeSettings, ProviderInstanceId } from "@t3tools/contracts";
 import { Tool } from "effect/ai";
 import * as Schema from "effect/Schema";
@@ -28,12 +24,7 @@ import { StandingToolkit } from "./standingTool.ts";
 
 const DEFAULT_CLAUDE_SETTINGS = Schema.decodeSync(ClaudeSettings)({});
 
-const personaPath = NodePath.resolve(
-  NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)),
-  "../../../../web/src/stemcells/aski/persona.md",
-);
-
-const persona = NodeFS.readFileSync(personaPath, "utf8");
+const persona = ASKI_PERSONA;
 
 const offered: Record<string, Tool.Any> = {
   ...OrchestratorToolkit.tools,

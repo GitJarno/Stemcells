@@ -4,19 +4,28 @@
 import * as DateTime from "effect/DateTime";
 
 import type { Shell } from "../upstream/needs.ts";
+import { currentAskiThreadId } from "./identity.ts";
 import { ASKI_INSTANCE_ID } from "./instanceId.ts";
 
 /**
- * Aski's own chat among the Cells, whose asks show inline there: the
- * top-level chat on Aski's instance, the pinned one first, else the first
- * made, as the web's `askiChatAmong` picks it. Another chat on Aski's
- * instance (a new chat opened from Aski's page) is a Cell like any.
+ * Aski's own chat among the Cells: first the server's recorded Aski thread (which stays Aski
+ * regardless of which provider or model it currently uses), else the legacy top-level chat on
+ * Aski's provider instance (pinned first, else earliest made).
  */
 export function askiThreadOf(shells: Iterable<Shell>): string | null {
+  const list = Array.isArray(shells) ? shells : [...shells];
+  const recorded = currentAskiThreadId();
+  if (recorded !== null) {
+    const match = list.find(
+      (shell) =>
+        shell.id === recorded && shell.lineage.parentThreadId === null && shell.deletedAt === null,
+    );
+    if (match !== undefined) return match.id;
+  }
   const rank = (shell: Shell) =>
     [shell.pinnedAt == null ? 1 : 0, DateTime.toEpochMillis(shell.createdAt)] as const;
   let aski: Shell | null = null;
-  for (const shell of shells) {
+  for (const shell of list) {
     if (shell.providerInstanceId !== ASKI_INSTANCE_ID) continue;
     if (shell.lineage.parentThreadId !== null || shell.deletedAt !== null) continue;
     if (aski === null) {

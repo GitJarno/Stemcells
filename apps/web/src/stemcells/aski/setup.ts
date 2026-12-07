@@ -2,7 +2,9 @@
  * How Aski comes to be, as plain data: the provider it runs on, the
  * provider instance that gives it its persona, and the chat it keeps.
  */
-import persona from "./persona.md?raw";
+import { ASKI_PERSONA } from "../../../../../stemcells/aski/persona.ts";
+
+const persona = ASKI_PERSONA;
 
 /** The provider instance Aski's chat runs on. */
 export const ASKI_INSTANCE_ID = "aski";
@@ -179,7 +181,7 @@ export function rememberedAskiThread(environmentId: string): string | null {
 }
 
 /** Whether a thread is Aski's chat in an environment this browser has met. */
-export function isRememberedAskiThread(threadId: string): boolean {
+function isRememberedAskiThread(threadId: string): boolean {
   return Object.values(readAll()).includes(threadId);
 }
 
@@ -190,4 +192,18 @@ export function rememberAskiThread(environmentId: string, threadId: string): voi
   } catch {
     // Blocked storage: Aski's chat is made again on the next start, nothing more.
   }
+}
+
+const pastAskiIds = new Set<string>();
+
+/** Records retired Aski thread ids reported by the server so Cell lists exclude them too. */
+export function rememberPastAskiThreads(threadIds: ReadonlyArray<string>): void {
+  for (const id of threadIds) {
+    if (id !== "") pastAskiIds.add(id);
+  }
+}
+
+/** Whether `threadId` is known to be Aski's active or retired chat on this device. */
+export function isKnownAskiThread(threadId: string): boolean {
+  return isRememberedAskiThread(threadId) || pastAskiIds.has(threadId);
 }

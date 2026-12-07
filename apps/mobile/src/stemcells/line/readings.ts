@@ -9,6 +9,7 @@ import { AppState } from "react-native";
 import { readKept, writeKept } from "../upstream/kept";
 import { machineConnectionOf, type SavedRemoteConnection } from "../upstream/machines";
 import { useSavedRemoteConnections } from "../upstream/push";
+import { forgetServerAski, noteServerAski } from "../aski/chat";
 import { forgetCollectionOf, readCollectionOf } from "../collection/read";
 import { forgetRenewalsOf, readRenewalsOf } from "../limits/renewals";
 import { keptText, readingsKept, readNeeds, type Reading } from "./read";
@@ -26,6 +27,11 @@ function keep(map: ReadonlyMap<string, Reading>) {
 }
 
 let readings: ReadonlyMap<string, Reading> = readingsKept(readKept(KEPT));
+for (const [environmentId, reading] of readings) {
+  if (reading.state !== "none" && reading.list?.askiThreadId !== undefined) {
+    noteServerAski(environmentId, reading.list.askiThreadId, reading.list.askiPastThreadIds ?? []);
+  }
+}
 const connections = new Map<string, SavedRemoteConnection>();
 const reading = new Map<string, Promise<Reading>>();
 const waiting = new Map<string, ReturnType<typeof setTimeout>>();
@@ -34,8 +40,15 @@ const listeners = new Set<() => void>();
 
 function publish(environmentId: string, next: Reading | null) {
   const map = new Map(readings);
-  if (next === null) map.delete(environmentId);
-  else map.set(environmentId, next);
+  if (next === null) {
+    map.delete(environmentId);
+    forgetServerAski(environmentId);
+  } else {
+    map.set(environmentId, next);
+    if (next.state !== "none" && next.list?.askiThreadId !== undefined) {
+      noteServerAski(environmentId, next.list.askiThreadId, next.list.askiPastThreadIds ?? []);
+    }
+  }
   readings = map;
   keep(map);
   for (const listener of listeners) listener();

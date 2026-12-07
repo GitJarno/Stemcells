@@ -6,6 +6,7 @@
  */
 import {
   defaultInstanceIdForDriver,
+  ProviderDriverKind,
   ProviderInstanceId,
   resolveProjectProviderInstanceEnabled,
   type ModelSelection,
@@ -75,15 +76,14 @@ export function refuseAskisInstance<R>(
   );
 }
 
-/** Where a message to a Cell's chat on Aski's instance runs: the same model on the driver's own. */
+/** Where a message to a legacy chat still on `"aski"` runs: the driver's real instance. */
 function cellSelection(
   selection: ModelSelection,
   settings: Pick<ServerSettings, "providerInstances">,
 ): ModelSelection {
   const askis = settings.providerInstances[ProviderInstanceId.make(ASKI_INSTANCE_ID)];
-  return askis === undefined
-    ? selection
-    : { ...selection, instanceId: defaultInstanceIdForDriver(askis.driver) };
+  const driver = askis?.driver ?? ProviderDriverKind.make("claudeAgent");
+  return { ...selection, instanceId: defaultInstanceIdForDriver(driver) };
 }
 
 /**
@@ -113,7 +113,8 @@ export function moveCellsOffAskisInstance<E, S>(read: {
           ? Effect.succeed(command)
           : Effect.all([read.shells().pipe(Effect.orDie), read.settings]).pipe(
               Effect.map(([snapshot, settings]) =>
-                askiThreadOf(snapshot.threads) === command.threadId
+                settings.providerInstances[ProviderInstanceId.make(ASKI_INSTANCE_ID)] !==
+                  undefined && askiThreadOf(snapshot.threads) === command.threadId
                   ? command
                   : { ...command, modelSelection: cellSelection(selection, settings) },
               ),

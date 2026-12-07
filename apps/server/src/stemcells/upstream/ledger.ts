@@ -24,6 +24,7 @@ import * as OrchestrationEventStore from "../../persistence/OrchestrationEventSt
 import { deriveProviderInstanceConfigMap } from "../../provider/ProviderInstanceRegistryHydration.ts";
 import * as ServerRuntimeStartup from "../../serverRuntimeStartup.ts";
 import * as ServerSettings from "../../serverSettings.ts";
+import { isKnownAskiThread } from "../aski/identity.ts";
 import { ASKI_INSTANCE_ID } from "../aski/instanceId.ts";
 
 /** A request that held a run until the person answered: upstream's own test, a capability that isn't `message`. */
@@ -190,8 +191,9 @@ export const readLedgerThreads = Effect.fn("StemcellsLedger.readThreads")(functi
       AND coalesce(thread.provider_instance_id, '') <> ${ASKI_INSTANCE_ID}
     ORDER BY thread.thread_id
   `.pipe(NodeSqliteClient.readOnly);
-  if (threads.length === 0) return [];
-  const cells = threads.map((thread) => thread.threadId);
+  const filtered = threads.filter((thread) => !isKnownAskiThread(thread.threadId));
+  if (filtered.length === 0) return [];
+  const cells = filtered.map((thread) => thread.threadId);
   const merged = yield* sql<LedgerMerge & { readonly threadId: string }>`
     SELECT
       thread.thread_id AS "threadId",
@@ -205,7 +207,7 @@ export const readLedgerThreads = Effect.fn("StemcellsLedger.readThreads")(functi
       AND json_extract(link.value, '$.snapshot.state') = 'merged'
       AND json_extract(link.value, '$.source') <> 'stack-dismissed'
   `.pipe(NodeSqliteClient.readOnly);
-  return threads.map(({ instanceId, ran, ...thread }): LedgerThread => ({
+  return filtered.map(({ instanceId, ran, ...thread }): LedgerThread => ({
     ...thread,
     ran: ran === 1,
     driver: instanceId === null ? null : (drivers.get(instanceId) ?? instanceId),

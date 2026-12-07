@@ -81,6 +81,10 @@ export interface AskiShowEvent {
 
 /** `POST`: a fresh Aski chat; the one before settles, still readable. Answers `{ threadId }`. */
 export const ASKI_FRESH_PATH = "/api/stemcells/aski/fresh";
+/** `POST`: returns Aski's active chat, creating and pinning one on a real provider if none exists. */
+export const ASKI_ENSURE_PATH = "/api/stemcells/aski/ensure";
+/** `GET`: the server's active Aski thread id and retired past Aski thread ids. */
+export const ASKI_CURRENT_PATH = "/api/stemcells/aski/current";
 
 /** A show older than this, by the time it arrives, is let go: the moment it was for has passed. */
 export const SHOW_FRESH_MS = 15_000;

@@ -19,7 +19,7 @@ import { useQuietThreadShells } from "../../state/entities";
 import { usePrimaryEnvironmentId } from "../../state/environments";
 import { useOlderSettledShelf } from "../../state/olderSettledShelf";
 import { environmentThreadStateAtom } from "../../state/threads";
-import { isAskisInstance } from "../aski/setup";
+import { isAskisInstance, isKnownAskiThread } from "../aski/setup";
 import type { Launchable } from "../rail/awake";
 
 export interface ShelvedCell {
@@ -79,7 +79,8 @@ export function shelvesOf(
       shell.lineage.parentThreadId === null &&
       shell.archivedAt === null &&
       shell.deletedAt === null &&
-      !isAskisInstance(shell.providerInstanceId),
+      !isAskisInstance(shell.providerInstanceId) &&
+      !isKnownAskiThread(shell.id),
   );
   const settled = cells
     .filter((shell) => shell.settledOverride === "settled")

@@ -3,6 +3,7 @@
 // cost millions of tokens; once per change costs a line or two.
 
 import { cellNameOf } from "../../../../../stemcells/words/cellNames.ts";
+import { isKnownAskiThread } from "../aski/identity.ts";
 import { ASKI_INSTANCE_ID } from "../aski/instanceId.ts";
 import { titleOf } from "./frame.ts";
 
@@ -50,7 +51,8 @@ export interface Roster {
 const UNDER_WAY = new Set(["preparing", "queued", "starting", "running", "waiting"]);
 
 export const isAski = (thread: RosterThread) =>
-  thread.providerInstanceId === ASKI_INSTANCE_ID && thread.parentThreadId === null;
+  thread.parentThreadId === null &&
+  (thread.providerInstanceId === ASKI_INSTANCE_ID || isKnownAskiThread(thread.id));
 
 const nameOf = (thread: RosterThread) => (isAski(thread) ? "Aski" : cellNameOf(thread.id));
 

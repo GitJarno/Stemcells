@@ -12,7 +12,7 @@ import { appAtomRegistry } from "../../rpc/atomRegistry";
 import { readThreadShell, readThreadShells, waitForThreadShell } from "../../state/entities";
 import { readEnvironmentProviders } from "../../state/environments";
 import { environmentThreadShells } from "../../state/threads";
-import { isAskisInstance } from "../aski/setup";
+import { isAskisInstance, isKnownAskiThread } from "../aski/setup";
 import type { CellRef } from "../tabs/layout";
 import { draftProject } from "./newCell";
 import { threadRefOf } from "./routes";
@@ -136,7 +136,8 @@ export function arrivalsAmong(
       shell.lineage.parentThreadId === null &&
       shell.archivedAt === null &&
       shell.settledOverride !== "settled" &&
-      !isAskisInstance(shell.providerInstanceId);
+      !isAskisInstance(shell.providerInstanceId) &&
+      !isKnownAskiThread(shell.id);
     return arrived
       ? [{ environmentId: shell.environmentId, threadId: shell.id, draftId: null }]
       : [];

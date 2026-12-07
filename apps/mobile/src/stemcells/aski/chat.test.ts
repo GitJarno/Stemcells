@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vite-plus/test";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { askiChatsOf } from "./chat";
+import { allAskiChatIds, askiChatsOf, noteServerAski, resetServerAski } from "./chat";
 
 const chat = (id: string, patch: Record<string, unknown> = {}) =>
   ({
@@ -13,6 +13,10 @@ const chat = (id: string, patch: Record<string, unknown> = {}) =>
     deletedAt: null,
     ...patch,
   }) as Parameters<typeof askiChatsOf>[0][number];
+
+afterEach(() => {
+  resetServerAski();
+});
 
 describe("Aski's own chat", () => {
   it("is the pinned top-level chat on Aski's instance, else the first made, one a machine", () => {
@@ -38,5 +42,33 @@ describe("Aski's own chat", () => {
       createdAt: "2026-09-01T00:00:00.000Z",
     });
     expect([...askiChatsOf([chat("first"), child, codex])]).toEqual(["first"]);
+  });
+
+  it("follows the server-reported Aski thread id even when its provider changed to Antigravity", () => {
+    const neonAski = chat("neon-aski", {
+      providerInstanceId: "antigravity",
+      pinnedAt: "2026-10-04T00:00:00.000Z",
+    });
+    const oldAski = chat("old-aski", { providerInstanceId: "aski" });
+    noteServerAski("mac", "neon-aski", ["old-aski"]);
+    expect([...askiChatsOf([oldAski, neonAski])]).toEqual(["neon-aski"]);
+    expect(allAskiChatIds([oldAski, neonAski])).toEqual(new Set(["neon-aski", "old-aski"]));
+  });
+
+  it("recovers a pinned unsettled scratch-project thread on an older server before askiThreadId arrives", () => {
+    const switchedAski = chat("switched", {
+      projectId: "scratch",
+      providerInstanceId: "antigravity",
+      pinnedAt: "2026-10-04T00:00:00.000Z",
+      settledOverride: null,
+    });
+    const cell = chat("cell", {
+      projectId: "repo-1",
+      providerInstanceId: "antigravity",
+      pinnedAt: "2026-10-01T00:00:00.000Z",
+      settledOverride: null,
+    });
+    const scratch = new Set(["mac:scratch"]);
+    expect([...askiChatsOf([cell, switchedAski], scratch)]).toEqual(["switched"]);
   });
 });

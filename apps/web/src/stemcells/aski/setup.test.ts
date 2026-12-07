@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 
-import persona from "./persona.md?raw";
+import { ASKI_PERSONA as persona } from "../../../../../stemcells/aski/persona.ts";
 import { BINDINGS } from "../../../../../stemcells/settings/controls.ts";
 import { readSettingFence } from "../../../../../stemcells/settings/fence.ts";
 import {
-  ASKI_INSTANCE_ID,
   askiChatAmong,
   askiDriver,
   askiInstance,
@@ -79,7 +78,6 @@ describe("the persona", () => {
     const tools = new Set(persona.match(/\b(?:t3_[a-z_]+|delegate_task|orchestrator_[a-z_]+)\b/g));
     expect([...tools].toSorted()).toEqual([
       "delegate_task",
-      "orchestrator_capabilities",
       "t3_project_list",
       "t3_project_read",
       "t3_thread_list",
@@ -91,12 +89,8 @@ describe("the persona", () => {
     ]);
   });
 
-  it("starts Cells away from Aski's instance, on the driver's own when nothing else is set", () => {
-    expect(persona).toContain(
-      `No Cell ever runs on your own provider instance, ${ASKI_INSTANCE_ID}:`,
-    );
-    expect(personaFor("codex")).toContain("instanceId codex, with your own model");
-    expect(personaFor("claudeAgent")).toContain("instanceId claudeAgent, with your own model");
+  it("is provider-agnostic and does not depend on a separate aski provider instance", () => {
+    expect(persona).not.toContain("instanceId aski");
     expect(personaFor("claudeAgent")).not.toContain("{");
   });
 

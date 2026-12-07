@@ -13,6 +13,7 @@ import { FullWindowOverlay } from "react-native-screens";
 import { useResolveClassNames } from "uniwind";
 
 import {
+  ASKI_ENSURE_PATH,
   ASKI_FRESH_PATH,
   isShowTool,
   mayShow,
@@ -65,6 +66,8 @@ import { standing } from "./plan/standing";
 import { PIPE } from "./pipe";
 import { askiPlace, askiStands, railHolds, useRail, useRailAski } from "./rail";
 import { arrivedAt, beginTurn, keyOf, turning, usePipeStyle, useTurn } from "./turning";
+import { useSavedRemoteConnections } from "../upstream/push";
+import { noteServerAski } from "./chat";
 import { useAskiChat } from "./useAskiChat";
 
 /** The button, points across. */
@@ -75,6 +78,8 @@ const SIDE = 16;
 
 /** Each show is acted on once, however often its chat's items come round. */
 const shown = new Set<string>();
+/** Each machine is asked to ensure Aski at most once per launch when none is found yet. */
+const ensured = new Set<string>();
 
 /**
  * Over the composer: on iOS a layer over the whole window, which stays mounted, so a sheet or a
@@ -93,6 +98,21 @@ export function AskiButton(props: { readonly pathname: string; readonly routeNam
   const near = useAskiChat(here?.kind === "cell" ? here.environmentId : null);
   const anywhere = useAskiChat(null);
   const aski = near ?? anywhere;
+  const { savedConnectionsById } = useSavedRemoteConnections();
+  const targetEnvId =
+    here?.kind === "cell" ? here.environmentId : (Object.keys(savedConnectionsById)[0] ?? null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- When a connected machine has no Aski chat yet, ask its server once to ensure one.
+  useEffect(() => {
+    if (aski !== null || targetEnvId === null || ensured.has(targetEnvId)) return;
+    ensured.add(targetEnvId);
+    void askMachine(targetEnvId, ASKI_ENSURE_PATH, { method: "POST" })
+      .then(async (answer) => {
+        if (answer?.ok !== true) return;
+        const body = (await answer.json()) as { threadId?: unknown };
+        if (typeof body.threadId === "string") noteServerAski(targetEnvId, body.threadId);
+      })
+      .catch(() => undefined);
+  }, [aski, targetEnvId]);
   const keyboardUp = useKeyboardUp();
   // The layer stands over a sheet too, where the button would cover what the sheet lists.
   const plansShown = usePlansShown();
@@ -255,6 +275,7 @@ function Button(props: {
       Dialog.alert(ASKI_BUTTON.freshFailed);
       return;
     }
+    noteServerAski(aski.environmentId, body.threadId, [aski.threadId]);
     rememberBack(inAski ? backTo() : here);
     openChat({ environmentId: aski.environmentId, id: body.threadId });
   };

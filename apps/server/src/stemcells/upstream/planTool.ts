@@ -19,6 +19,7 @@ import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import { markTold, outcomeOf, planOfId, putPlan, standingOf } from "../aski/book.ts";
+import { isKnownAskiThread } from "../aski/identity.ts";
 import { ASKI_INSTANCE_ID } from "../aski/instanceId.ts";
 import { planReport } from "../aski/note.ts";
 import { ModelSelection } from "./planner.ts";
@@ -81,8 +82,8 @@ const askiCaller = Effect.gen(function* () {
   const thread = scope.thread;
   if (
     thread === undefined ||
-    thread.providerInstanceId !== ASKI_INSTANCE_ID ||
-    thread.subagent === true
+    thread.subagent === true ||
+    (thread.providerInstanceId !== ASKI_INSTANCE_ID && !isKnownAskiThread(thread.threadId))
   )
     return yield* notAski;
   return thread;

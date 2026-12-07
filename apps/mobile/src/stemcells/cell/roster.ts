@@ -6,7 +6,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 
 import { type EnvironmentThreadShell, useThreadShellsSelected } from "../upstream/cells";
-import { askiChatsOf } from "../aski/chat";
+import { allAskiChatIds } from "../aski/chat";
 import { chosenVersion, dayOf, type Look, lookOf, looksOf, onChosen } from "./kit";
 
 let crewSeen: ReadonlyArray<EnvironmentThreadShell> | null = null;
@@ -15,7 +15,7 @@ let crewKey = "";
 /** The crew's names (thread ids), the first-born first, as one key; every Cell in view asks of the same list, so the last answer is kept. */
 function crewOf(threads: ReadonlyArray<EnvironmentThreadShell>): string {
   if (threads === crewSeen) return crewKey;
-  const aski = askiChatsOf(threads);
+  const aski = allAskiChatIds(threads);
   crewSeen = threads;
   crewKey = threads
     .filter(

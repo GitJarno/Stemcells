@@ -16,6 +16,7 @@ import type { toolkitRegistration } from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import * as ThreadManagementService from "../../orchestration-v2/ThreadManagementService.ts";
+import { isKnownAskiThread } from "../aski/identity.ts";
 import { ASKI_INSTANCE_ID } from "../aski/instanceId.ts";
 import * as Recall from "../recall/Recall.ts";
 import { reportOf } from "../recall/report.ts";
@@ -93,8 +94,9 @@ const handlers = McpToolAccess.toLayer(
           const threads = yield* ThreadManagementService.ThreadManagementService;
           // Aski's own chat alone reads every project: a Subcell of Aski's is a Cell like any.
           const aski =
-            caller.thread.providerInstanceId === ASKI_INSTANCE_ID &&
-            caller.thread.subagent !== true;
+            caller.thread.subagent !== true &&
+            (caller.thread.providerInstanceId === ASKI_INSTANCE_ID ||
+              isKnownAskiThread(caller.thread.threadId));
           const own = aski
             ? null
             : yield* threads.getThreadShell(caller.thread.threadId).pipe(

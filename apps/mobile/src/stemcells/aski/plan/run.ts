@@ -36,7 +36,7 @@ import {
   watchCells,
 } from "../../upstream/plans";
 import { DEFAULT_PROVIDER_INTERACTION_MODE } from "../../upstream/planLaunch";
-import { askiChatsOf } from "../chat";
+import { allAskiChatIds } from "../chat";
 import { type Carrier, carry, type Hands, type Went } from "./carry";
 import { wasDictated } from "./dictated";
 import { fenceReader } from "./fence";
@@ -58,7 +58,7 @@ export function machineWorld(environmentId: string): World {
     shells,
     providers: (config?.providers ?? []).map(catalogProvider),
     effortOptions: EFFORT_OPTIONS,
-    aski: askiChatsOf(shells),
+    aski: allAskiChatIds(shells),
     away: (shell) => {
       const whole = shells.find((one) => one.id === shell.id);
       return whole !== undefined && isAway(whole, now);
@@ -84,7 +84,7 @@ function cellsOf(environmentId: string, act: DestroyAct): string[] {
     place === null ? null : (place.projectId ?? (place.id && placeOfKey(place.id)?.projectId));
   if (projectId == null) return [];
   const { shells } = readMachine(environmentId);
-  const aski = askiChatsOf(shells);
+  const aski = allAskiChatIds(shells);
   return shells
     .filter(
       (shell) =>
@@ -106,7 +106,7 @@ async function destroy(environmentId: string, act: DestroyAct): Promise<Went> {
       return { ok: false, reason: "No project to delete." };
     // Deleting a project takes its chats along, and Aski's is where this plan is read.
     const { shells } = readMachine(environmentId);
-    const aski = askiChatsOf(shells);
+    const aski = allAskiChatIds(shells);
     if (shells.some((shell) => shell.projectId === projectId && aski.has(shell.id)))
       return { ok: false, reason: "Aski’s own chat is in that project. It stays." };
     return deleteProject(environmentId, projectId);
@@ -237,9 +237,36 @@ export function planDoor(chat: {
   const world = machineWorld(environmentId);
   const { shells, config } = readMachine(environmentId);
   const own = shells.find((shell) => shell.id === threadId);
-  // Aski thinks on its driver's own instance: its own is its chat's alone.
-  const instance = own === undefined ? null : cellSelection(config, own.modelSelection).instanceId;
-  const think = instance === null ? null : thinkWith(world.models, instance);
+  const ownInstance =
+    own === undefined ? null : cellSelection(config, own.modelSelection).instanceId;
+  // The compiler uses lean one-shot runs (Claude, Codex, OpenCode): prefer Aski's own instance
+  // when it supports them, else fall back to the first ready lean-capable provider so plans still
+  // compile when Aski's chat runs on another provider such as Antigravity.
+  const leanDrivers = new Set(["claudeAgent", "codex", "opencode"]);
+  const providers = config?.providers ?? [];
+  const isLeanReady = (instanceId: string) =>
+    providers.some(
+      (provider) =>
+        provider.instanceId === instanceId &&
+        provider.enabled &&
+        provider.installed &&
+        leanDrivers.has(provider.driver),
+    );
+  const leanInstance =
+    (ownInstance !== null && isLeanReady(ownInstance) ? ownInstance : null) ??
+    ["claudeAgent", "codex", "opencode"]
+      .map(
+        (driver) =>
+          providers.find(
+            (provider) =>
+              (provider.instanceId === driver || provider.driver === driver) &&
+              provider.enabled &&
+              provider.installed,
+          )?.instanceId,
+      )
+      .find((id) => id !== undefined) ??
+    ownInstance;
+  const think = leanInstance === null ? null : thinkWith(world.models, leanInstance);
   const dictated = wasDictated(draft.key);
   return {
     key: draft.key,

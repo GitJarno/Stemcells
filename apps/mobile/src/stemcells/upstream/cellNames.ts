@@ -3,7 +3,7 @@
 // its chat's names change.
 import { useThreadShellsSelected } from "./cells";
 import type { EnvironmentThreadShell } from "./threads";
-import { askiChatsOf } from "../aski/chat";
+import { allAskiChatIds } from "../aski/chat";
 import type { ChatRef } from "../chat/inView";
 import {
   type MentionChat,
@@ -19,7 +19,7 @@ function signatureIn(shells: ReadonlyArray<EnvironmentThreadShell>, chat: ChatRe
   if (cache === undefined) byShells.set(shells, (cache = new Map()));
   const cached = cache.get(key);
   if (cached !== undefined) return cached;
-  const aski = askiChatsOf(shells);
+  const aski = allAskiChatIds(shells);
   const mentionOf = (shell: EnvironmentThreadShell): MentionChat => ({
     environmentId: shell.environmentId,
     id: shell.id,

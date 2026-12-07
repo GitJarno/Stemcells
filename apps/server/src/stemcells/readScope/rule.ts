@@ -4,6 +4,7 @@
  * chat, as the person does. Pure: the adapter (`upstream/readScope.ts`) reads the threads
  * and asks here.
  */
+import { isKnownAskiThread } from "../aski/identity.ts";
 import { ASKI_INSTANCE_ID } from "../aski/instanceId.ts";
 
 export interface ScopeThread {
@@ -30,8 +31,12 @@ export const NO_TIES: Ties = { launched: false, attached: false };
 export type Reach = "aski" | "self" | "family" | "repository" | "launched" | "attached";
 
 /** Aski's own chat. A Subcell of Aski is a Cell like any other. */
-export const isAskisChat = (thread: Pick<ScopeThread, "providerInstanceId" | "parentThreadId">) =>
-  thread.providerInstanceId === ASKI_INSTANCE_ID && thread.parentThreadId === null;
+export const isAskisChat = (
+  thread: Pick<ScopeThread, "providerInstanceId" | "parentThreadId"> & { readonly id?: string },
+) =>
+  thread.parentThreadId === null &&
+  (thread.providerInstanceId === ASKI_INSTANCE_ID ||
+    (thread.id !== undefined && isKnownAskiThread(thread.id)));
 
 /** A project with no repository is only itself. */
 export const sameRepository = (

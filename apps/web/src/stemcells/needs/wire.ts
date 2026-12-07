@@ -254,6 +254,10 @@ export interface NeedsList {
    * from away its chat. Absent from a server before them.
    */
   readonly settles?: ReadonlyArray<HandSettle>;
+  /** Aski's active chat on this server, regardless of provider or model. Absent from older servers. */
+  readonly askiThreadId?: string | null;
+  /** Earlier Aski chats that settled after Fresh Aski. Absent when empty or from older servers. */
+  readonly askiPastThreadIds?: ReadonlyArray<string>;
 }
 
 const isText = (value: unknown): value is string => typeof value === "string";
