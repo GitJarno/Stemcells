@@ -188,21 +188,14 @@ const steps = (host: Upstream.Host): Upstream.Steps<UpdateStepError> => {
   });
 
   /**
-   * Drops the staged build and the worktree it came from. Off the main
-   * thread: a worktree a build has filled is gigabytes, and deleting it in
-   * one synchronous call held the whole app for as long as that took.
+   * Drops the staged build and the worktree it came from, with `rm` in a
+   * child process: off the main thread, since a filled worktree is gigabytes,
+   * and out of Electron's `fs`, which reads a staged `app.asar` as a folder
+   * and so can never delete it.
    */
   const dropStaged = git(["worktree", "remove", "--force", places.worktree]).pipe(
     Effect.ignore,
-    Effect.andThen(
-      Effect.promise(() =>
-        Promise.all([
-          NodeFS.promises.rm(places.worktree, { recursive: true, force: true }),
-          NodeFS.promises.rm(places.stage, { recursive: true, force: true }),
-          NodeFS.promises.rm(places.staged, { force: true }),
-        ]),
-      ),
-    ),
+    Effect.andThen(run("rm", ["-rf", "--", places.worktree, places.stage, places.staged])),
   );
 
   /**
