@@ -95,6 +95,15 @@ export const DISK_WARN = {
   failed: "Couldn't change when to warn",
 } as const;
 
+/** Auto-preparing a read-only cleanup Cell when free space crosses under the warn threshold. */
+export const DISK_AUTO_PREPARE = {
+  title: "Prepare cleanup automatically",
+  note: "Starts a read-only cleanup Cell in the background when free space drops under your threshold.",
+  menuTitle: "Prepare cleanup automatically",
+  menuSubtitle: "Starts a cleanup Cell below threshold",
+  failed: "Couldn't change automatic cleanup",
+} as const;
+
 /** The phone's disk notice, swiped away until the disk has news (`stemcells/disk/notice.ts`). */
 export const DISK_NOTICE = {
   hide: "Dismiss",

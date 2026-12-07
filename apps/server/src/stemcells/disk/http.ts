@@ -7,6 +7,11 @@ import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import * as UpstreamDisk from "../upstream/disk.ts";
 import * as UpstreamDiskWarn from "../upstream/diskWarn.ts";
+import {
+  autoPrepareFile,
+  notifyAutoPrepareChanged,
+  writeAutoPrepareEnabled,
+} from "./autoPrepare.ts";
 import { diskChoices, HiddenAt, writeHiddenAt } from "./notice.ts";
 import {
   DISK_KIND_TITLES,
@@ -34,9 +39,10 @@ const DISK_PATH = "/api/stemcells/disk";
 const NO_STORE = { "cache-control": "private, no-store" };
 
 type Choices = Effect.Success<ReturnType<typeof diskChoices>>;
-const wireChoices = ({ warnBelow, hiddenAt }: Choices) => ({
+const wireChoices = ({ warnBelow, hiddenAt, autoPrepare }: Choices) => ({
   ...(warnBelow === null ? {} : { warnBelow }),
   ...(hiddenAt === null ? {} : { hiddenAt }),
+  ...(autoPrepare ? { autoPrepare: true } : {}),
 });
 
 const wireItem = (item: DiskItem, home?: string) => ({
@@ -230,6 +236,7 @@ const lookInsideRoute = Effect.fn("DiskHttp.lookInside")(function* () {
 
 const Warn = Schema.Struct({ warnBelow: WarnBelow });
 const Notice = Schema.Struct({ hiddenAt: Schema.NullOr(HiddenAt) });
+const AutoPrepare = Schema.Struct({ enabled: Schema.Boolean });
 
 /** Keeps the choice a body carries and answers it back; 400 for a body that isn't one. */
 const choiceRoute = Effect.fn("DiskHttp.choose")(function* <A, E>(
@@ -253,12 +260,22 @@ const choiceRoute = Effect.fn("DiskHttp.choose")(function* <A, E>(
 export const choicesLayer = HttpRouter.use((router) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
+    const stateDir = yield* UpstreamDiskWarn.diskStateDir;
     const warnFile = yield* UpstreamDiskWarn.diskWarnFile;
     const noticeFile = yield* UpstreamDiskWarn.diskNoticeFile;
+    const prepareFile = autoPrepareFile(stateDir);
     const keepWarn = ({ warnBelow }: typeof Warn.Type) =>
-      writeWarnBelow(warnFile, warnBelow).pipe(Effect.provideService(FileSystem.FileSystem, fs));
+      writeWarnBelow(warnFile, warnBelow).pipe(
+        Effect.tap(() => Effect.sync(notifyAutoPrepareChanged)),
+        Effect.provideService(FileSystem.FileSystem, fs),
+      );
     const keepNotice = ({ hiddenAt }: typeof Notice.Type) =>
       writeHiddenAt(noticeFile, hiddenAt).pipe(Effect.provideService(FileSystem.FileSystem, fs));
+    const keepAutoPrepare = ({ enabled }: typeof AutoPrepare.Type) =>
+      writeAutoPrepareEnabled(prepareFile, enabled).pipe(
+        Effect.tap(() => (enabled ? Effect.sync(notifyAutoPrepareChanged) : Effect.void)),
+        Effect.provideService(FileSystem.FileSystem, fs),
+      );
     yield* router.add(
       "POST",
       `${DISK_PATH}/warn`,
@@ -271,6 +288,13 @@ export const choicesLayer = HttpRouter.use((router) =>
       `${DISK_PATH}/notice`,
       UpstreamDisk.withOperateAccess(
         choiceRoute(Notice, "Expected { hiddenAt }: whole bytes free, or null.", keepNotice),
+      ),
+    );
+    yield* router.add(
+      "POST",
+      `${DISK_PATH}/auto-prepare`,
+      UpstreamDisk.withOperateAccess(
+        choiceRoute(AutoPrepare, "Expected { enabled }: boolean.", keepAutoPrepare),
       ),
     );
   }),

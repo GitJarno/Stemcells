@@ -56,6 +56,7 @@ export { ScreenScrollView } from "../../components/ui/ScreenScrollView";
 export { SettingsRow } from "../../features/settings/components/SettingsRow";
 export { SettingsScreen } from "../../features/settings/components/SettingsScreen";
 export { SettingsSection } from "../../features/settings/components/SettingsSection";
+export { SettingsSwitchRow } from "../../features/settings/components/SettingsSwitchRow";
 export { openSettings } from "../../features/settings/settings-navigation";
 export { ThreadSwipeable } from "../../features/home/thread-swipe-actions";
 export { withThreadDismissal } from "../../features/home/thread-dismissal";

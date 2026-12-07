@@ -27,6 +27,8 @@ export interface DiskReading {
     readonly warnBelow?: number;
     /** The free space the phone's disk notice was hidden at, while that stands. */
     readonly hiddenAt?: number;
+    /** Whether this machine auto-prepares a read-only cleanup Cell under `warnBelow`. */
+    readonly autoPrepare?: boolean;
   };
   readonly scanning: boolean;
   readonly counted: number;

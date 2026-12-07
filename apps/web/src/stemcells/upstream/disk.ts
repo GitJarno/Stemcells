@@ -66,6 +66,7 @@ export {
   SelectValue,
 } from "~/components/ui/select";
 export { Spinner } from "~/components/ui/spinner";
+export { Switch } from "~/components/ui/switch";
 export { toastManager } from "~/components/ui/toast";
 export { formatRelativeTimeLabel };
 

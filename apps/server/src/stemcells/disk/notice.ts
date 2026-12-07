@@ -4,6 +4,7 @@ import * as Schema from "effect/Schema";
 import * as Semaphore from "effect/Semaphore";
 
 import { hideKept } from "../../../../../stemcells/disk/notice.ts";
+import { autoPrepareFile, readAutoPrepare } from "./autoPrepare.ts";
 import { readWarnBelow, warnFile } from "./warn.ts";
 
 // The phone's disk notice, swiped away until the disk has news (`stemcells/disk/notice.ts`): the
@@ -69,7 +70,7 @@ export const keptHiddenAt = Effect.fn("DiskNotice.kept")(function* (
   return null;
 });
 
-/** What the person chose for the disk read now, in `stateDir`: how little warns, and the hide. */
+/** What the person chose for the disk read now, in `stateDir`: threshold, hide, and auto-prepare. */
 export const diskChoices = Effect.fn("DiskChoices.read")(function* (
   stateDir: string,
   free: number | undefined,
@@ -77,5 +78,6 @@ export const diskChoices = Effect.fn("DiskChoices.read")(function* (
   const warnBelow = yield* readWarnBelow(warnFile(stateDir));
   const hiddenAt =
     free === undefined ? null : yield* keptHiddenAt(noticeFile(stateDir), { free, warnBelow });
-  return { warnBelow, hiddenAt };
+  const autoPrepare = (yield* readAutoPrepare(autoPrepareFile(stateDir))).enabled;
+  return { warnBelow, hiddenAt, autoPrepare };
 });

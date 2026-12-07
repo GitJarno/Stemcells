@@ -1,5 +1,7 @@
 // Settings › Disk in a real browser: fleet summary across machines, local snapshots note,
 // expandable findings with Cell worktree statuses, and focused category cleanup.
+import "../upstream/appStyles";
+
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
@@ -9,6 +11,7 @@ import { DiskSettingsPanel } from "./DiskSettings";
 
 const state = vi.hoisted(() => ({
   opened: [] as string[],
+  posted: [] as Array<{ readonly pathname: string; readonly body: unknown }>,
 }));
 
 vi.mock("../upstream/disk", async (importOriginal) => {
@@ -45,7 +48,11 @@ vi.mock("../upstream/disk", async (importOriginal) => {
 });
 
 vi.mock("../upstream/machines", () => ({
-  callMachine: async (environmentId: string, pathname: string) => {
+  callMachine: async (environmentId: string, pathname: string, body?: unknown) => {
+    if (pathname.endsWith("/auto-prepare")) {
+      state.posted.push({ pathname, body });
+      return { ok: true, status: 200, body };
+    }
     if (pathname.endsWith("/drives")) {
       const drives =
         environmentId === "env-a"
@@ -163,6 +170,7 @@ vi.mock("../upstream/machines", () => ({
 describe("Settings › Disk", () => {
   it("shows fleet totals, snapshots, expandable findings, and focused review", async () => {
     state.opened = [];
+    state.posted = [];
     await using screen = await render(<DiskSettingsPanel />);
 
     await expect.element(screen.getByText("Across 2 machines · 3 drives")).toBeVisible();
@@ -183,6 +191,17 @@ describe("Settings › Disk", () => {
     await userEvent.click(reviewButtons.first());
     await vi.waitFor(() =>
       expect(state.opened[0]).toContain("Focus first on freeing space from Simulator runtimes"),
+    );
+
+    const autoSwitch = screen.getByRole("switch", { name: "Prepare cleanup automatically" });
+    await expect.element(autoSwitch).toBeVisible();
+    await expect.element(autoSwitch).not.toBeChecked();
+    await userEvent.click(autoSwitch);
+    await expect.element(autoSwitch).toBeChecked();
+    await vi.waitFor(() =>
+      expect(state.posted).toEqual([
+        { pathname: "/api/stemcells/disk/auto-prepare", body: { enabled: true } },
+      ]),
     );
   });
 });

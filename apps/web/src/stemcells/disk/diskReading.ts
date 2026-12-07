@@ -148,7 +148,7 @@ export async function setLookInside(
 /** Sets a choice about a machine's disk on its own server; false when it didn't take it. */
 export async function chooseOnMachine(
   environmentId: EnvironmentId,
-  path: "warn" | "notice",
+  path: "warn" | "notice" | "auto-prepare",
   body: object,
 ): Promise<boolean> {
   const answer = await callMachine(environmentId, `${DISK_PATH}/${path}`, body);

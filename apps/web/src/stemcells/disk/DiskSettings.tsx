@@ -15,6 +15,7 @@ import {
   SettingsRow,
   SettingsSection,
   Spinner,
+  Switch,
   toastManager,
   observeResize,
   useDiskMachines,
@@ -26,6 +27,7 @@ import {
 } from "../upstream/disk";
 import {
   CLEANUP_PROMISE,
+  DISK_AUTO_PREPARE,
   DISK_NOTICE,
   DISK_SNAPSHOTS,
   DISK_WARN,
@@ -128,6 +130,41 @@ function WarnRow(props: {
             ))}
           </SelectPopup>
         </Select>
+      }
+    />
+  );
+}
+
+/** Opt-in automatic cleanup Cell preparation when free space drops under `warnBelow`. */
+function AutoPrepareRow(props: {
+  readonly environmentId: EnvironmentId;
+  readonly enabled: boolean;
+  readonly onChosen: (enabled: boolean) => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const toggle = async (next: boolean) => {
+    setSaving(true);
+    props.onChosen(next);
+    const taken = await chooseOnMachine(props.environmentId, "auto-prepare", { enabled: next });
+    setSaving(false);
+    if (taken) return;
+    props.onChosen(props.enabled);
+    toastManager.add({ type: "error", title: DISK_AUTO_PREPARE.failed });
+  };
+  return (
+    <SettingsRow
+      title={<label htmlFor="disk-auto-prepare-switch">{DISK_AUTO_PREPARE.title}</label>}
+      description={DISK_AUTO_PREPARE.note}
+      control={
+        <Switch
+          id="disk-auto-prepare-switch"
+          checked={props.enabled}
+          disabled={saving}
+          aria-label={DISK_AUTO_PREPARE.title}
+          onCheckedChange={(next) => {
+            if (next !== props.enabled) void toggle(next);
+          }}
+        />
       }
     />
   );
@@ -519,6 +556,13 @@ export function DiskSettingsPanel() {
     known.warnBelow ??
     snapshot?.warnBelow ??
     SOON_BELOW;
+  const [autoPrepareChosen, setAutoPrepareChosen] = useState<{
+    readonly key: string;
+    readonly enabled: boolean;
+  } | null>(null);
+  const autoPrepare =
+    (autoPrepareChosen?.key === environmentId ? autoPrepareChosen.enabled : undefined) ??
+    reading?.volume.autoPrepare === true;
   const [shownAgain, setShownAgain] = useState<number | null>(null);
   const hiddenAt = reading?.volume.hiddenAt;
 
@@ -749,6 +793,11 @@ export function DiskSettingsPanel() {
             environmentId={environmentId}
             warnBelow={warnBelow}
             onChosen={(next) => setChosen({ key: environmentId, warnBelow: next })}
+          />
+          <AutoPrepareRow
+            environmentId={environmentId}
+            enabled={autoPrepare}
+            onChosen={(next) => setAutoPrepareChosen({ key: environmentId, enabled: next })}
           />
           {hiddenAt === undefined || hiddenAt === shownAgain ? null : (
             <NoticeRow environmentId={environmentId} onShown={() => setShownAgain(hiddenAt)} />

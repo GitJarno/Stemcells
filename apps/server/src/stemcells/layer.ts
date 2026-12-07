@@ -11,6 +11,7 @@ import * as AutonomyHttp from "./autonomy/http.ts";
 import * as CollectionHttp from "./collection/http.ts";
 import * as DevicesHttp from "./devices/http.ts";
 import * as DiskHttp from "./disk/http.ts";
+import * as DiskAutoPrepare from "./upstream/diskAutoPrepare.ts";
 import * as LedgerHttp from "./ledger/http.ts";
 import * as LimitResumeHttp from "./limitResume/http.ts";
 import * as Look from "./look/publish.ts";
@@ -50,6 +51,7 @@ export const layer = Layer.mergeAll(
   CollectionHttp.layer,
   DevicesHttp.layer,
   DiskHttp.layer,
+  DiskAutoPrepare.layer,
   LedgerHttp.layer,
   PresenceHttp.layer,
   PushHttp.layer,
