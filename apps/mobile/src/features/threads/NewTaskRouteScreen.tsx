@@ -138,6 +138,7 @@ function NewTaskHeader(props: {
 }) {
   const gt = useGT();
   const navigation = useNavigation();
+  const trailing = Stemcells.useProjectPickerTrailing();
   const goBack = () => {
     if (navigation.canGoBack()) navigation.goBack();
     else navigation.getParent()?.goBack();
@@ -149,6 +150,7 @@ function NewTaskHeader(props: {
         subtitle={props.subtitle ?? undefined}
         hideBottomBorder
         onBack={goBack}
+        trailing={trailing}
         actions={
           props.canAddProject
             ? [
@@ -369,6 +371,15 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
     });
   }, [incomingShare, isFocused, reservedDestinationProject, selectDetail]);
 
+  const projectPickerGrid = Stemcells.useProjectPickerGrid({
+    scopes: visibleScopes,
+    disabled: reservedDestinationProject !== null,
+    onSelectScope: (scope) =>
+      chooseProject(
+        getProjectScopeSelectionTarget(scope, selectedEnvironmentId, connectedEnvironmentIds),
+      ),
+  });
+
   return (
     <View collapsable={false} className="flex-1 bg-sheet">
       <NewTaskHeader
@@ -533,6 +544,8 @@ export function NewTaskRouteScreen({ route }: StaticScreenProps<NewTaskRoutePara
                 <T>Try a different project name or workspace path.</T>
               </Text>
             </View>
+          ) : projectPickerGrid !== null ? (
+            projectPickerGrid
           ) : (
             <View
               collapsable={false}

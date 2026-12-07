@@ -28,9 +28,28 @@ const WHITE = "#FFFFFF";
 export const ProjectMark = memo(function ProjectMark(props: {
   readonly project: MarkedProject;
   readonly size: number;
+  readonly fallbackProjects?: ReadonlyArray<MarkedProject>;
 }) {
-  const { project, size } = props;
+  const { project, size, fallbackProjects } = props;
   const look = useProjectMarkLook(project);
+  return (
+    <ProjectMarkFrame
+      look={look}
+      project={project}
+      size={size}
+      fallbackProjects={fallbackProjects}
+    />
+  );
+});
+
+/** Presentational squircle frame for callers that already resolved `look` (e.g. `ProjectGrid`). */
+export function ProjectMarkFrame(props: {
+  readonly look: ProjectMarkLook;
+  readonly project: MarkedProject;
+  readonly size: number;
+  readonly fallbackProjects?: ReadonlyArray<MarkedProject>;
+}) {
+  const { look, project, size, fallbackProjects } = props;
   const corner: ViewStyle = { borderRadius: size * MARK_CORNER, borderCurve: "continuous" };
   const fill = look.kind === "own" ? OWN_TILE : look.kind === "made" ? look.fill : null;
   return (
@@ -48,7 +67,7 @@ export const ProjectMark = memo(function ProjectMark(props: {
         fill === null ? null : { backgroundColor: fill },
       ]}
     >
-      <Face look={look} project={project} size={size} />
+      <Face look={look} project={project} size={size} fallbackProjects={fallbackProjects} />
       <View
         pointerEvents="none"
         className="border-foreground/20"
@@ -56,14 +75,15 @@ export const ProjectMark = memo(function ProjectMark(props: {
       />
     </View>
   );
-});
+}
 
 function Face(props: {
   readonly look: ProjectMarkLook;
   readonly project: MarkedProject;
   readonly size: number;
+  readonly fallbackProjects?: ReadonlyArray<MarkedProject>;
 }) {
-  const { look, project, size } = props;
+  const { look, project, size, fallbackProjects } = props;
   const glyph = size * MARK_GLYPH;
   switch (look.kind) {
     case "own":
@@ -100,6 +120,7 @@ function Face(props: {
           projectTitle={project.title}
           workspaceRoot={project.workspaceRoot}
           size={size}
+          fallbackProjects={fallbackProjects}
         />
       );
     case "plain":
