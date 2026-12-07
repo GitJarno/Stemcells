@@ -2,8 +2,8 @@ import { CLEANUP_ASK } from "../../../../../stemcells/words/disk.ts";
 import { Dialog, useOpenDiskCell } from "../upstream/disk";
 
 /**
- * Free space on a machine: a new Cell in its Disk project, the cleanup ask
- * waiting unsent (or a focused finding ask), over what the person is on (or in Settings' place).
+ * Free space on a machine: starts a new Cell in its Disk project with the cleanup ask
+ * (or a focused finding ask) sent immediately, over what the person is on (or in Settings' place).
  * Null when that machine can't start one now.
  */
 export function useFreeSpace(

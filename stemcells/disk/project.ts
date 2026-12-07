@@ -88,3 +88,37 @@ export async function openDiskProject<Id, Project>(
   if (drawn) await machine.setIcon(projectId, DISK_PROJECT.icon);
   return machine.arrived(projectId);
 }
+
+/** Provider snapshot shape needed to choose a ready model for a cleanup Cell. */
+export interface ReadyProviderCandidate {
+  readonly instanceId: string;
+  readonly ready: boolean;
+  readonly models: ReadonlyArray<{
+    readonly slug: string;
+    readonly isDefault?: boolean | undefined;
+  }>;
+}
+
+/**
+ * Picks the model a cleanup Cell starts on immediately: `preferred` when its
+ * provider is ready on this machine, else the first ready provider's default
+ * model. Returns `null` when no provider can start a Cell right now.
+ */
+export function pickReadyDiskModel<Selection extends { readonly instanceId: string }>(
+  providers: ReadonlyArray<ReadyProviderCandidate>,
+  preferred: Selection | null,
+  makeSelection: (instanceId: string, slug: string) => Selection,
+): Selection | null {
+  const ready = providers.filter((provider) => provider.ready);
+  if (
+    preferred !== null &&
+    ready.some((provider) => provider.instanceId === preferred.instanceId)
+  ) {
+    return preferred;
+  }
+  const fallback = ready.find((provider) => provider.models.length > 0);
+  const slug = (fallback?.models.find((model) => model.isDefault) ?? fallback?.models[0])?.slug;
+  return fallback === undefined || slug === undefined
+    ? null
+    : makeSelection(fallback.instanceId, slug);
+}

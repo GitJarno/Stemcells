@@ -1,13 +1,21 @@
 // What Settings › Disk takes from upstream: its settings layout and
 // controls, a request to the primary environment as upstream authenticates
 // one, the connected environments and each one's host resources, and its
-// project commands, to open a Cell in a machine's Disk project with a draft.
+// project and thread commands, to start a cleanup Cell in a machine's Disk project.
 
 import { RegistryContext, useAtomValue } from "@effect/atom-react";
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { canCreateProjectInEnvironment } from "@t3tools/client-runtime/operations/projects";
 import { findProjectByPath } from "@t3tools/client-runtime/state/projects";
-import type { EnvironmentId } from "@t3tools/contracts";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  DEFAULT_SERVER_SETTINGS,
+  type EnvironmentId,
+  isProviderAvailable,
+  type ProviderInstanceId,
+} from "@t3tools/contracts";
+import { createModelSelection } from "@t3tools/shared/model";
+import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import { useContext, useEffect } from "react";
@@ -17,17 +25,23 @@ import { resolvePrimaryEnvironmentHttpUrl } from "~/environments/primary";
 import { readDesktopPrimaryBearerToken } from "~/environments/primary/desktopAuth";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { newProjectId } from "~/lib/utils";
-import { readProjects, waitForProject } from "~/state/entities";
+import { appAtomRegistry } from "~/rpc/atomRegistry";
+import { readProjects, waitForProject, waitForThreadShell } from "~/state/entities";
 import {
   useConnectedEnvironmentIds,
   useEnvironments,
   usePrimaryEnvironmentId,
 } from "~/state/environments";
+import { environmentPresentations } from "~/state/presentation";
 import { projectEnvironment } from "~/state/projects";
-import { serverEnvironment } from "~/state/server";
+import { environmentServerConfigsAtom, serverEnvironment } from "~/state/server";
 import { useAtomCommand } from "~/state/use-atom-command";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
-import { openDiskProject } from "../../../../../stemcells/disk/project.ts";
+import { openDiskProject, pickReadyDiskModel } from "../../../../../stemcells/disk/project.ts";
+import { isAskisInstance } from "../aski/setup";
+import { startingModel } from "./draftWords";
+import { useStartCells } from "./launch";
+import { threadRefOf, useNavigateToCell } from "./routes";
 
 export type { EnvironmentId };
 export { usePrimaryEnvironmentId };
@@ -89,9 +103,9 @@ export async function sendToPrimary(
 }
 
 /**
- * Opens a new Cell in `environmentId`'s Disk project, made there when the machine has none, with
- * `text` waiting in its composer, unsent. Null when that machine can't make a project now: not
- * connected, or a server without a folder for new projects.
+ * Starts a new Cell in `environmentId`'s Disk project (made there when the machine has none)
+ * with `text` sent immediately, then opens it. Falls back to an unsent draft only when no
+ * provider is ready on that machine yet. Null when the machine can't make a project now.
  */
 export function useOpenDiskCell(
   environmentId: EnvironmentId | null,
@@ -101,6 +115,8 @@ export function useOpenDiskCell(
   const writeFile = useAtomCommand(projectEnvironment.writeFile, { reportFailure: false });
   const updateProject = useAtomCommand(projectEnvironment.update, { reportFailure: false });
   const handleNewThread = useNewThreadHandler();
+  const startCells = useStartCells();
+  const navigateToCell = useNavigateToCell();
   const environment = environments.find((entry) => entry.environmentId === environmentId);
   const projectsRoot = canCreateProjectInEnvironment(environment?.connection.phase)
     ? environment?.serverConfig?.newProjectsRoot
@@ -128,9 +144,60 @@ export function useOpenDiskCell(
         waitForProject(scopeProjectRef(environmentId, projectId)).catch(() => null),
     });
     if (project === null) return false;
-    const opened = await handleNewThread(scopeProjectRef(project.environmentId, project.id)).catch(
-      () => null,
+    const projectRef = scopeProjectRef(project.environmentId, project.id);
+    const providers = (
+      appAtomRegistry
+        .get(environmentPresentations.providersByEnvironmentAtom)
+        .get(project.environmentId) ?? []
+    ).map((provider) => ({
+      instanceId: provider.instanceId,
+      ready:
+        provider.enabled &&
+        isProviderAvailable(provider) &&
+        provider.status === "ready" &&
+        provider.auth.status !== "unauthenticated" &&
+        !isAskisInstance(provider.instanceId),
+      models: provider.models,
+    }));
+    const selection = pickReadyDiskModel(providers, startingModel(projectRef), (instanceId, slug) =>
+      createModelSelection(instanceId as ProviderInstanceId, slug),
     );
+    if (selection !== null) {
+      const settings = appAtomRegistry
+        .get(environmentServerConfigsAtom)
+        .get(project.environmentId)?.settings;
+      const runtimeMode = settings
+        ? resolveProjectSettings(settings, project.id, project).settings.defaultRuntimeMode
+        : DEFAULT_SERVER_SETTINGS.defaultRuntimeMode;
+      const started = await startCells(
+        {
+          environmentId: project.environmentId,
+          projectId: project.id,
+          runtimeMode,
+          interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+          pick: selection,
+          current: selection,
+          branch: null,
+          worktree: false,
+          startFromOrigin: false,
+        },
+        [
+          {
+            projectKey: `${project.environmentId}:${project.id}`,
+            model: null,
+            text,
+            selection,
+          },
+        ],
+        null,
+      );
+      const first = started[0];
+      if (first === undefined || !first.ok) return false;
+      await waitForThreadShell(threadRefOf(first.cell));
+      navigateToCell(first.cell);
+      return true;
+    }
+    const opened = await handleNewThread(projectRef).catch(() => null);
     if (opened === null) return false;
     useComposerDraftStore.getState().setPrompt(opened.draftId, text);
     return true;

@@ -5,7 +5,9 @@ import {
   DISK_PROJECT_ICON,
   diskProjectFolder,
   openDiskProject,
+  pickReadyDiskModel,
   type DiskProjectMachine,
+  type ReadyProviderCandidate,
 } from "./project.ts";
 
 interface Project {
@@ -82,5 +84,66 @@ describe("the Disk project", () => {
       "C:\\Users\\cells\\.stemcells\\projects\\disk",
     );
     expect(diskProjectFolder("\\\\host\\share\\projects")).toBe("\\\\host\\share\\projects\\disk");
+  });
+});
+
+describe("pickReadyDiskModel", () => {
+  const make = (instanceId: string, model: string) => ({ instanceId, model });
+  const provider = (
+    instanceId: string,
+    ready: boolean,
+    models: ReadonlyArray<{ readonly slug: string; readonly isDefault?: boolean }>,
+  ): ReadyProviderCandidate => ({ instanceId, ready, models });
+
+  it("keeps the preferred model when its provider is ready", () => {
+    const preferred = {
+      instanceId: "codex",
+      model: "gpt-5.4",
+      options: [{ id: "effort", value: "high" }],
+    };
+    expect(
+      pickReadyDiskModel(
+        [
+          provider("claude", true, [{ slug: "claude-sonnet", isDefault: true }]),
+          provider("codex", true, [{ slug: "gpt-5.3", isDefault: true }]),
+        ],
+        preferred,
+        make,
+      ),
+    ).toBe(preferred);
+  });
+
+  it("falls back to the first ready provider's default model when preferred is unavailable or absent", () => {
+    expect(
+      pickReadyDiskModel(
+        [
+          provider("codex", false, [{ slug: "gpt-5.4", isDefault: true }]),
+          provider("claude", true, [
+            { slug: "claude-haiku" },
+            { slug: "claude-sonnet", isDefault: true },
+          ]),
+        ],
+        make("codex", "gpt-5.4"),
+        make,
+      ),
+    ).toEqual({ instanceId: "claude", model: "claude-sonnet" });
+
+    expect(pickReadyDiskModel([provider("cursor", true, [{ slug: "auto" }])], null, make)).toEqual({
+      instanceId: "cursor",
+      model: "auto",
+    });
+  });
+
+  it("returns null when no provider is ready with a model", () => {
+    expect(
+      pickReadyDiskModel(
+        [
+          provider("codex", false, [{ slug: "gpt-5.4", isDefault: true }]),
+          provider("empty", true, []),
+        ],
+        make("codex", "gpt-5.4"),
+        make,
+      ),
+    ).toBeNull();
   });
 });

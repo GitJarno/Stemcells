@@ -1,11 +1,25 @@
 import { StackActions, useNavigation } from "@react-navigation/native";
-import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { canCreateProjectInEnvironment } from "@t3tools/client-runtime/operations/projects";
 import { findProjectByPath } from "@t3tools/client-runtime/state/projects";
-import { ProjectId, resolveEnvironmentMachineKind, type EnvironmentId } from "@t3tools/contracts";
+import {
+  DEFAULT_PROVIDER_INTERACTION_MODE,
+  isProviderAvailable,
+  ProjectId,
+  ProviderInstanceId,
+  resolveEnvironmentMachineKind,
+  ThreadId,
+  type EnvironmentId,
+} from "@t3tools/contracts";
+import { createModelSelection } from "@t3tools/shared/model";
 
 import { ENVIRONMENT_MACHINE_SYMBOLS } from "../../components/EnvironmentMachineSymbol";
 import { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
+import { waitForThreadShell } from "../../features/threads/threadForkNavigation";
+import {
+  submittedThreadParams,
+  type NewTaskDraftRouteParams,
+} from "../../features/threads/thread-route-state";
 import { uuidv4 } from "../../lib/uuid";
 import { appAtomRegistry } from "../../state/atom-registry";
 import { useServerConfigs, waitForProject } from "../../state/entities";
@@ -21,9 +35,11 @@ import {
   useSavedRemoteConnection,
 } from "../../state/use-remote-environment-registry";
 import { useWorkspaceEnvironments } from "../../state/workspace";
-import type { NewTaskDraftRouteParams } from "../../features/threads/thread-route-state";
-import { openDiskProject } from "../../../../../stemcells/disk/project.ts";
+import { openDiskProject, pickReadyDiskModel } from "../../../../../stemcells/disk/project.ts";
+import { isAskisInstance } from "./cellInstance";
 import { type MachineConnection, machineConnectionOf } from "./machines";
+import { buildProjectThreadStartTurnInput } from "./planLaunch";
+import { newCellDefaults, readMachine, startCell } from "./plans";
 
 // Settings › Disk, the home's disk plate and a Cell the full disk stopped read each machine's
 // free space from its server and open a new Cell in that machine's Disk project; the phone
@@ -84,9 +100,9 @@ export function useDiskTheme() {
 }
 
 /**
- * Opens a new Cell in `environmentId`'s Disk project, made there when the machine has none, with
- * `text` waiting in the composer, unsent. Null when that machine can't make a project now (not
- * connected, or a server without a folder for new projects); false when it couldn't open one.
+ * Starts a new Cell in `environmentId`'s Disk project (made there when the machine has none)
+ * with `text` sent immediately, then opens it. Falls back to an unsent draft only when no
+ * provider is ready on that machine yet. Null when the machine can't make a project now.
  */
 export function useOpenDiskCell(
   environmentIdText: string,
@@ -108,11 +124,6 @@ export function useOpenDiskCell(
     : undefined;
   if (projectsRoot === undefined) return null;
   return async (text) => {
-    try {
-      await waitForComposerDraftsLoaded();
-    } catch {
-      return false;
-    }
     const project = await openDiskProject(projectsRoot, {
       projectIn: (folder) =>
         findProjectByPath(
@@ -135,16 +146,69 @@ export function useOpenDiskCell(
       arrived: (projectId) => waitForProject(scopeProjectRef(environmentId, projectId)),
     });
     if (project === null) return false;
+    // On the root stack: opened over the Settings sheet, the Cell takes
+    // the sheet's place; from a chat or the home, it goes over them.
+    let root = navigation;
+    for (let parent = root.getParent(); parent; parent = root.getParent()) root = parent;
+
+    const defaults = newCellDefaults(environmentIdText, String(project.id));
+    const providers = (readMachine(environmentIdText).config?.providers ?? []).map((provider) => ({
+      instanceId: provider.instanceId,
+      ready:
+        provider.enabled &&
+        isProviderAvailable(provider) &&
+        provider.status === "ready" &&
+        provider.auth.status !== "unauthenticated" &&
+        !isAskisInstance(provider.instanceId),
+      models: provider.models,
+    }));
+    const selection = pickReadyDiskModel(providers, defaults.model, (instanceId, slug) =>
+      createModelSelection(ProviderInstanceId.make(instanceId), slug),
+    );
+    if (selection !== null) {
+      const threadId = ThreadId.make(uuidv4());
+      const createdAt = new Date().toISOString();
+      const input = buildProjectThreadStartTurnInput({
+        projectId: project.id,
+        projectCwd: project.workspaceRoot,
+        threadId,
+        commandId: uuidv4(),
+        messageId: uuidv4(),
+        createdAt,
+        text,
+        titleText: text,
+        uploadedAttachments: [],
+        modelSelection: selection,
+        runtimeMode: defaults.runtimeMode,
+        interactionMode: DEFAULT_PROVIDER_INTERACTION_MODE,
+        workspaceMode: "local",
+        branch: null,
+        worktreePath: null,
+        startFromOrigin: false,
+        worktreeBranchName: "",
+      });
+      const started = await startCell(environmentIdText, input);
+      if (!started.ok) return false;
+      await waitForThreadShell(scopeThreadRef(project.environmentId, threadId));
+      const params = submittedThreadParams(String(project.environmentId), String(threadId));
+      root.dispatch(
+        how === "replace"
+          ? StackActions.replace("Thread", params)
+          : StackActions.push("Thread", params),
+      );
+      return true;
+    }
+
+    try {
+      await waitForComposerDraftsLoaded();
+    } catch {
+      return false;
+    }
     const draftId = createNewTaskDraft({
       environmentId: project.environmentId,
       projectId: project.id,
     });
     setComposerDraftText(draftId, text);
-    // On the root stack: opened over the Settings sheet, the Cell it
-    // becomes on sending would show inside that sheet, so it takes the
-    // sheet's place; from a chat or the home, it goes over them.
-    let root = navigation;
-    for (let parent = root.getParent(); parent; parent = root.getParent()) root = parent;
     // A draft is the root's Thread route, as upstream opens one.
     const draft = {
       environmentId: String(project.environmentId),
