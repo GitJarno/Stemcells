@@ -14,7 +14,8 @@ import { useWorkspaceTabs } from "../../features/layout/workspace/WorkspaceTabsC
 import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSelectWorkspaceDetail";
 import { useThreadRowLayout } from "../../features/threads/thread-row-layout";
 import { isDuoDevice } from "../../lib/device-type";
-import { useDeviceType } from "../../native/native-layout-metrics";
+import { nativeSidebarColumnWidth } from "../../lib/layout";
+import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { isDefaultRowLayout } from "./rowLayout";
@@ -67,6 +68,17 @@ export function useHomeSidebar() {
  * for this drew again whenever the person chose a Cell.
  */
 export const HomeSidebarKnown = createContext<boolean | null>(null);
+
+/** The width of the home header's bar: its sidebar column when split, else the window. */
+export function useHomeHeaderWidth(): number {
+  const sidebar = useHomeSidebar();
+  const column = useNativeColumnLayoutMetrics();
+  const { layout } = useAdaptiveWorkspaceLayout();
+  const { width: windowWidth } = useWindowDimensions();
+  if (column !== null && column.width > 0) return column.width;
+  if (sidebar) return nativeSidebarColumnWidth(layout);
+  return windowWidth;
+}
 
 /** The phone the home stands upright on as a page, the folded Duo too, or null: a sidebar, an iPad, a phone on its side. */
 export function useUprightPhone(): "phone" | "duo-folded" | null {

@@ -1,11 +1,20 @@
-// The status capsule in the home's header: Project, a menu that stays open while you tick any
-// number (`picks.ts`), then Machines and every active Plan disc, each opening its sheet. Once
-// plans overflow the capsule's max width, the pill scrolls horizontally with subtle detent
-// haptics. T3's workspace toolbar hands its trailing items here (`WorkspaceToolbar.tsx`).
+// The status capsule in the home's header: Project (`picks.ts`), Machines, and active Plan discs.
+// When plans overflow, it scrolls horizontally on the UI thread with selection haptics and bleeds
+// only into the glass's right edge. T3's workspace toolbar hands its trailing items here.
 
 import * as Haptics from "expo-haptics";
-import { type ReactElement, useRef } from "react";
-import { ScrollView, useWindowDimensions, View } from "react-native";
+import { type ReactElement, useEffect, useState } from "react";
+import { View } from "react-native";
+import { Gesture, GestureDetector, GestureHandlerRootView } from "react-native-gesture-handler";
+import Animated, {
+  cancelAnimation,
+  runOnJS,
+  useAnimatedReaction,
+  useAnimatedStyle,
+  useSharedValue,
+  withDecay,
+  withSpring,
+} from "react-native-reanimated";
 
 import { activePlans } from "../limits/kit";
 import { PlanDisc } from "../limits/PlanRing";
@@ -19,13 +28,22 @@ import {
   Menu,
   SymbolView,
   Toolbar,
+  useHomeHeaderWidth,
   useHomeListOptions,
-  useHomeSidebar,
   useProjects,
   useUprightPhone,
 } from "../upstream/home";
 import { inEffect, toggled } from "./picks";
-import { PILL_GAP, PILL_PLAN, pillLayout, pillMaxWidth, pillTickIndex } from "./pill";
+import {
+  PILL_END_PADDING,
+  PILL_GAP,
+  PILL_PLAN,
+  PILL_RIGHT_BLEED,
+  PILL_STEP,
+  pillLayout,
+  pillMaxWidth,
+  pillTickIndex,
+} from "./pill";
 import { holdSkyAnchor, movedSkyAnchor } from "./skyAnchor";
 import { setPicks, usePicks } from "./usePicks";
 
@@ -37,30 +55,144 @@ const ALL = "all";
  */
 const BEFORE_SEARCH = -8;
 
+const SNAP_SPRING = { damping: 24, stiffness: 320, mass: 0.7 } as const;
+
+const fireSelectionTick = () => {
+  void Haptics.selectionAsync();
+};
+
+/**
+ * UI-thread horizontal scroller inside the glass pill: avoids UIScrollView inside UINavigationBar
+ * (which asserts in RNScreens' ScrollViewMarker), bleeds only into the pill's curved right edge,
+ * and fires selection haptics across drag and momentum glide.
+ */
+function ScrollableFaces(props: {
+  readonly width: number;
+  readonly contentWidth: number;
+  readonly maxScroll: number;
+  readonly rightBleed: number;
+  readonly endPadding: number;
+  readonly marginRight: number;
+  readonly children: ReactElement;
+}) {
+  const offset = useSharedValue(0);
+  const startOffset = useSharedValue(0);
+  const limit = useSharedValue(props.maxScroll);
+  const interacting = useSharedValue(false);
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keeps the UI-thread scroll limit aligned with live plan counts and column resizes
+  useEffect(() => {
+    limit.set(props.maxScroll);
+    if (offset.get() > props.maxScroll) offset.set(props.maxScroll);
+  }, [limit, offset, props.maxScroll]);
+
+  useAnimatedReaction(
+    () => pillTickIndex(offset.get(), limit.get(), PILL_STEP),
+    (tick, previous) => {
+      if (previous === null || tick === previous) return;
+      if (interacting.get()) runOnJS(fireSelectionTick)();
+    },
+  );
+
+  const [pan] = useState(() =>
+    Gesture.Pan()
+      .activeOffsetX([-5, 5])
+      .failOffsetY([-14, 14])
+      .onStart(() => {
+        cancelAnimation(offset);
+        startOffset.set(offset.get());
+        interacting.set(true);
+      })
+      .onUpdate((event) => {
+        const max = limit.get();
+        const raw = startOffset.get() - event.translationX;
+        const next = raw < 0 ? raw * 0.28 : raw > max ? max + (raw - max) * 0.28 : raw;
+        offset.set(next);
+      })
+      .onEnd((event) => {
+        const max = limit.get();
+        const current = offset.get();
+        if (current < 0 || current > max) {
+          offset.set(
+            withSpring(current < 0 ? 0 : max, SNAP_SPRING, () => {
+              interacting.set(false);
+            }),
+          );
+          return;
+        }
+        offset.set(
+          withDecay(
+            {
+              velocity: -event.velocityX,
+              clamp: [0, max],
+              deceleration: 0.994,
+              rubberBandEffect: true,
+              rubberBandFactor: 0.55,
+            },
+            () => {
+              interacting.set(false);
+            },
+          ),
+        );
+      }),
+  );
+
+  const trackStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: -offset.get() }],
+  }));
+
+  return (
+    <GestureHandlerRootView
+      style={{
+        height: 36,
+        width: props.width,
+        overflow: "hidden",
+        marginRight: props.marginRight,
+        borderTopRightRadius: props.rightBleed > 0 ? 18 : 0,
+        borderBottomRightRadius: props.rightBleed > 0 ? 18 : 0,
+      }}
+    >
+      <GestureDetector gesture={pan}>
+        <Animated.View
+          className="h-9 flex-row items-center"
+          style={[
+            {
+              gap: PILL_GAP,
+              paddingRight: props.endPadding,
+              width: props.contentWidth + props.endPadding,
+            },
+            trackStyle,
+          ]}
+        >
+          {props.children}
+        </Animated.View>
+      </GestureDetector>
+    </GestureHandlerRootView>
+  );
+}
+
 /**
  * The capsule's own component, so live limit updates redraw inside the glass without rebuilding
- * UIKit's native toolbar item. Caps width and enables horizontal scroll + minimal detent haptics
- * once plans exceed the bar's room.
+ * UIKit's native toolbar item. Caps width from the header bar so the wordmark stays clear, bleeds
+ * overflowing discs into the right edge of the glass (never the left), and ticks with subtle
+ * haptics as you scroll.
  */
 function StatusCapsule(props: {
   readonly folder: ReactElement;
   readonly hasBattery: boolean;
   readonly hasLimits: boolean;
-  readonly sidebar: boolean;
+  readonly barWidth: number;
   readonly searchFollows: boolean;
 }) {
-  const { width: windowWidth } = useWindowDimensions();
   const now = useNowMinuteMs();
   const { plans, ring } = usePlans(now, null);
   const shown = props.hasLimits ? activePlans(plans, ring) : [];
-  const maxWidth = pillMaxWidth(windowWidth, props.sidebar, props.searchFollows);
+  const maxWidth = pillMaxWidth(props.barWidth, props.searchFollows);
   const layout = pillLayout({
     hasBattery: props.hasBattery,
     planCount: shown.length,
     maxWidth,
   });
-  const activeDrag = useRef(false);
-  const lastTick = useRef(0);
 
   const faces = (
     <>
@@ -83,45 +215,29 @@ function StatusCapsule(props: {
     );
   }
 
+  // Only the right edge bleeds toward the glass pill's inner curve (or toward the trailing search
+  // button on an upright phone); the left edge keeps its crisp inset beside the folder icon.
+  const rightBleed = props.searchFollows ? 0 : PILL_RIGHT_BLEED;
+  const endPadding = rightBleed > 0 ? PILL_END_PADDING : 0;
+
   return (
-    <View
-      className="h-9 overflow-hidden"
-      style={{ width: layout.width, marginRight: props.searchFollows ? BEFORE_SEARCH : 0 }}
+    <ScrollableFaces
+      width={layout.width}
+      contentWidth={layout.contentWidth}
+      maxScroll={layout.maxScroll + endPadding}
+      rightBleed={rightBleed}
+      endPadding={endPadding}
+      marginRight={props.searchFollows ? BEFORE_SEARCH : -rightBleed}
     >
-      <ScrollView
-        horizontal
-        bounces
-        decelerationRate="fast"
-        showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={16}
-        onScrollBeginDrag={() => {
-          activeDrag.current = true;
-        }}
-        onMomentumScrollEnd={() => {
-          activeDrag.current = false;
-        }}
-        onScrollEndDrag={(event) => {
-          const vx = event.nativeEvent.velocity?.x ?? 0;
-          if (Math.abs(vx) < 0.05) activeDrag.current = false;
-        }}
-        onScroll={(event) => {
-          const tick = pillTickIndex(event.nativeEvent.contentOffset.x, layout.itemCount);
-          if (tick === lastTick.current) return;
-          lastTick.current = tick;
-          if (activeDrag.current) void Haptics.selectionAsync();
-        }}
-        contentContainerStyle={{ flexDirection: "row", alignItems: "center", gap: PILL_GAP }}
-      >
-        {faces}
-      </ScrollView>
-    </View>
+      {faces}
+    </ScrollableFaces>
   );
 }
 
 export function useHomeScopeItems(): ReactElement[] {
   // The discs stay when a chat stands beside the home: the capsule is the fleet's.
   const hasLimits = useHasLimits();
-  const sidebar = useHomeSidebar();
+  const barWidth = useHomeHeaderWidth();
   const searchFollows = useUprightPhone() === "phone";
   const projects = useProjects();
   const machines = useKnownMachines();
@@ -206,7 +322,7 @@ export function useHomeScopeItems(): ReactElement[] {
         folder={folder}
         hasBattery={machines.length > 0}
         hasLimits={hasLimits}
-        sidebar={sidebar}
+        barWidth={barWidth}
         searchFollows={searchFollows}
       />
     </Toolbar.Custom>,
