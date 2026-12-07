@@ -1,12 +1,14 @@
+import { useId } from "react";
+
 import { type DiskPressure, FOOT_TONE } from "../disk/pressure";
-import { batteryFaceLook } from "./face";
+import { batteryFaceLook, CELL_BODY } from "./face";
 import type { MachineBattery } from "./marks";
 
 /**
- * The Machines face: a battery, 30 by 15 and a nub, its number inside over the level's colour
- * at half strength; a bolt while it charges; an empty outline and a dimmed figure once its
- * machine went quiet. With no battery anywhere, a plain machine. A dot on its corner while a
- * drive runs low, in the disk's tone.
+ * The Machines face: an upright power cell (28×32 viewBox) whose height matches the plan disc
+ * beside it. Liquid rises from the bottom with a crisp meniscus, the charging bolt sits neatly
+ * under the figure so 3 digits never crowd, a quiet machine shows an empty dimmed outline, and a
+ * dot on its corner marks a low drive.
  */
 export function BatteryFace(props: {
   battery: MachineBattery | null;
@@ -14,61 +16,105 @@ export function BatteryFace(props: {
   appearance: "light" | "dark";
 }) {
   const { battery, appearance } = props;
+  const clipId = useId();
   const look = battery === null ? null : batteryFaceLook(battery, appearance);
   const quiet = look?.quiet === true;
   const charging = look?.bolt === true;
-  const outline = quiet ? 0.3 : 0.55;
-  // Three digits leave the bolt no room at the number's size.
-  const tight = charging && battery !== null && battery.percent >= 100;
+  const dark = appearance === "dark";
+  const rimStroke = look?.rimColour ?? "currentColor";
+  const rimOpacity = look?.rimColour !== null ? 0.92 : quiet ? 0.28 : dark ? 0.34 : 0.26;
+  const wellOpacity = dark ? 0.08 : 0.06;
+  const fillBottom = CELL_BODY.y + CELL_BODY.height;
+  const fillY = look?.fill == null ? fillBottom : fillBottom - look.fill;
   return (
-    <svg data-stemcells-battery="" viewBox="0 0 33 16" aria-hidden>
+    <svg data-stemcells-battery="" viewBox="0 0 28 32" aria-hidden>
       {battery === null || look === null ? (
-        <g fill="none" stroke="currentColor" strokeWidth="1.3" opacity="0.75">
-          <rect x="8.65" y="1.65" width="14.7" height="9.7" rx="2.4" />
-          <path d="M12.5 14.35h7" strokeLinecap="round" />
+        <g fill="none" stroke="currentColor" strokeWidth="1.35" opacity="0.75">
+          <rect x="6" y="8.5" width="16" height="11" rx="2.5" />
+          <path d="M10.5 23.2h7" strokeLinecap="round" />
         </g>
       ) : (
         <>
+          <defs>
+            <clipPath id={clipId}>
+              <rect
+                x={CELL_BODY.x}
+                y={CELL_BODY.y}
+                width={CELL_BODY.width}
+                height={CELL_BODY.height}
+                rx={CELL_BODY.rx}
+              />
+            </clipPath>
+          </defs>
           <rect
-            x="0.65"
-            y="1.15"
-            width="28.7"
-            height="13.7"
-            rx="4.2"
-            fill="none"
-            stroke="currentColor"
-            strokeOpacity={outline}
-            strokeWidth="1.3"
+            x="9.8"
+            y="1.8"
+            width="8.4"
+            height="2.2"
+            rx="1.1"
+            fill={rimStroke}
+            opacity={rimOpacity}
           />
-          <path
-            d="M31 5.6v4.8c.9-.3 1.5-1.2 1.5-2.4s-.6-2.1-1.5-2.4z"
+          <rect
+            x={CELL_BODY.x}
+            y={CELL_BODY.y}
+            width={CELL_BODY.width}
+            height={CELL_BODY.height}
+            rx={CELL_BODY.rx}
             fill="currentColor"
-            opacity={outline}
+            opacity={wellOpacity}
           />
           {look.fill === null ? null : (
-            <rect
-              x="2"
-              y="2.5"
-              width={look.fill}
-              height="11"
-              rx="2.6"
-              fill={look.fillColour ?? "currentColor"}
-              opacity={look.fillOpacity}
-            />
+            <g clipPath={`url(#${clipId})`}>
+              <rect
+                x={CELL_BODY.x}
+                y={fillY}
+                width={CELL_BODY.width}
+                height={look.fill + 1}
+                fill={look.fillColour ?? "currentColor"}
+                opacity={look.fillOpacity}
+              />
+              {look.meniscus ? (
+                <line
+                  x1={CELL_BODY.x}
+                  y1={fillY}
+                  x2={CELL_BODY.x + CELL_BODY.width}
+                  y2={fillY}
+                  stroke={look.fillColour ?? "currentColor"}
+                  strokeWidth="1.2"
+                />
+              ) : null}
+            </g>
           )}
+          <rect
+            x={CELL_BODY.x}
+            y={CELL_BODY.y}
+            width={CELL_BODY.width}
+            height={CELL_BODY.height}
+            rx={CELL_BODY.rx}
+            fill="none"
+            stroke={rimStroke}
+            strokeOpacity={rimOpacity}
+            strokeWidth="1.2"
+          />
           <text
-            x={tight ? 10.7 : charging ? 12.2 : 15}
-            y={tight ? 11.1 : 11.4}
+            x="14"
+            y={charging ? 15.1 : 17.6}
             textAnchor="middle"
-            fontSize={tight ? 8.8 : 9.8}
+            dominantBaseline="central"
+            fontSize={battery.percent >= 100 ? 8.8 : 9.6}
             fontWeight="700"
+            letterSpacing="-0.04em"
             fill={look.numberColour ?? "currentColor"}
             opacity={quiet ? 0.45 : 1}
           >
             {battery.percent}
           </text>
           {charging ? (
-            <path d="M22.9 3.2 19.7 8h2.1l-.9 3.7L24.1 7H22z" fill="currentColor" />
+            <path
+              d="M14.9 20.5 12.4 24.0h1.5l-.6 2.8 2.5-3.5h-1.5z"
+              fill={look.fillColour ?? "currentColor"}
+            />
           ) : null}
         </>
       )}
@@ -76,9 +122,9 @@ export function BatteryFace(props: {
         <circle
           data-stemcells-battery-pip=""
           className={FOOT_TONE[props.drive]}
-          cx="30.5"
-          cy="1.5"
-          r="3.2"
+          cx="24.2"
+          cy="5.6"
+          r="3"
           fill="currentColor"
         />
       )}

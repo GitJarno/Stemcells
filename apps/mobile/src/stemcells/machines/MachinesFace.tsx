@@ -53,7 +53,7 @@ export function MachinesFace() {
       accessibilityRole="button"
       accessibilityLabel={low === null ? says : `${says}. ${DRIVE_LOW}`}
       accessibilityHint={MACHINES_HINT}
-      className="size-9 items-center justify-center"
+      className="h-9 w-8 items-center justify-center"
     >
       {lead !== null ? (
         <BatteryFace battery={lead} dot={dot} picked={narrowed.length > 0} />

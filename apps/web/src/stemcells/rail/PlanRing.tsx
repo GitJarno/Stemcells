@@ -2,9 +2,15 @@ import { useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 
 import { ThisCell } from "../compaction/ThisCell";
-import { inkOf, PaceNotch, PlanCard } from "../limits/PlanBoard";
+import { DialSvg, inkOf, PlanCard } from "../limits/PlanBoard";
 import { newCellsOn } from "../limits/newCells";
-import { bindingOf, modelBindingOf, type PlanReading, ringFigure } from "../limits/plans";
+import {
+  activePlans,
+  bindingOf,
+  modelBindingOf,
+  type PlanReading,
+  ringFigure,
+} from "../limits/plans";
 import { planOfInstance, usePlans } from "../limits/usePlans";
 import type { CellRef } from "../tabs/layout";
 import {
@@ -25,22 +31,39 @@ import { useMinute } from "./clock";
 import { CARD_PLACE, type CardPlace } from "./RailParts";
 import "./rail.css";
 
-const RADIUS = 11.5;
-const CIRCLE = 2 * Math.PI * RADIUS;
-/** A model's own window, inside the plan's. */
-const MODEL_RADIUS = 8.6;
-const MODEL_CIRCLE = 2 * Math.PI * MODEL_RADIUS;
-
 /**
- * The plan you're on, as a ring: filled to what its binding window (the one that stops it first)
- * has used, amber when the pace runs it out before the reset, red once out, a notch at an even
- * pace; the percent inside, or once out how long until it frees. An arc inside, with no number,
- * is a model's own limit. A click opens every plan.
+ * The plan you're on, as a Swiss Precision Disc: borderless recessed band sweeping clockwise,
+ * a negative-space pace cut with amber overspend once past even pace, red once out, the percent
+ * (or wait) inside, and a machined inner lane for a model's own limit. A click opens every plan.
  */
 export function PlanRing(props: { on: boolean; place: Exclude<CardPlace, "pane"> }) {
   const now = useMinute();
   const { ring } = usePlans(useLimitPresentations(), now);
   return <Ring ring={ring} now={now} on={props.on} place={props.place} />;
+}
+
+/**
+ * Every active plan in the column head's scrollable capsule. Clicking any disc opens the plan
+ * board focused on that plan.
+ */
+export function PlanRings(props: { on: boolean; place: Exclude<CardPlace, "pane"> }) {
+  const now = useMinute();
+  const { plans, ring } = usePlans(useLimitPresentations(), now);
+  const shown = activePlans(plans, ring);
+  if (shown.length === 0) return null;
+  return (
+    <>
+      {shown.map((plan) => (
+        <Ring
+          key={plan.account.key}
+          ring={plan}
+          now={now}
+          on={props.on && plan === ring}
+          place={props.place}
+        />
+      ))}
+    </>
+  );
 }
 
 /**
@@ -71,7 +94,6 @@ function Ring(props: {
   const driver = String(ring.account.driver);
   const used = ring.tone === "out" ? 100 : 100 - binding.left;
   const model = modelBindingOf(ring);
-  const modelUsed = model === null ? 0 : 100 - model.left;
   const figure = ringFigure(ring, now);
   const ink = inkOf(driver, ring.tone);
   const label =
@@ -94,42 +116,7 @@ function Ring(props: {
         }
       >
         <span data-stemcells-gauge="" data-tone={ring.tone} data-model={model ? "" : undefined}>
-          <svg viewBox="0 0 28 28" aria-hidden>
-            <circle cx="14" cy="14" r={RADIUS} data-stemcells-gauge-track="" />
-            {used > 0 ? (
-              <circle
-                cx="14"
-                cy="14"
-                r={RADIUS}
-                data-stemcells-gauge-fill=""
-                style={{ stroke: ink }}
-                strokeDasharray={`${(CIRCLE * used) / 100} ${CIRCLE}`}
-                transform="rotate(-90 14 14)"
-              />
-            ) : null}
-            <PaceNotch plan={ring} />
-            {model === null ? null : (
-              <circle
-                cx="14"
-                cy="14"
-                r={MODEL_RADIUS}
-                data-stemcells-gauge-track=""
-                data-model=""
-              />
-            )}
-            {model !== null && modelUsed > 0 ? (
-              <circle
-                cx="14"
-                cy="14"
-                r={MODEL_RADIUS}
-                data-stemcells-gauge-fill=""
-                data-model=""
-                style={{ stroke: inkOf(driver, model.tone) }}
-                strokeDasharray={`${(MODEL_CIRCLE * modelUsed) / 100} ${MODEL_CIRCLE}`}
-                transform="rotate(-90 14 14)"
-              />
-            ) : null}
-          </svg>
+          <DialSvg plan={ring} />
           <b
             data-stemcells-gauge-figure=""
             style={ring.tone === "fine" ? undefined : { color: ink }}

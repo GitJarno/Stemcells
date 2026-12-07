@@ -112,7 +112,7 @@ import { useLaunchesArrive } from "./launched";
 import { litFor } from "./lit";
 import { Machines } from "./Machines";
 import { useArrivalPlays } from "./Planned";
-import { PlanRing } from "./PlanRing";
+import { PlanRings } from "./PlanRing";
 import { RailButton, UsageButton } from "./RailParts";
 import {
   type RowAct,
@@ -306,9 +306,17 @@ export function Cells() {
         <ColumnSky at={skyAtStage(shownStage)} moonPhase={drawnMoonPhase(now)} />
         {/* Upstream's sidebar button, or the window's controls, stand here; the capsule at its end. */}
         <div data-stemcells-rail-titlebar="" className={cn(isElectron && "drag-region")}>
-          <div data-cells-capsule="">
+          <div
+            data-cells-capsule=""
+            onWheel={(event) => {
+              const target = event.currentTarget;
+              if (target.scrollWidth <= target.clientWidth) return;
+              if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
+              target.scrollLeft += event.deltaY;
+            }}
+          >
             <Machines on={lit === "disk"} place="head" />
-            <PlanRing on={onUsage} place="head" />
+            <PlanRings on={onUsage} place="head" />
           </div>
         </div>
         <div data-cells-top="">

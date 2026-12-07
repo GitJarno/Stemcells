@@ -35,7 +35,7 @@ import {
   windowWhen,
 } from "./kit";
 import { Dial, useInkOf, useInnerOf } from "./PlanRing";
-import { hidePlans, usePlansCell, usePlansShown } from "./sheet";
+import { hidePlans, usePlansCell, usePlansFocus, usePlansShown } from "./sheet";
 import { usePlans } from "./usePlans";
 import { clockOf } from "./work";
 
@@ -194,14 +194,24 @@ function Current(props: {
   const binding = bindingOf(plan);
   const figure = ringFigure(plan, clocks.now);
   const standing = standingOf(plan, clocks.now, clocks.clock, formatDuration);
-  const ink = inkOf(String(plan.account.driver), plan.tone);
+  const driver = String(plan.account.driver);
+  const brandInk = inkOf(driver, "fine");
+  const toneInkValue = inkOf(driver, plan.tone);
   const used = plan.tone === "out" ? 100 : binding === null ? 0 : 100 - binding.left;
   return (
     <View className="gap-5 rounded-2xl bg-grouped-card p-5">
       <View className="flex-row items-center gap-4">
-        <Dial size={68} used={used} ink={ink} mark={paceMark(plan)} inner={innerOf(plan)}>
+        <Dial
+          size={68}
+          used={used}
+          brandInk={brandInk}
+          toneInk={toneInkValue}
+          tone={plan.tone}
+          mark={paceMark(plan)}
+          inner={innerOf(plan)}
+        >
           <AppText
-            className="text-lg font-t3-bold text-foreground"
+            className="text-base font-t3-bold text-foreground"
             style={[NUMBERS, { letterSpacing: -0.4 }, toneInk(plan.tone)]}
           >
             {figure === null ? "–" : plan.tone === "out" ? figure : `${figure}%`}
@@ -344,6 +354,7 @@ function PlanCard(props: {
 }) {
   const now = useNowMinuteMs();
   const cell = usePlansCell();
+  const focus = usePlansFocus();
   const { plans, ring, newCellsOf, signedOut } = usePlans(now, cell);
   const setNewCells = useSetNewCellsSelection();
   const addClaudeAccount = useAddClaudeAccount();
@@ -353,7 +364,9 @@ function PlanCard(props: {
     on: saidNewCells(newCellsOf, plans),
     use: (change) => void setNewCells(change.environmentId, change.selection),
   };
-  const [first, ...rest] = boardOrder(plans, ring);
+  const lead =
+    (focus === null ? null : (plans.find((plan) => plan.account.key === focus) ?? null)) ?? ring;
+  const [first, ...rest] = boardOrder(plans, lead);
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"

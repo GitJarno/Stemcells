@@ -1,24 +1,20 @@
-// The Machines face while a battery leads it: a battery with its number inside, 30 by 15 points
-// and a nub, so it reads as one family with the plan ring beside it. It only redraws: nothing
-// here moves.
+// The Machines face while a battery leads it: an upright power cell matching the 30-point height
+// of the plan discs beside it, with rising liquid, meniscus, and the charging bolt neatly tucked
+// under the figure so 3 digits never crowd. It only redraws: nothing here moves.
 
+import { useId } from "react";
 import { StyleSheet, View } from "react-native";
-import Svg, { Circle, Path, Rect } from "react-native-svg";
+import Svg, { Circle, ClipPath, Defs, G, Line, Path, Rect } from "react-native-svg";
 import { useResolveClassNames } from "uniwind";
 
 import { useAppearancePreferences } from "../upstream/battery";
 import { AppText } from "../upstream/cells";
-import { batteryFaceLook } from "./face";
+import { batteryFaceLook, CELL_BODY } from "./face";
 import type { MachineBattery } from "./marks";
 
-/** The battery is drawn in a box 33 by 16; around it, room for the dot on its corner. */
-const WIDTH = 36;
-const HEIGHT = 20;
-const LEFT = 1.5;
-const TOP = 2;
-const BODY = { left: LEFT, top: TOP, width: 30, height: 16 } as const;
-const LINE_OPACITY = 0.55;
-const QUIET_LINE_OPACITY = 0.3;
+/** Upright power cell matching the 30pt plan disc height (28×32 viewBox scaled to 26.25×30). */
+const WIDTH = 26.25;
+const HEIGHT = 30;
 const QUIET_NUMBER_OPACITY = 0.45;
 const NUMBERS = { fontVariant: ["tabular-nums" as const] };
 
@@ -29,68 +25,124 @@ export function BatteryFace(props: {
   /** The home is narrowed to some machines: the outline takes the accent, as a picked project's mark does. */
   readonly picked?: boolean;
 }) {
+  const clipId = useId();
   const { themeAppearance } = useAppearancePreferences();
   const ink = String(useResolveClassNames("text-foreground").color ?? "#000000");
   const accent = String(useResolveClassNames("text-primary").color ?? ink);
   const look = batteryFaceLook(props.battery, themeAppearance);
-  const line = props.picked ? 1 : look.quiet ? QUIET_LINE_OPACITY : LINE_OPACITY;
-  const lineInk = props.picked ? accent : ink;
+  const dark = themeAppearance === "dark";
+  const rimInk = props.picked ? accent : (look.rimColour ?? ink);
+  const rimOpacity = props.picked
+    ? 1
+    : look.rimColour !== null
+      ? 0.92
+      : look.quiet
+        ? 0.28
+        : dark
+          ? 0.34
+          : 0.26;
+  const wellOpacity = dark ? 0.08 : 0.06;
+  const fillBottom = CELL_BODY.y + CELL_BODY.height;
+  const fillY = look.fill === null ? fillBottom : fillBottom - look.fill;
+  const bodyTop = (CELL_BODY.y / 32) * HEIGHT;
+  const bodyHeight = (CELL_BODY.height / 32) * HEIGHT;
   return (
     <View style={{ width: WIDTH, height: HEIGHT }}>
-      <Svg
-        width={WIDTH}
-        height={HEIGHT}
-        viewBox={`${-LEFT} ${-TOP} ${WIDTH} ${HEIGHT}`}
-        style={StyleSheet.absoluteFill}
-      >
+      <Svg width={WIDTH} height={HEIGHT} viewBox="0 0 28 32" style={StyleSheet.absoluteFill}>
+        <Defs>
+          <ClipPath id={clipId}>
+            <Rect
+              x={CELL_BODY.x}
+              y={CELL_BODY.y}
+              width={CELL_BODY.width}
+              height={CELL_BODY.height}
+              rx={CELL_BODY.rx}
+            />
+          </ClipPath>
+        </Defs>
         <Rect
-          x={0.65}
-          y={1.15}
-          width={28.7}
-          height={13.7}
-          rx={4.2}
-          fill="none"
-          stroke={lineInk}
-          strokeOpacity={line}
-          strokeWidth={1.3}
+          x={9.8}
+          y={1.8}
+          width={8.4}
+          height={2.2}
+          rx={1.1}
+          fill={rimInk}
+          fillOpacity={rimOpacity}
         />
-        <Path
-          d="M31 5.6v4.8c.9-.3 1.5-1.2 1.5-2.4s-.6-2.1-1.5-2.4z"
-          fill={lineInk}
-          fillOpacity={line}
+        <Rect
+          x={CELL_BODY.x}
+          y={CELL_BODY.y}
+          width={CELL_BODY.width}
+          height={CELL_BODY.height}
+          rx={CELL_BODY.rx}
+          fill={ink}
+          fillOpacity={wellOpacity}
         />
         {look.fill === null ? null : (
-          <Rect
-            x={2}
-            y={2.5}
-            width={look.fill}
-            height={11}
-            rx={2.6}
-            fill={look.fillColour ?? ink}
-            fillOpacity={look.fillOpacity}
-          />
+          <G clipPath={`url(#${clipId})`}>
+            <Rect
+              x={CELL_BODY.x}
+              y={fillY}
+              width={CELL_BODY.width}
+              height={look.fill + 1}
+              fill={look.fillColour ?? ink}
+              fillOpacity={look.fillOpacity}
+            />
+            {look.meniscus ? (
+              <Line
+                x1={CELL_BODY.x}
+                y1={fillY}
+                x2={CELL_BODY.x + CELL_BODY.width}
+                y2={fillY}
+                stroke={look.fillColour ?? ink}
+                strokeWidth={1.2}
+              />
+            ) : null}
+          </G>
         )}
-        {props.dot ? <Circle cx={30.5} cy={1.5} r={3.2} fill={props.dot} /> : null}
+        <Rect
+          x={CELL_BODY.x}
+          y={CELL_BODY.y}
+          width={CELL_BODY.width}
+          height={CELL_BODY.height}
+          rx={CELL_BODY.rx}
+          fill="none"
+          stroke={rimInk}
+          strokeOpacity={rimOpacity}
+          strokeWidth={1.2}
+        />
+        {look.bolt ? (
+          <Path d="M14.9 20.5 12.4 24.0h1.5l-.6 2.8 2.5-3.5h-1.5z" fill={look.fillColour ?? ink} />
+        ) : null}
+        {props.dot ? <Circle cx={24.2} cy={5.6} r={3} fill={props.dot} /> : null}
       </Svg>
-      {/* The number is type, not a drawing, and the bolt its sibling: a view inside text drifts. */}
-      <View className="absolute flex-row items-center justify-center" style={BODY}>
+      {/* The number is type, not a drawing, centred inside the cell body above the charging bolt. */}
+      <View
+        className="absolute items-center justify-center"
+        style={{
+          left: 0,
+          right: 0,
+          top: bodyTop,
+          height: bodyHeight,
+          paddingBottom: look.bolt ? 5 : 0,
+        }}
+      >
         <AppText
           allowFontScaling={false}
           className="font-t3-bold text-foreground"
           style={[
             NUMBERS,
-            { fontSize: 10, lineHeight: 12, letterSpacing: -0.3 },
+            {
+              fontSize: props.battery.percent >= 100 ? 8.4 : 9.2,
+              lineHeight: 11,
+              letterSpacing: -0.4,
+            },
             look.numberColour === null ? null : { color: look.numberColour },
             look.quiet ? { opacity: QUIET_NUMBER_OPACITY } : null,
           ]}
         >
           {props.battery.percent}
         </AppText>
-        {look.bolt ? (
-          <Svg width={4.4} height={8.5} viewBox="0 0 4.4 8.5" style={{ marginLeft: 1.5 }}>
-            <Path d="M3.2 0 0 4.8h2.1l-.9 3.7L4.4 3.8H2.3z" fill={ink} />
-          </Svg>
-        ) : null}
       </View>
     </View>
   );

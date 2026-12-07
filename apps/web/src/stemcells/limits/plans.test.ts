@@ -4,6 +4,8 @@ import type { LimitAccount, LimitWindow } from "../upstream/limitAccounts";
 import {
   activePlans,
   boardOrder,
+  DIAL_BANDS,
+  dialSectors,
   maskedEmail,
   modelBindingOf,
   notchAt,
@@ -13,6 +15,7 @@ import {
   readWindow,
   ringFigure,
   ringPlan,
+  ringSectorPath,
   shortWait,
   standingOf,
   windowWhen,
@@ -336,14 +339,31 @@ describe("a row's when", () => {
   });
 });
 
-describe("the ring's notch", () => {
-  it("sits where an even pace would have the binding window, and nowhere once out", () => {
+describe("the Swiss precision disc geometry", () => {
+  it("places the pace notch on the outer band and splits into base + overspend once crossed", () => {
     const plan = (windows: ReadonlyArray<LimitWindow>) =>
       readPlan(account("a", windows), 0, "Claude", NOW);
     expect(paceMark(plan([window("w", "weekly", "Weekly", 30, 168, 84)]))).toBe(50);
     expect(paceMark(plan([window("w", "weekly", "Weekly", 100, 168, 84)]))).toBeNull();
-    // A quarter round is three o'clock: the notch crosses the ring there, inside to out.
-    expect(notchAt(25)).toEqual({ x1: 22.9, y1: 14, x2: 27.9, y2: 14 });
+    // A quarter round is three o'clock (y = 16 in the 32×32 box), crossing the outer band.
+    expect(notchAt(25)).toEqual({ x1: 24.2, y1: 16, x2: 30.7, y2: 16 });
+    expect(notchAt(25, true)).toEqual({ x1: 26.8, y1: 16, x2: 30.7, y2: 16 });
+
+    const under = dialSectors(30, 50, false);
+    expect(under.crossed).toBe(false);
+    expect(under.base).not.toBe("");
+    expect(under.over).toBe("");
+    expect(under.notch).not.toBeNull();
+
+    const ahead = dialSectors(75, 60, true);
+    expect(ahead.crossed).toBe(true);
+    expect(ahead.base).not.toBe("");
+    expect(ahead.over).not.toBe("");
+
+    expect(ringSectorPath(DIAL_BANDS.dual.innerIn, DIAL_BANDS.dual.innerOut, 0, 0)).toBe("");
+    expect(ringSectorPath(DIAL_BANDS.dual.innerIn, DIAL_BANDS.dual.innerOut, 0, 100)).toContain(
+      "Z M",
+    );
   });
 });
 

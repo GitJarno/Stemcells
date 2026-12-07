@@ -48,26 +48,23 @@
   display: grid;
   flex: none;
   place-items: center;
-  width: 52px;
-  height: 52px;
+  width: 54px;
+  height: 54px;
 }
 [data-stemcells-plans-dial] > svg {
   position: absolute;
   inset: 0;
-}
-[data-stemcells-plans-dial] circle {
-  fill: none;
-  stroke-width: 2.25;
-  stroke-linecap: round;
-}
-[data-stemcells-plans-dial-track] {
-  stroke: color-mix(in srgb, var(--foreground) 16%, transparent);
+  width: 100%;
+  height: 100%;
 }
 [data-stemcells-plans-dial] > b {
   position: relative;
-  font-size: 13px;
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+[data-stemcells-plans-dial][data-model] > b {
+  font-size: 11.5px;
 }
 [data-stemcells-plans-dial][data-tone="short"] > b {
   color: var(--sc-needs-you);
@@ -228,12 +225,17 @@
   background: var(--foreground);
   opacity: 0.75;
 }
-/* The ring's notch: an even pace, round the dial. */
+/* The dial's pace mark: quiet radial tick ahead of usage; once crossed, the transparent cut
+   through the band carries the notch cleanly over any surface. */
 [data-stemcells-pace-notch] {
   stroke: var(--foreground);
-  stroke-width: 1.5;
+  stroke-width: 1.3;
   stroke-linecap: round;
-  opacity: 0.8;
+  opacity: 0.62;
+}
+[data-stemcells-pace-notch][data-crossed] {
+  stroke: transparent;
+  opacity: 0;
 }
 
 [data-stemcells-plans-aside] {

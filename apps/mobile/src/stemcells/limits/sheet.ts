@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 
 let open = false;
 let cell: string | null = null;
+let focus: string | null = null;
 const listeners = new Set<() => void>();
 
 function changed() {
@@ -17,14 +18,18 @@ function subscribe(listener: () => void) {
   return () => listeners.delete(listener);
 }
 
-/** Opens the sheet: from a chat's ring on that Cell first, from the home's on the plans alone. */
-export function showPlans(threadId: string | null) {
+/**
+ * Opens the sheet: from a chat's disc on that Cell first, or from a tapped plan disc in the home
+ * capsule focused on that plan's account key.
+ */
+export function showPlans(threadId: string | null, planKey: string | null = null) {
   open = true;
   cell = threadId;
+  focus = planKey;
   changed();
 }
 
-/** The Cell stays as it closes, so the sheet slides away as it stood. */
+/** The Cell and focus stay as it closes, so the sheet slides away as it stood. */
 export function hidePlans() {
   if (!open) return;
   open = false;
@@ -37,4 +42,8 @@ export function usePlansShown(): boolean {
 
 export function usePlansCell(): string | null {
   return useSyncExternalStore(subscribe, () => cell);
+}
+
+export function usePlansFocus(): string | null {
+  return useSyncExternalStore(subscribe, () => focus);
 }
