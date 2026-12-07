@@ -1,15 +1,13 @@
-// Keeps this window's collection current, and plays a feat's moment: read when the workspace
-// comes up, a beat after any run starts or ends (the ledger writes after the event) and when
-// the window comes back. A feat earned since the first read gets its card, one at a time,
-// never while a Cell waits on the person.
+// Keeps this window's collection current, and delivers unified 3-tier celebration pills:
+// read when the workspace comes up, a beat after any run starts or ends, and on tab return.
 
 import { useEffect, useRef, useState } from "react";
 
 import { useMinute } from "../rail/clock";
 import { useMomentChats } from "../upstream/askiMoments";
 import { FeatCard } from "./FeatCard";
-import { momentOf, rungAbove } from "./fresh";
-import { earnedAtFirstRead, readCollection, useCollection } from "./read";
+import { type Celebration, celebrationOf } from "./fresh";
+import { baselineHeld, readCollection, useCollection } from "./read";
 
 /** The ledger keeps a landing well inside a second; this long after a run changes, it is read. */
 const LEDGER_WRITES_WITHIN = 2_500;
@@ -19,9 +17,8 @@ export function CollectionWatch() {
   const minute = useMinute();
   const chats = useMomentChats(null, new Date(minute).toISOString());
   const runs = chats.map((chat) => `${chat.threadId}:${chat.run?.id}:${chat.run?.ended}`).join();
-  const waits = chats.some((chat) => chat.standing === "needsYou");
   const [dismissed, setDismissed] = useState<ReadonlySet<string>>(new Set());
-  const [showing, setShowing] = useState<string | null>(null);
+  const [showing, setShowing] = useState<Celebration | null>(null);
   const read = useRef(runs);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read the machine's collection a beat after any run starts or ends, clearing the timer on change.
   useEffect(() => {
@@ -40,20 +37,30 @@ export function CollectionWatch() {
     return () => document.removeEventListener("visibilitychange", shown);
   }, []);
   if (collection === null) return null;
-  const next = momentOf(showing, earnedAtFirstRead(), collection, dismissed);
-  // Held once picked: the card notes its feat seen as it shows, which must not take it down.
-  if (showing === null && next !== undefined && !waits) setShowing(next.feat.id);
-  if (showing !== null && next === undefined) setShowing(null);
-  if (showing === null || next === undefined) return null;
-  const threadId = next.state.earned?.threadId ?? null;
+  const next = celebrationOf(showing, baselineHeld(), collection, dismissed);
+  if (showing === null && next !== null) setShowing(next);
+  if (showing !== null && next === null) setShowing(null);
+  if (showing === null || next === null) return null;
+  const threadId =
+    next.kind === "feat"
+      ? (next.standing.state.earned?.threadId ?? null)
+      : next.kind === "notice"
+        ? next.notice.threadId
+        : next.top.threadId;
   return (
     <FeatCard
-      key={next.feat.id}
-      standing={next}
+      key={next.id}
+      celebration={next}
       worn={threadId === null ? [] : (collection.worn[threadId] ?? [])}
-      next={rungAbove(next, collection)}
       onDone={() => {
-        setDismissed((before) => new Set(before).add(next.feat.id));
+        setDismissed((before) => {
+          const updated = new Set(before);
+          updated.add(next.id);
+          if (next.kind === "rollup") {
+            for (const id of next.ids) updated.add(id);
+          }
+          return updated;
+        });
         setShowing(null);
       }}
     />

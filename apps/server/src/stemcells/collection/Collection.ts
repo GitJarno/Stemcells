@@ -15,9 +15,13 @@ import {
   todayOf,
 } from "../../../../../stemcells/ledger/feats.ts";
 import { type CellRecords, marksByThread } from "../../../../../stemcells/ledger/marks.ts";
+import {
+  progressionOf,
+  type ProgressionTelemetry,
+} from "../../../../../stemcells/ledger/progression.ts";
 import * as Ledger from "../ledger/Ledger.ts";
 import * as Upstream from "../upstream/collection.ts";
-import { type Kept, see, tell, wear } from "./kept.ts";
+import { type Kept, pinBase, see, tell, wear } from "./kept.ts";
 
 /** The change names a piece no feat earned so far unlocks. */
 export class NotUnlockedError extends Schema.TaggedError<NotUnlockedError>()(
@@ -30,8 +34,8 @@ export class NotUnlockedError extends Schema.TaggedError<NotUnlockedError>()(
 }
 
 /**
- * The collection on this machine: the feats its Cells earned, worked out from the
- * ledger's facts, and what the person keeps beside them.
+ * The collection on this machine: the feats and four-horizon progression its Cells earned,
+ * worked out from the ledger's facts and read-only telemetry, and what the person keeps beside them.
  */
 export class Collection extends Context.Service<
   Collection,
@@ -51,10 +55,13 @@ export interface CollectionSource {
   readonly load: Effect.Effect<Kept>;
   readonly save: (kept: Kept) => Effect.Effect<void>;
   readonly page: (query: Ledger.LedgerQuery) => Effect.Effect<LedgerPage, Ledger.LedgerReadError>;
+  readonly telemetry?: (now: number) => Effect.Effect<ProgressionTelemetry | null>;
 }
 
 /** The facts one read of the ledger takes. */
 const PAGE = 2000;
+/** Telemetry snapshot cache window in ms; busted immediately whenever new ledger facts arrive. */
+const TELEMETRY_TTL_MS = 15_000;
 
 export const make = Effect.fn("Collection.make")(function* (source: CollectionSource) {
   const kept = yield* Ref.make(yield* source.load);
@@ -65,6 +72,11 @@ export const make = Effect.fn("Collection.make")(function* (source: CollectionSo
   const changing = yield* Semaphore.make(1);
   let after = 0;
   let backfilled = false;
+  let cachedTelemetry: {
+    readonly at: number;
+    readonly seq: number;
+    readonly value: ProgressionTelemetry | null;
+  } | null = null;
 
   const facts = Effect.fn("Collection.facts")(function* () {
     let next: number | null = after;
@@ -79,11 +91,35 @@ export const make = Effect.fn("Collection.make")(function* (source: CollectionSo
     return held;
   }, reading.withPermit);
 
+  const readTelemetry = Effect.fn("Collection.telemetry")(function* (now: number) {
+    if (source.telemetry === undefined) return null;
+    if (
+      cachedTelemetry !== null &&
+      cachedTelemetry.seq === after &&
+      now - cachedTelemetry.at < TELEMETRY_TTL_MS
+    ) {
+      return cachedTelemetry.value;
+    }
+    const value = yield* source.telemetry(now);
+    cachedTelemetry = { at: now, seq: after, value };
+    return value;
+  });
+
   const read = Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     const all = yield* facts();
-    const { worn, seen, deeds } = yield* Ref.get(kept);
-    return { feats: featsOf(all, deeds, now), today: todayOf(all, now), worn, seen, backfilled };
+    const telemetry = yield* readTelemetry(now);
+    const { worn, baseWorn, seen, deeds } = yield* Ref.get(kept);
+    const progression = progressionOf(all, telemetry, now);
+    return {
+      feats: featsOf(all, deeds, now),
+      today: todayOf(all, now),
+      worn,
+      ...(baseWorn === undefined ? {} : { baseWorn }),
+      seen,
+      backfilled,
+      progression,
+    };
   });
 
   const records = Effect.fn("Collection.records")(function* (threadIds: ReadonlyArray<string>) {
@@ -99,8 +135,12 @@ export const make = Effect.fn("Collection.make")(function* (source: CollectionSo
     if ("wear" in asked) {
       const { feats } = yield* read;
       next = wear(before, feats, asked.wear.threadId, asked.wear.worn);
-    } else if ("seen" in asked) next = see(before, asked.seen);
-    else {
+    } else if ("pinBase" in asked) {
+      const { feats } = yield* read;
+      next = pinBase(before, feats, asked.pinBase.driver, asked.pinBase.worn);
+    } else if ("seen" in asked) {
+      next = see(before, asked.seen);
+    } else {
       next = tell(before, asked.deed.deed, {
         at: DateTime.formatIso(DateTime.makeUnsafe(now)),
         threadId: asked.deed.threadId,
@@ -119,6 +159,11 @@ export const layer = Layer.effect(
   Collection,
   Effect.gen(function* () {
     const ledger = yield* Ledger.Ledger;
-    return yield* make({ ...(yield* Upstream.makeCollectionFile), page: ledger.page });
+    const telemetry = yield* Upstream.makeProgressionTelemetry;
+    return yield* make({
+      ...(yield* Upstream.makeCollectionFile),
+      page: ledger.page,
+      telemetry,
+    });
   }),
 ).pipe(Layer.provide(Ledger.layer));

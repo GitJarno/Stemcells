@@ -72,6 +72,7 @@
     "../../stemcells/ledger/feats.ts",
     "../../stemcells/ledger/ladders.ts",
     "../../stemcells/ledger/marks.ts",
+    "../../stemcells/ledger/progression.ts",
     "../../stemcells/models/names.ts",
     "../../stemcells/orchestrator/gate.ts",
     "../../stemcells/orchestrator/names.ts",
@@ -108,6 +109,7 @@
     "../../stemcells/words/marks.ts",
     "../../stemcells/words/pick.ts",
     "../../stemcells/words/plans.ts",
+    "../../stemcells/words/progression.ts",
     "../../stemcells/words/prose.ts",
     "../../stemcells/words/subcells.ts"
   ]

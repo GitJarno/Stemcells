@@ -1,20 +1,16 @@
-// Keeps each machine's collection current while the app is in front and plays a feat's moment,
-// as the Mac's watch (`apps/web/src/stemcells/collection/CollectionWatch.tsx`), one card at a
-// time. Mounted once for the app (`push/PushCoordinator.tsx`), outside the navigator, so the
-// card is drawn in upstream's overlay.
+// Keeps each machine's collection current while the app is in front and delivers unified
+// 3-tier Liquid Glass celebrations (Colony stages, Weekly Bloom, Autonomy moments, and Feats).
+// Top-anchored pills clear asks and composers, so background asks no longer swallow moments.
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { AppState } from "react-native";
 
-import { useMinute } from "../home/state";
 import { useThreadShellsSelected } from "../upstream/cells";
 import { OverlayPortal } from "../upstream/collection";
 import { askMachine, machineConnectionOf, type SavedRemoteConnection } from "../upstream/machines";
 import { useSavedRemoteConnections } from "../upstream/push";
-import { waitsOnPerson } from "./crew";
 import { FeatMoment } from "./FeatMoment";
-import { rungAbove, standings } from "./kit";
-import { type Moment, momentKey, nextMoment } from "./moments";
+import { celebrationKey, type MachineCelebration, nextCelebration } from "./moments";
 import { baselinesHeld, readCollectionOf, useCollections } from "./read";
 
 /** The ledger keeps a landing well inside a second; this long after a run changes, it is read. */
@@ -34,7 +30,6 @@ function readEach(saved: ReadonlyArray<SavedRemoteConnection>): void {
 export function FeatWatch() {
   const collections = useCollections();
   const { savedConnectionsById } = useSavedRemoteConnections();
-  const minute = useMinute();
   const runs = useThreadShellsSelected((threads) =>
     threads
       .flatMap((thread) =>
@@ -46,22 +41,19 @@ export function FeatWatch() {
       )
       .join(),
   );
-  const waiting = useThreadShellsSelected((threads) =>
-    [...collections.keys()].filter((id) => waitsOnPerson(threads, id, minute)).join(),
-  );
-  const [showing, setShowing] = useState<Moment | null>(null);
+  const [showing, setShowing] = useState<MachineCelebration | null>(null);
   const [shown, setShown] = useState<ReadonlySet<string>>(new Set());
 
   const readAll = useEffectEvent(() => readEach(Object.values(savedConnectionsById)));
   const read = useRef(runs);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read each machine's collection a beat after any run starts or ends (the ledger writes after the event), clearing the timer on change.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read each machine's collection a beat after any run starts or ends, clearing the timer on change.
   useEffect(() => {
     if (read.current === runs) return;
     read.current = runs;
     const soon = setTimeout(() => readAll(), LEDGER_WRITES_WITHIN);
     return () => clearTimeout(soon);
   }, [runs]);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read each machine's collection as the app starts, once a route hands the phone its token, and on each return to the front; remove the AppState listener on change.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read each machine's collection as the app starts and on each return to the front; remove the AppState listener on change.
   useEffect(() => {
     const saved = Object.values(savedConnectionsById);
     readEach(saved);
@@ -72,41 +64,34 @@ export function FeatWatch() {
   }, [savedConnectionsById]);
 
   const held = showing === null ? undefined : collections.get(showing.environmentId);
-  const standing =
-    held === undefined || showing === null
-      ? undefined
-      : standings(held).find(
-          ({ feat, state }) => feat.id === showing.featId && state.earned !== null,
-        );
-  if (showing !== null && standing === undefined) {
-    // Its machine was forgotten while it showed.
+  if (showing !== null && held === undefined) {
     setShowing(null);
   } else if (showing === null) {
-    const next = nextMoment(
-      collections,
-      baselinesHeld(),
-      new Set(waiting === "" ? [] : waiting.split(",")),
-      shown,
-    );
+    const next = nextCelebration(collections, baselinesHeld(), shown);
     if (next !== null) setShowing(next);
   }
-  if (showing === null || standing === undefined) return null;
+  if (showing === null || held === undefined) return null;
 
   const saved = Object.values(savedConnectionsById).find(
     (each) => each.environmentId === showing.environmentId,
   );
-  const threadId = standing.state.earned?.threadId ?? null;
+  const threadId =
+    showing.celebration.kind === "feat"
+      ? (showing.celebration.standing.state.earned?.threadId ?? null)
+      : showing.celebration.kind === "notice"
+        ? showing.celebration.notice.threadId
+        : showing.celebration.top.threadId;
+
   return (
     <OverlayPortal>
       <FeatMoment
-        key={momentKey(showing)}
+        key={celebrationKey(showing)}
         environmentId={showing.environmentId}
         connection={saved === undefined ? null : machineConnectionOf(saved)}
-        standing={standing}
-        worn={threadId === null ? [] : (held?.worn[threadId] ?? [])}
-        next={held === undefined ? null : rungAbove(standing, held)}
+        celebration={showing.celebration}
+        worn={threadId === null ? [] : (held.worn[threadId] ?? [])}
         onDone={() => {
-          setShown((before) => new Set(before).add(momentKey(showing)));
+          setShown((before) => new Set(before).add(celebrationKey(showing)));
           setShowing(null);
         }}
       />

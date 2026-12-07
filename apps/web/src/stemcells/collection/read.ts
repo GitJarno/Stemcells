@@ -26,8 +26,7 @@ const order = turns();
 
 /** What was earned when this window first read the collection in full: none of it gets a card. */
 let first: Baseline | null = null;
-const NONE: ReadonlySet<string> = new Set();
-export const earnedAtFirstRead = (): ReadonlySet<string> => first?.earned ?? NONE;
+export const baselineHeld = (): Baseline | null => first;
 
 function take(next: Collection): void {
   held = next;
@@ -75,7 +74,7 @@ export async function wear(threadId: string, worn: readonly string[]): Promise<v
   await readCollection();
 }
 
-/** Notes that these feats have been shown to the person, here at once and on the machine. */
+/** Notes that these feats or progression notices have been shown to the person, here at once and on the machine. */
 export function markSeen(ids: readonly string[]): void {
   if (ids.length === 0) return;
   if (held !== null) take({ ...held, seen: [...new Set([...held.seen, ...ids])] });

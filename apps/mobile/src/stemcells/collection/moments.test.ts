@@ -1,7 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import type { Collection } from "./kit";
-import { momentKey, nextMoment } from "./moments";
+import { momentKey, nextCelebration, nextMoment } from "./moments";
 
 const holding = (earned: readonly string[], seen: readonly string[] = []): Collection => ({
   feats: ["landings-1", "landings-10", "landings-1000"].map((id) => ({
@@ -43,4 +43,14 @@ it("shows a feat earned since a machine's first read, once, and none while its C
     featId: "landings-1",
   });
   expect(nextMoment(both, all, new Set(["mac", "mini"]), none)).toBeNull();
+});
+
+it("delivers unified celebrations across connected machines without waiting suppression", () => {
+  const baseline = new Map([
+    ["mac", { earned: new Set(["landings-1"]), notices: new Set<string>(), settled: true }],
+  ]);
+  const updated = new Map([["mac", holding(["landings-1", "landings-10"])]]);
+  const next = nextCelebration(updated, baseline, new Set());
+  expect(next?.environmentId).toBe("mac");
+  expect(next?.celebration.id).toBe("landings-10");
 });

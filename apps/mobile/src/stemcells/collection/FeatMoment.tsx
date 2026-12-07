@@ -1,214 +1,411 @@
-// A feat's moment on the phone, as the Mac's card (`apps/web/src/stemcells/collection/
-// FeatCard.tsx`): near the bottom, it names the feat, the Cell whose fact did it and what it
-// unlocked, with one button to wear it and a way to the collection. It takes no focus and leaves
-// on its own, on a swipe aside, or by its close button.
+// Unified celebration pill on iPhone & iPhone Duo: arrives inside native `GlassSurface`
+// matching `Toast`, hinge-safe (anchored top-center of the active pane on unfolded Duo,
+// top-center below safe area on folded phone), with a 3-beat choreographed Cell hop and
+// single-pass rim sheen. Obeys `stemcells/docs/motion.md` and `stemcells/docs/progression.md`.
 
 import * as Haptics from "expo-haptics";
-import { useEffect, useEffectEvent, useLayoutEffect } from "react";
-import { AccessibilityInfo, Platform, Pressable, View, type ViewStyle } from "react-native";
+import { useEffect, useEffectEvent, useLayoutEffect, useState } from "react";
+import {
+  AccessibilityInfo,
+  Platform,
+  Pressable,
+  useWindowDimensions,
+  View,
+  type ViewStyle,
+} from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
-import { useKeyboardState } from "react-native-keyboard-controller";
 import Animated, {
   cancelAnimation,
-  FadeInDown,
-  FadeOut,
+  Easing,
+  FadeInUp,
+  FadeOutUp,
   ReduceMotion,
   runOnJS,
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
+  withSequence,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { FullWindowOverlay } from "react-native-screens";
 
 import { cellNameOf, clockSeconds, moment } from "../cell/kit";
+import {
+  GlassSurface,
+  openCollection,
+  useControlTheme,
+  useNativeLayoutMetrics,
+} from "../upstream/collection";
+import { AppText } from "../upstream/disk";
 import type { MachineConnection } from "../upstream/machines";
-import { Button, openCollection } from "../upstream/collection";
-import { AppText, SymbolView } from "../upstream/disk";
 import { useCellDriver, useLookOf } from "./CellMini";
 import { CellStill } from "./CellStill";
-import { HUES } from "./hues";
+import { providerTintOf, withAlpha } from "./hues";
 import {
+  type Celebration,
   COLLECTION,
   featName,
   featSaid,
+  noticeCopy,
+  type NoticeTier,
+  PROGRESSION,
   RARITY_NAMES,
-  type Standing,
   toggled,
   wornIdOf,
 } from "./kit";
 import { markSeen, wear } from "./read";
 
-/** How long the card stays when nothing sends it away, in ms. */
-const STAYS = 14_000;
-/** The bottom bar or a chat's composer, which the card stands over (upstream's dictation pill alike). */
-const BOTTOM_CHROME = 64;
-/** A Cell with no chat: a feat no single Cell did. */
+const DWELL_MS: Readonly<Record<NoticeTier, number>> = {
+  moment: 3_800,
+  milestone: 5_000,
+  base: 6_000,
+};
+
+/** A Cell with no chat: a feat or rollup no single Cell alone did. */
 const STAND_IN = "collection";
 
-const FLOATS = {
-  shadowColor: "#000000",
-  shadowOpacity: 0.3,
-  shadowRadius: 14,
-  shadowOffset: { width: 0, height: 4 },
-  elevation: 8,
-} satisfies ViewStyle;
-
 const SWIPE = { duration: 160, reduceMotion: ReduceMotion.System };
-const ARRIVES = FadeInDown.duration(200).reduceMotion(ReduceMotion.System);
-const LEAVES = FadeOut.duration(150).reduceMotion(ReduceMotion.System);
+const ARRIVES = FadeInUp.duration(200)
+  .easing(Easing.out(Easing.cubic))
+  .reduceMotion(ReduceMotion.System);
+const LEAVES = FadeOutUp.duration(150)
+  .easing(Easing.in(Easing.cubic))
+  .reduceMotion(ReduceMotion.System);
 
 export function FeatMoment(props: {
   readonly environmentId: string;
   readonly connection: MachineConnection | null;
-  readonly standing: Standing;
+  readonly celebration: Celebration;
   /** What the Cell that did it wears by the person's choice. */
   readonly worn: readonly string[];
-  /** The rung above the one earned, put in view at once; null at a ladder's top. */
-  readonly next: Standing | null;
   readonly onDone: () => void;
 }) {
-  const card = <Card {...props} />;
-  // Over a sheet too, as upstream's dictation pill is.
+  const card = <Pill {...props} />;
   return Platform.OS === "ios" ? <FullWindowOverlay>{card}</FullWindowOverlay> : card;
 }
 
-function Card(props: Parameters<typeof FeatMoment>[0]) {
-  const { environmentId, connection, onDone } = props;
-  const { feat, state } = props.standing;
-  const threadId = state.earned?.threadId ?? null;
+function Pill(props: Parameters<typeof FeatMoment>[0]) {
+  const { environmentId, connection, celebration, onDone } = props;
   const insets = useSafeAreaInsets();
-  const keyboard = useKeyboardState((each) => each.height);
+  const window = useWindowDimensions();
+  const metrics = useNativeLayoutMetrics();
+  const { colorScheme } = useControlTheme();
   const reduced = useReducedMotion();
-  const driver = useCellDriver(environmentId, threadId);
+
+  const threadId =
+    celebration.kind === "feat"
+      ? (celebration.standing.state.earned?.threadId ?? null)
+      : celebration.kind === "notice"
+        ? celebration.notice.threadId
+        : celebration.top.threadId;
+
+  const driverFromNotice =
+    celebration.kind === "notice"
+      ? celebration.notice.driver
+      : celebration.kind === "rollup"
+        ? celebration.top.driver
+        : null;
+
+  const cellDriver = useCellDriver(environmentId, threadId);
+  const driver = driverFromNotice ?? cellDriver;
   const own = useLookOf(threadId ?? STAND_IN);
+  const name = threadId === null ? null : cellNameOf(threadId);
+  const look = threadId === null ? [] : own;
+
+  const wornId =
+    celebration.kind === "feat" ? wornIdOf(celebration.standing.feat.reward) : undefined;
+  const wearing = wornId !== undefined && props.worn.includes(wornId);
+  const [putOnDone, setPutOnDone] = useState(false);
+
+  const tint = providerTintOf(driver, celebration.tier);
+
+  // Copy derived cleanly into two crisp lines + trailing chip.
+  const copy = (() => {
+    if (celebration.kind === "feat") {
+      const { feat } = celebration.standing;
+      return {
+        eyebrow: COLLECTION.rarityFeat(RARITY_NAMES[feat.rarity]),
+        title: featName(feat),
+        story: featSaid(feat, name),
+        chip: wornId !== undefined && threadId !== null && !wearing && !putOnDone ? "Wear" : "View",
+      };
+    }
+    if (celebration.kind === "rollup") {
+      const topCopy = noticeCopy(celebration.top, name);
+      return {
+        eyebrow: PROGRESSION.whileAwayEyebrow,
+        title: PROGRESSION.whileAwayTitle(celebration.count),
+        story: PROGRESSION.whileAwayStory(topCopy.title),
+        chip: `+${celebration.count}`,
+      };
+    }
+    return noticeCopy(celebration.notice, name);
+  })();
+
+  const seenIds: readonly string[] =
+    celebration.kind === "rollup" ? celebration.ids : [celebration.id];
+
+  // Single-pass hop (4 beats) and single-pass rim sheen (520ms) — zero idle loops.
+  const hopY = useSharedValue(0);
+  const sheenX = useSharedValue(-160);
+  const dwell = DWELL_MS[celebration.tier];
 
   const arrived = useEffectEvent(() => {
-    if (connection !== null) markSeen(environmentId, connection, [feat.id]);
+    if (connection !== null) markSeen(environmentId, connection, seenIds);
     if (threadId !== null && !reduced) moment(threadId, "feat", clockSeconds());
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    AccessibilityInfo.announceForAccessibility(`${COLLECTION.earned}: ${featName(feat)}`);
+    if (celebration.tier !== "moment") {
+      setTimeout(() => {
+        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
+      }, 65);
+    }
+    AccessibilityInfo.announceForAccessibility(`${copy.eyebrow}: ${copy.title}`);
   });
   const stayed = useEffectEvent(() => onDone());
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The card is shown: note the feat as seen on its machine, let the Cell that earned it mark the moment and tick, once; then leave after its stay, clearing the timer.
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Mark celebration seen, play one-shot haptics/hop/sheen once on arrival, and auto-dismiss after its tier dwell.
   useEffect(() => {
     arrived();
-    const leave = setTimeout(() => stayed(), STAYS);
+    if (!reduced) {
+      hopY.set(
+        withSequence(
+          withTiming(2, { duration: 60 }),
+          withTiming(-6, { duration: 120, easing: Easing.out(Easing.cubic) }),
+          withTiming(0, { duration: 150, easing: Easing.inOut(Easing.cubic) }),
+        ),
+      );
+      if (celebration.tier !== "moment") {
+        sheenX.set(
+          withDelay(40, withTiming(420, { duration: 520, easing: Easing.out(Easing.cubic) })),
+        );
+      }
+    }
+    const leave = setTimeout(() => stayed(), dwell);
     return () => clearTimeout(leave);
-  }, []);
+  }, [dwell, hopY, reduced, sheenX, celebration.tier]);
 
-  const aside = useSharedValue(0);
-  const width = useSharedValue(0);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel the swipe's animation when the card leaves.
-  useLayoutEffect(() => () => cancelAnimation(aside), [aside]);
-  // A swipe to either side sends it away, as it does T3's own notices (`components/ui/Toast.tsx`).
+  const asideX = useSharedValue(0);
+  const asideY = useSharedValue(0);
+  const width = useSharedValue(360);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Cancel gesture/entrance animations on unmount.
+  useLayoutEffect(
+    () => () => {
+      cancelAnimation(asideX);
+      cancelAnimation(asideY);
+      cancelAnimation(hopY);
+      cancelAnimation(sheenX);
+    },
+    [asideX, asideY, hopY, sheenX],
+  );
+
+  // Swipe left/right or flick up to dismiss, matching Toast.tsx ergonomics.
   const swipe = usePanGesture({
     activeOffsetX: [-10, 10],
-    failOffsetY: [-12, 12],
+    activeOffsetY: [-10, 999],
     onUpdate: (event) => {
-      aside.set(event.translationX);
+      asideX.set(event.translationX);
+      asideY.set(Math.min(0, event.translationY));
     },
     onDeactivate: (event) => {
-      const thrown = Math.abs(event.velocityX) > 800 && event.translationX * event.velocityX > 0;
-      if (!event.canceled && (Math.abs(event.translationX) > width.value * 0.25 || thrown)) {
-        const direction = Math.sign(event.translationX || event.velocityX);
-        aside.set(
-          withTiming(direction * (width.value + 24), SWIPE, (finished) => {
+      const flickUp = event.translationY < -28 || event.velocityY < -500;
+      const thrownX =
+        Math.abs(event.translationX) > width.value * 0.25 ||
+        (Math.abs(event.velocityX) > 750 && event.translationX * event.velocityX > 0);
+      if (!event.canceled && flickUp) {
+        asideY.set(
+          withTiming(-110, SWIPE, (finished) => {
+            if (finished) runOnJS(onDone)();
+          }),
+        );
+      } else if (!event.canceled && thrownX) {
+        const dir = Math.sign(event.translationX || event.velocityX);
+        asideX.set(
+          withTiming(dir * (width.value + 32), SWIPE, (finished) => {
             if (finished) runOnJS(onDone)();
           }),
         );
       } else {
-        aside.set(withTiming(0, SWIPE));
+        asideX.set(withTiming(0, SWIPE));
+        asideY.set(withTiming(0, SWIPE));
       }
     },
   });
-  const swiped = useAnimatedStyle(() => ({ transform: [{ translateX: aside.value }] }));
 
-  const wornId = wornIdOf(feat.reward);
-  const name = threadId === null ? null : cellNameOf(threadId);
-  const look = threadId === null ? [] : own;
-  const wearing = wornId !== undefined && props.worn.includes(wornId);
-  const hue = HUES[feat.rarity];
+  const swipedStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: asideX.value }, { translateY: asideY.value }],
+  }));
+  const hopStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: hopY.value }],
+  }));
+  const sheenStyle = useAnimatedStyle(() => ({
+    transform: [{ translateX: sheenX.value }, { skewX: "-18deg" }],
+  }));
+
+  // Hinge-safe Duo placement: on unfolded Duo (wide with hinge), anchor inside the right pane
+  // so the pill never straddles the center fold.
+  const unfoldedDuo = metrics?.hasHinge === true && metrics.horizontalSizeClass === "regular";
+  const topOffset = Math.max(insets.top, 10) + 8;
+  const anchorStyle: ViewStyle = unfoldedDuo
+    ? {
+        position: "absolute",
+        top: topOffset,
+        left: Math.round(window.width / 2) + 12,
+        right: 12,
+        alignItems: "center",
+      }
+    : {
+        position: "absolute",
+        top: topOffset,
+        left: 12,
+        right: 12,
+        alignItems: "center",
+      };
+
+  const borderRadius = Platform.OS === "ios" ? 28 : 20;
+  const canWear =
+    celebration.kind === "feat" &&
+    wornId !== undefined &&
+    threadId !== null &&
+    !wearing &&
+    !putOnDone &&
+    connection !== null;
+
+  const scene =
+    celebration.kind === "feat" && celebration.standing.feat.reward.kind === "act"
+      ? `act/${celebration.standing.feat.reward.id}`
+      : undefined;
+
   return (
-    <View pointerEvents="box-none" className="absolute inset-0 items-center justify-end">
+    <View pointerEvents="box-none" style={anchorStyle}>
       <Animated.View
         entering={ARRIVES}
         exiting={LEAVES}
         pointerEvents="box-none"
-        className="w-full max-w-[440px] px-3"
-        style={{ paddingBottom: Math.max(insets.bottom, keyboard, 12) + BOTTOM_CHROME }}
+        className="w-full max-w-[380px]"
         onLayout={(event) => width.set(event.nativeEvent.layout.width)}
         onAccessibilityEscape={onDone}
       >
         <GestureDetector gesture={swipe}>
-          <Animated.View collapsable={false} style={[FLOATS, swiped]}>
-            <View
-              accessibilityLabel={COLLECTION.earned}
-              className="flex-row gap-3 rounded-2xl border border-border bg-grouped-card py-3 pl-3 pr-1"
+          <Animated.View
+            collapsable={false}
+            style={[
+              swipedStyle,
+              {
+                borderRadius,
+                shadowColor: "#000000",
+                shadowOpacity: colorScheme === "dark" ? 0.34 : 0.14,
+                shadowRadius: 16,
+                shadowOffset: { width: 0, height: 6 },
+                elevation: 10,
+              },
+            ]}
+          >
+            <GlassSurface
+              chrome={Platform.OS === "ios" && colorScheme === "dark" ? "none" : undefined}
+              tintColor={Platform.OS === "ios" ? null : undefined}
+              className="overflow-hidden"
+              style={{
+                borderRadius,
+                borderWidth: 1,
+                borderColor: withAlpha(tint, celebration.tier === "moment" ? 0.28 : 0.46),
+              }}
             >
-              <View className="w-14 items-center justify-center">
-                <CellStill
-                  name={threadId ?? STAND_IN}
-                  look={wornId === undefined ? look : [wornId, ...look]}
-                  provider={driver}
-                  points={3}
-                  scene={feat.reward.kind === "act" ? `act/${feat.reward.id}` : undefined}
+              {/* Single-pass specular glint for Tier 2/3 notices */}
+              {celebration.tier !== "moment" && !reduced ? (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    {
+                      position: "absolute",
+                      top: 0,
+                      bottom: 0,
+                      width: 72,
+                      backgroundColor: withAlpha(tint, 0.16),
+                    },
+                    sheenStyle,
+                  ]}
                 />
-              </View>
-              <View className="min-w-0 flex-1 gap-0.5">
-                <AppText className={`text-3xs font-t3-bold uppercase tracking-wider ${hue.ink}`}>
-                  {COLLECTION.rarityFeat(RARITY_NAMES[feat.rarity])}
-                </AppText>
-                <AppText className="text-sm font-t3-medium text-foreground">
-                  {featName(feat)}
-                </AppText>
-                <AppText className="text-xs text-foreground-muted">{featSaid(feat, name)}</AppText>
-                {props.next === null ? null : (
-                  <AppText className="text-xs text-foreground-muted">
-                    {COLLECTION.nextRung(featName(props.next.feat))}
-                  </AppText>
-                )}
-                <View className="mt-1.5 flex-row flex-wrap items-center gap-x-3 gap-y-1">
-                  {wornId !== undefined && threadId !== null && name !== null && !wearing ? (
-                    <Button
-                      label={COLLECTION.putOn(name)}
-                      size="compact"
-                      tone="primary"
-                      disabled={connection === null}
-                      onPress={() => {
-                        if (connection === null) return;
-                        void wear(environmentId, connection, threadId, toggled(props.worn, wornId));
-                        if (!reduced) moment(threadId, "dressed", clockSeconds());
-                      }}
-                    />
-                  ) : null}
-                  <Pressable
-                    accessibilityRole="button"
-                    onPress={() => {
-                      onDone();
-                      openCollection();
-                    }}
-                    className="min-h-11 justify-center active:opacity-70"
-                  >
-                    <AppText className="text-sm text-primary-text">{COLLECTION.title}</AppText>
-                  </Pressable>
-                </View>
-              </View>
+              ) : null}
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={COLLECTION.dismiss}
-                onPress={onDone}
-                className="-mt-2 size-11 items-center justify-center active:opacity-70"
+                accessibilityLabel={`${copy.eyebrow}. ${copy.title}. ${copy.story}`}
+                onPress={() => {
+                  onDone();
+                  openCollection();
+                }}
+                className="flex-row items-center gap-2.5 py-2.5 pl-2.5 pr-3 active:opacity-85"
               >
-                <SymbolView
-                  name="xmark"
-                  size={14}
-                  tintColorClassName="accent-icon-muted"
-                  type="monochrome"
-                />
+                <View
+                  className="size-11 items-center justify-center rounded-2xl"
+                  style={{
+                    backgroundColor: withAlpha(tint, celebration.tier === "base" ? 0.2 : 0.12),
+                    borderWidth: 1,
+                    borderColor: withAlpha(tint, 0.3),
+                  }}
+                >
+                  <Animated.View style={hopStyle}>
+                    <CellStill
+                      name={threadId ?? STAND_IN}
+                      look={wornId === undefined ? look : [wornId, ...look]}
+                      provider={driver}
+                      points={2.5}
+                      scene={scene}
+                    />
+                  </Animated.View>
+                </View>
+                <View className="min-w-0 flex-1 gap-0.5">
+                  <AppText
+                    className="text-3xs font-t3-bold uppercase tracking-wider"
+                    style={{ color: tint }}
+                    numberOfLines={1}
+                  >
+                    {copy.eyebrow}
+                  </AppText>
+                  <AppText className="text-sm font-t3-semibold text-foreground" numberOfLines={1}>
+                    {copy.title}
+                  </AppText>
+                  <AppText className="text-xs text-foreground-muted" numberOfLines={1}>
+                    {copy.story}
+                  </AppText>
+                </View>
+                {canWear ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={COLLECTION.putOn(name ?? "")}
+                    onPress={(event) => {
+                      event.stopPropagation();
+                      if (connection === null || threadId === null || wornId === undefined) return;
+                      void wear(environmentId, connection, threadId, toggled(props.worn, wornId));
+                      if (!reduced) moment(threadId, "dressed", clockSeconds());
+                      setPutOnDone(true);
+                    }}
+                    className="rounded-full px-3 py-1.5 active:opacity-75"
+                    style={{
+                      backgroundColor: withAlpha(tint, 0.22),
+                      borderWidth: 1,
+                      borderColor: withAlpha(tint, 0.42),
+                    }}
+                  >
+                    <AppText className="text-xs font-t3-semibold text-foreground">Wear</AppText>
+                  </Pressable>
+                ) : (
+                  <View
+                    className="rounded-full px-2.5 py-1"
+                    style={{
+                      backgroundColor: withAlpha(tint, 0.16),
+                      borderWidth: 1,
+                      borderColor: withAlpha(tint, 0.3),
+                    }}
+                  >
+                    <AppText className="text-xs font-t3-semibold text-foreground">
+                      {copy.chip}
+                    </AppText>
+                  </View>
+                )}
               </Pressable>
-            </View>
+            </GlassSurface>
           </Animated.View>
         </GestureDetector>
       </Animated.View>

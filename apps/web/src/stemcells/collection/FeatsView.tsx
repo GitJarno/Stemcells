@@ -39,6 +39,7 @@ import { CellMini } from "../rail/CellMini";
 import { usePrimaryEnvironmentId } from "../upstream/disk";
 import { SettingsSection } from "../upstream/settings";
 import { markSeen } from "./read";
+import { ProgressionDeck } from "./ProgressionDeck";
 import { RewardCell } from "./RewardCell";
 import "./collection.css";
 
@@ -66,6 +67,9 @@ export function FeatsView(props: { readonly collection: Collection; readonly gro
   const near = nextUp(ladders);
   return (
     <>
+      {collection.progression === undefined ? null : (
+        <ProgressionDeck progression={collection.progression} />
+      )}
       <Summary
         tally={tallyOf(collection.feats)}
         today={collection.today}

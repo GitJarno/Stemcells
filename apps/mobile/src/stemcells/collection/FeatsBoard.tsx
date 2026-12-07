@@ -8,6 +8,7 @@ import { Pressable, View } from "react-native";
 import type { MachineConnection } from "../upstream/machines";
 import { AppText, SymbolView } from "../upstream/disk";
 import { NextCard, RewardCell, Rung, SecretTile, Summary, useFreshFeats } from "./FeatsView";
+import { ProgressionDeck } from "./ProgressionDeck";
 import { BAR, HUES, NEW_DOT } from "./hues";
 import {
   COLLECTION,
@@ -53,62 +54,72 @@ export function FeatsBoard(props: {
   const tally = tallyOf(collection.feats);
   const near = nextUp(ladders);
   return (
-    <View className="flex-row items-start gap-6">
-      <View className="gap-6" style={{ width: SIDE }}>
-        <Summary
-          environmentId={environmentId}
-          tally={tally}
-          today={collection.today}
-          backfilled={collection.backfilled}
-        />
-        <Ranks earned={tally.all.earned} />
-        <Section title={COLLECTION.nextUp}>
-          {near.length === 0 ? (
-            <AppText className="px-2 text-sm text-foreground-muted">
-              {COLLECTION.nextUpNone}
-            </AppText>
-          ) : (
-            <View className="gap-2">
-              {near.map((ladder) => (
-                <NextCard key={ladder.measure} ladder={ladder} fill />
+    <View className="gap-6">
+      {collection.progression === undefined ? null : (
+        <ProgressionDeck progression={collection.progression} wide />
+      )}
+      <View className="flex-row items-start gap-6">
+        <View className="gap-6" style={{ width: SIDE }}>
+          <Summary
+            environmentId={environmentId}
+            tally={tally}
+            today={collection.today}
+            backfilled={collection.backfilled}
+          />
+          <Ranks earned={tally.all.earned} />
+          <Section title={COLLECTION.nextUp}>
+            {near.length === 0 ? (
+              <AppText className="px-2 text-sm text-foreground-muted">
+                {COLLECTION.nextUpNone}
+              </AppText>
+            ) : (
+              <View className="gap-2">
+                {near.map((ladder) => (
+                  <NextCard key={ladder.measure} ladder={ladder} fill />
+                ))}
+              </View>
+            )}
+          </Section>
+        </View>
+        <View className="min-w-0 flex-1 gap-6">
+          {SEGMENTS.map((segment) => {
+            const count = tally.segments.find((each) => each.segment === segment);
+            return (
+              <Section
+                key={segment}
+                title={SEGMENT_NAMES[segment]}
+                trailing={
+                  <AppText className="shrink text-xs text-foreground-muted" numberOfLines={1}>
+                    {SEGMENT_ABOUT[segment]}
+                    {count === undefined ? "" : `  ·  ${COLLECTION.count(count.earned, count.of)}`}
+                  </AppText>
+                }
+              >
+                <View className="overflow-hidden rounded-2xl bg-grouped-card">
+                  {ladders
+                    .filter((ladder) => ladder.segment === segment)
+                    .map((ladder, n) => (
+                      <TrackRow
+                        key={ladder.measure}
+                        ladder={ladder}
+                        fresh={fresh}
+                        first={n === 0}
+                      />
+                    ))}
+                </View>
+              </Section>
+            );
+          })}
+          <Section title={COLLECTION.secrets}>
+            <View className="-m-1 flex-row flex-wrap">
+              {secrets.map((standing) => (
+                <View key={standing.feat.id} className="w-1/2 p-1">
+                  <SecretTile standing={standing} fresh={fresh.has(standing.feat.id)} />
+                </View>
               ))}
             </View>
-          )}
-        </Section>
-      </View>
-      <View className="min-w-0 flex-1 gap-6">
-        {SEGMENTS.map((segment) => {
-          const count = tally.segments.find((each) => each.segment === segment);
-          return (
-            <Section
-              key={segment}
-              title={SEGMENT_NAMES[segment]}
-              trailing={
-                <AppText className="shrink text-xs text-foreground-muted" numberOfLines={1}>
-                  {SEGMENT_ABOUT[segment]}
-                  {count === undefined ? "" : `  ·  ${COLLECTION.count(count.earned, count.of)}`}
-                </AppText>
-              }
-            >
-              <View className="overflow-hidden rounded-2xl bg-grouped-card">
-                {ladders
-                  .filter((ladder) => ladder.segment === segment)
-                  .map((ladder, n) => (
-                    <TrackRow key={ladder.measure} ladder={ladder} fresh={fresh} first={n === 0} />
-                  ))}
-              </View>
-            </Section>
-          );
-        })}
-        <Section title={COLLECTION.secrets}>
-          <View className="-m-1 flex-row flex-wrap">
-            {secrets.map((standing) => (
-              <View key={standing.feat.id} className="w-1/2 p-1">
-                <SecretTile standing={standing} fresh={fresh.has(standing.feat.id)} />
-              </View>
-            ))}
-          </View>
-        </Section>
+          </Section>
+        </View>
       </View>
     </View>
   );
