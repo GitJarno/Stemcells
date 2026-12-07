@@ -11,6 +11,7 @@ export interface MountedVolume {
 }
 
 const DF_LINE = /^(\/dev\/disk\S+)\s+(\d+)\s+\d+\s+(\d+)\s+\d+%\s+(.+)$/;
+const LINUX_DF_LINE = /^(\/dev\/\S+)\s+(\d+)\s+\d+\s+(\d+)\s+\d+%\s+(.+)$/;
 
 /** The lines of `df -Plk` on a physical or synthesized disk; a mount's name may hold spaces. */
 export function parseDf(output: string): ReadonlyArray<MountedVolume> {
@@ -27,6 +28,52 @@ export function parseDf(output: string): ReadonlyArray<MountedVolume> {
     });
   }
   return volumes;
+}
+
+/** Parses Linux `df -Plk` output for local block devices mounted outside OS pseudo-filesystems. */
+export function parseLinuxDf(output: string): ReadonlyArray<MountedVolume> {
+  const volumes: Array<MountedVolume> = [];
+  for (const line of output.split("\n")) {
+    const match = LINUX_DF_LINE.exec(line);
+    if (match === null) continue;
+    const [, device = "", blocks = "0", available = "0", mount = ""] = match;
+    if (device.startsWith("/dev/loop")) continue;
+    volumes.push({
+      device,
+      mount,
+      total: Number(blocks) * 1024,
+      free: Number(available) * 1024,
+    });
+  }
+  return volumes;
+}
+
+const LINUX_SYSTEM_MOUNTS = new Set(["/", "/boot", "/boot/efi", "/efi", "/home", "/var", "/tmp"]);
+
+/**
+ * A secondary mounted drive on Linux (e.g. `/mnt/data`, `/media/user/usb`, `/run/media/...`,
+ * `/data`). Skips root, boot, snap, and container overlay mounts.
+ */
+export function isLinuxDriveMount(mount: string): boolean {
+  if (!mount.startsWith("/") || LINUX_SYSTEM_MOUNTS.has(mount)) return false;
+  if (
+    mount.startsWith("/boot/") ||
+    mount.startsWith("/snap/") ||
+    mount.startsWith("/sys/") ||
+    mount.startsWith("/proc/") ||
+    mount.startsWith("/dev/") ||
+    mount.startsWith("/var/lib/")
+  ) {
+    return false;
+  }
+  return true;
+}
+
+/** Human-friendly label for a Linux mount point ("/mnt/data" -> "data"). */
+export function linuxMountName(mount: string): string {
+  const trimmed = mount.replace(/\/+$/, "");
+  const slash = trimmed.lastIndexOf("/");
+  return slash >= 0 && slash < trimmed.length - 1 ? trimmed.slice(slash + 1) : trimmed || mount;
 }
 
 /**

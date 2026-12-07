@@ -67,10 +67,14 @@ function makeDrivesStore(environmentId: EnvironmentId) {
       if (listeners.size === 1) {
         poll();
         timer = setInterval(poll, DRIVES_EVERY_MS);
+        document.addEventListener("visibilitychange", poll);
       }
       return () => {
         listeners.delete(listener);
-        if (listeners.size === 0) clearInterval(timer);
+        if (listeners.size === 0) {
+          clearInterval(timer);
+          document.removeEventListener("visibilitychange", poll);
+        }
       };
     },
   };
@@ -127,7 +131,7 @@ export function useListedDrives(environmentId: EnvironmentId | null, label: stri
   };
 }
 
-const refreshDrives = (environmentId: EnvironmentId) => drivesStoreOf(environmentId).read();
+export const refreshDrives = (environmentId: EnvironmentId) => drivesStoreOf(environmentId).read();
 
 /** Opens or closes a drive to being looked inside; false when the machine didn't take it. */
 export async function setLookInside(
@@ -165,6 +169,14 @@ async function fetchDriveReading(
   return answer.body as DriveReading;
 }
 
+interface CachedDriveReading {
+  readonly reading: DriveReading;
+  readonly text: string;
+}
+
+/** In-memory per-drive cache so switching drives or machines renders in 0 ms without flicker. */
+const readingCache = new Map<string, CachedDriveReading>();
+
 interface HeldReading {
   readonly key: string;
   readonly reading: DriveReading | null;
@@ -174,11 +186,15 @@ interface HeldReading {
 /**
  * A drive, read again every few seconds while the page is visible: free space live, the measurement
  * as soon as its walk ends. Reading a drive keeps its walk alive: the machine stops one nobody asks
- * about. A reading belongs to its drive: switching shows nothing of the last one.
+ * about. Switching drives shows its cached reading immediately while revalidating in the background,
+ * and identical poll responses keep the same reference so React and Canvas do zero redundant work.
  */
 export function useDriveReading(environmentId: EnvironmentId | null, driveId: string) {
   const key = `${environmentId}/${driveId}`;
-  const [held, setHeld] = useState<HeldReading | null>(null);
+  const [held, setHeld] = useState<HeldReading | null>(() => {
+    const cached = readingCache.get(key);
+    return cached === undefined ? null : { key, reading: cached.reading, failed: false };
+  });
   const readNow = useRef<(again: boolean) => void>(() => undefined);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Poll the drive while visible, faster during a scan, and stop the timer on unmount or a change of drive.
@@ -187,6 +203,8 @@ export function useDriveReading(environmentId: EnvironmentId | null, driveId: st
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let latest = 0;
+    const cached = readingCache.get(key);
+    let lastText = cached?.text ?? "";
     const read = async (again: boolean) => {
       clearTimeout(timer);
       latest += 1;
@@ -197,24 +215,44 @@ export function useDriveReading(environmentId: EnvironmentId | null, driveId: st
         // A read overtaken by a newer one neither shows nor starts a second chain of reads.
         if (stopped || ticket !== latest) return;
         if (next !== null) scanning = next.scanning;
-        setHeld((last) =>
-          next === null
-            ? { key, reading: last?.key === key ? last.reading : null, failed: true }
-            : { key, reading: next, failed: false },
-        );
+        if (next === null) {
+          lastText = "";
+          setHeld((last) => ({
+            key,
+            reading: last?.key === key ? last.reading : (readingCache.get(key)?.reading ?? null),
+            failed: true,
+          }));
+        } else {
+          const text = JSON.stringify(next);
+          if (text !== lastText) {
+            lastText = text;
+            readingCache.set(key, { reading: next, text });
+            setHeld({ key, reading: next, failed: false });
+          }
+        }
       }
-      // Faster while a walk runs, so its progress and its end show promptly.
-      if (!stopped) timer = setTimeout(() => void read(false), scanning ? 2_000 : 5_000);
+      // Faster while a walk runs, so live progressive bands and completion show promptly.
+      if (!stopped) timer = setTimeout(() => void read(false), scanning ? 1_200 : 5_000);
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void read(false);
     };
     readNow.current = (again) => void read(again);
     void read(false);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, [key, environmentId, driveId]);
 
-  const current = held?.key === key ? held : null;
+  const current =
+    held?.key === key
+      ? held
+      : readingCache.has(key)
+        ? { key, reading: readingCache.get(key)!.reading, failed: false }
+        : null;
   return {
     reading: current?.reading ?? null,
     failed: current?.failed ?? false,

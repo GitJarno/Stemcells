@@ -164,8 +164,12 @@ describe("the disk walk", () => {
     near(finding("worktrees")?.bytes, MB / 2 + MB);
     expect(finding("worktrees")?.count).toBe(2);
     near(finding("temporary")?.bytes, MB / 2 + 2 * MB);
-    expect(finding("temporary")?.paths[0]?.path).toBe(`${root}/tmp`);
+    expect(finding("temporary")?.paths[0]?.path).toBe(`${root}/tmp/venv`);
+    expect(finding("temporary")?.paths[1]?.path).toBe(`${root}/tmp`);
     near(finding("caches")?.bytes, 1 * MB + MB);
+    expect(finding("caches")?.paths.map((entry) => entry.path)).toEqual(
+      expect.arrayContaining([`${root}/C/com.app`]),
+    );
   });
 
   it("lists findings and measured kinds biggest first, then macOS & other, then free", () => {

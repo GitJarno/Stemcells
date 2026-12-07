@@ -38,9 +38,11 @@ export {
 export {
   DISK_PATH,
   STARTUP_DRIVE,
+  type DiskReading,
   type Drive,
   type DriveReading,
   type MachineDrives,
+  type WorktreeCellStatus,
 } from "../../../../web/src/stemcells/disk/wire.ts";
 export {
   moveEnded,

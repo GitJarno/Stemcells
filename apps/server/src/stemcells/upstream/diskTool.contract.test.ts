@@ -15,6 +15,7 @@ import * as McpHttpServer from "../../mcp/McpHttpServer.ts";
 import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpToolAccessTestkit from "../../mcp/McpToolAccess.testkit.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import * as PeerForwarding from "../../peer/PeerForwarding.ts";
 import * as UpstreamDisk from "./disk.ts";
 import { registerDiskTool } from "./diskTool.ts";
 
@@ -116,3 +117,46 @@ it.live("a Cell's first report waits for the walk, and the next reuses it", () =
     ),
   );
 });
+
+it.effect(
+  "forwards stemcells_disk_report to a linked environment when environmentId names one",
+  () => {
+    const remoteId = EnvironmentId.make("environment-remote-disk");
+    const forwarded: Array<string> = [];
+    const layer = registerDiskTool(McpHttpServer.toolkitRegistration).pipe(
+      Layer.provideMerge(McpHttpServer.layerInProcessMcpServer),
+      Layer.provideMerge(McpToolAccessTestkit.liveThreadsLayer),
+      Layer.provide(
+        Layer.mergeAll(
+          Layer.succeed(UpstreamDisk.HostPlatform, "linux"),
+          Layer.succeed(UpstreamDisk.HostHome, NodeOS.tmpdir()),
+          Layer.mock(ProjectStore.ProjectStoreV2)({ listShells: () => Effect.succeed([]) }),
+          ServerConfig.layerTest(NodeOS.tmpdir(), { prefix: "stemcells-disk-remote-" }).pipe(
+            Layer.provide(NodeServices.layer),
+          ),
+          Layer.mock(PeerForwarding.PeerForwarding)({
+            call: (_scope, tool, environmentId) => {
+              forwarded.push(`${tool.name}@${environmentId}`);
+              return Effect.succeed({
+                measured: true,
+                report: "# What Stemcells measured on remote",
+              }) as never;
+            },
+          }),
+        ),
+      ),
+    );
+    return Effect.gen(function* () {
+      const server = yield* McpServer.McpServer;
+      const result = yield* server
+        .callTool({ name: "stemcells_disk_report", arguments: { environmentId: remoteId } })
+        .pipe(
+          Effect.provideService(McpInvocationContext.McpInvocationContext, invocation),
+          Effect.provideService(McpSchema.McpServerClient, client),
+        );
+      expect(result.isError).toBe(false);
+      expect(forwarded).toEqual([`stemcells_disk_report@${remoteId}`]);
+      expect((result.structuredContent as { report: string }).report).toContain("remote");
+    }).pipe(Effect.provide(layer));
+  },
+);

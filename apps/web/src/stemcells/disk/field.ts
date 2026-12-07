@@ -151,10 +151,13 @@ export function fieldLayout(
 /** Where a finding's bytes sit on the map, so "what could come back" can show them there. */
 const FINDING_BANDS: Readonly<Record<string, string>> = {
   caches: "caches",
+  logs: "caches",
   temporary: "caches",
   buildData: "tools",
   simulators: "tools",
+  simulatorRuntimes: "tools",
   deviceSupport: "tools",
+  archives: "tools",
   buildOutput: "code",
   dependencies: "code",
   worktrees: "code",

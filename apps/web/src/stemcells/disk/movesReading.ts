@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 
 import type { EnvironmentId } from "../upstream/disk";
 import { callMachine } from "../upstream/machines";
+import { refreshDrives } from "./diskReading";
 import { MOVES_EVERY_MS, MOVES_PATH, moveEnded, type MovesAnswer } from "./moves";
 
 // Where a machine's movable folders live, read from its own server: every 10 s while the page
@@ -24,7 +25,10 @@ function makeMovesStore(environmentId: EnvironmentId) {
     const ended = moveEnded(state, next);
     state = next;
     for (const listener of listeners) listener();
-    if (ended !== null) for (const tell of endings) tell(ended);
+    if (ended !== null) {
+      if (ended.ok) void refreshDrives(environmentId);
+      for (const tell of endings) tell(ended);
+    }
   };
   const read = async () => {
     if (reading || document.visibilityState !== "visible") return schedule();

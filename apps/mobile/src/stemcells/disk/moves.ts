@@ -2,7 +2,7 @@ import { useSyncExternalStore } from "react";
 import { AppState } from "react-native";
 
 import { useMachineConnection } from "../upstream/disk";
-import { callLine } from "./drives";
+import { callLine, refreshDrives } from "./drives";
 import { MOVES_EVERY_MS, MOVES_PATH, moveEnded, type MovesAnswer } from "./kit";
 
 // Where a machine's movable folders live, from its own server, as the Mac's page reads them
@@ -26,7 +26,10 @@ function makeMovesStore(environmentId: string) {
     const ended = moveEnded(state, next);
     state = next;
     for (const listener of listeners) listener();
-    if (ended !== null) for (const tell of endings) tell(ended);
+    if (ended !== null) {
+      if (ended.ok) void refreshDrives(environmentId);
+      for (const tell of endings) tell(ended);
+    }
   };
   const read = async () => {
     if (reading || AppState.currentState !== "active") return schedule();

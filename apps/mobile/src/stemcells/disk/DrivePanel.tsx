@@ -2,7 +2,12 @@ import { type ReactNode, useState } from "react";
 import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
-import { DRIVE_INSIDE, diskBytes } from "../../../../../stemcells/words/disk.ts";
+import {
+  DISK_SNAPSHOTS,
+  DRIVE_INSIDE,
+  diskBytes,
+  focusedCleanupAsk,
+} from "../../../../../stemcells/words/disk.ts";
 import { Shelf } from "../edge/Shelf";
 import {
   AppText,
@@ -35,6 +40,7 @@ import {
   SHELF_MOST_CELLS,
   STARTUP_DRIVE,
 } from "./kit";
+import { useFreeSpace } from "./useFreeSpace";
 import { useWarnBelow } from "./warn";
 
 // One drive of any connected machine at a time, as the Mac's Settings › Disk shows it
@@ -334,9 +340,11 @@ function measuredNote(reading: DriveReading, external: boolean, layout: FieldLay
   const each = layout === null ? "" : `Each cell is about ${diskBytes(roundUnit(layout.unit))}. `;
   const { map } = reading;
   if (map === null) return each;
-  const when = `Measured ${ago(map.measuredAt, Date.now())}${
-    map.partial ? ", stopped at its limit: sizes are at least these" : ""
-  }.`;
+  const when = reading.live
+    ? "Measuring live: numbers update as folders finish."
+    : `Measured ${ago(map.measuredAt, Date.now())}${
+        map.partial ? ", stopped at its limit: sizes are at least these" : ""
+      }.`;
   return `${each}${when} ${
     external
       ? DRIVE_INSIDE.footnote
@@ -369,6 +377,9 @@ export function DrivePanel(props: {
   // Once the machine takes the choice, the drive it was made for is measured, if it still shows.
   const lookInsideChoice = useLookInside(environmentId, reached, drive, () => measureAgain(key));
   const moves = useMoves(environmentId);
+  const freeSpace = useFreeSpace(environmentId, "replace");
+  const [openingFree, setOpeningFree] = useState(false);
+  const [openFinding, setOpenFinding] = useState<string | null>(null);
   const [width, setWidth] = useState(0);
 
   const volume =
@@ -422,6 +433,7 @@ export function DrivePanel(props: {
     : "Not measured: the system, your own files in Documents, Desktop and Downloads, other apps' data.";
   const findings = map?.findings ?? [];
   const findingsTotal = findings.reduce((sum, finding) => sum + finding.bytes, 0);
+  const snapshotsCount = !external ? (map?.snapshots?.count ?? 0) : 0;
   const previewing = (kind: string) =>
     preview !== null && preview.length === 1 && preview[0]?.kind === kind;
   const statusColor = (bytes: number) => rgbCss(tones[diskPressure(free + bytes, warnBelow)]);
@@ -446,6 +458,20 @@ export function DrivePanel(props: {
             systemNote={systemNote}
             focus={focus}
             preview={preview}
+            action={
+              !external && freeSpace !== null ? (
+                <Button
+                  label="Free space"
+                  tone="secondary"
+                  size="compact"
+                  loading={openingFree}
+                  onPress={() => {
+                    setOpeningFree(true);
+                    void freeSpace().finally(() => setOpeningFree(false));
+                  }}
+                />
+              ) : undefined
+            }
             onFocus={setFocus}
           />
         )}
@@ -462,11 +488,18 @@ export function DrivePanel(props: {
               onSelect={(nextMachine, nextDrive) => {
                 // What was lit or previewed belongs to the visit, not the drive.
                 setHeld(null);
+                setOpenFinding(null);
                 props.onSelect(nextMachine, nextDrive);
               }}
             />
           ))}
         </Shelf>
+      ) : null}
+
+      {snapshotsCount > 0 ? (
+        <AppText textRole="footnote" className="px-2 text-foreground-muted">
+          {DISK_SNAPSHOTS.note(snapshotsCount)}
+        </AppText>
       ) : null}
 
       {reach === "relay" ? (
@@ -576,6 +609,13 @@ export function DrivePanel(props: {
         >
           {findings.map((finding, index) => {
             const on = previewing(finding.kind);
+            const expanded = openFinding === finding.kind && finding.paths.length > 0;
+            const largest = finding.paths[0]?.bytes ?? 1;
+            const toggleFinding = () => {
+              const nextOpen = !expanded && finding.paths.length > 0;
+              setOpenFinding(nextOpen ? finding.kind : null);
+              setPreview(nextOpen || !on ? [finding] : null);
+            };
             return (
               <View
                 key={finding.kind}
@@ -583,8 +623,11 @@ export function DrivePanel(props: {
               >
                 <RowPressable
                   accessibilityRole="button"
-                  accessibilityState={{ selected: on }}
-                  onPress={() => setPreview(on ? null : [finding])}
+                  accessibilityState={{
+                    expanded: finding.paths.length > 0 ? expanded : undefined,
+                    selected: on,
+                  }}
+                  onPress={toggleFinding}
                   className="bg-grouped-card"
                 >
                   <View className="min-h-14 flex-row items-center gap-3 px-4 py-3">
@@ -611,19 +654,84 @@ export function DrivePanel(props: {
                             ? `${finding.note} · ${finding.countLabel}`
                             : finding.note}
                       </AppText>
-                      <MoveButton
-                        environmentId={environmentId}
-                        kind={finding.kind}
-                        bytes={finding.bytes}
-                        drives={known.drives}
-                        moves={moves}
-                      />
+                      <View className="flex-row flex-wrap items-center gap-2">
+                        <MoveButton
+                          environmentId={environmentId}
+                          kind={finding.kind}
+                          bytes={finding.bytes}
+                          drives={known.drives}
+                          moves={moves}
+                        />
+                        {freeSpace === null ? null : (
+                          <View className="-mb-2 -ml-3 items-start">
+                            <Button
+                              label="Review"
+                              tone="text"
+                              size="compact"
+                              loading={openingFree}
+                              onPress={() => {
+                                setOpeningFree(true);
+                                void freeSpace(focusedCleanupAsk(finding.title)).finally(() =>
+                                  setOpeningFree(false),
+                                );
+                              }}
+                            />
+                          </View>
+                        )}
+                      </View>
                     </View>
                     <AppText textRole="footnote" className="text-foreground" style={NUMBERS}>
                       {diskBytes(finding.bytes)}
                     </AppText>
+                    {finding.paths.length > 0 ? (
+                      <SymbolView
+                        name={expanded ? "chevron.down" : "chevron.right"}
+                        size={13}
+                        tintColorClassName="accent-chevron"
+                        type="monochrome"
+                        weight="semibold"
+                      />
+                    ) : null}
                   </View>
                 </RowPressable>
+                {expanded ? (
+                  <View className="gap-1 bg-grouped-card px-4 pb-3 pl-6">
+                    {finding.paths.slice(0, 10).map((item) => (
+                      <View key={item.path} className="flex-row items-center gap-3 py-0.5">
+                        <AppText
+                          className="min-w-0 flex-1 text-xs text-foreground-muted"
+                          numberOfLines={1}
+                        >
+                          {item.name}
+                          {item.status === "active"
+                            ? " · Active Cell"
+                            : item.status === "settled"
+                              ? " · Asleep"
+                              : item.status === "orphan"
+                                ? " · Orphan"
+                                : ""}
+                        </AppText>
+                        <View className="h-1 w-12 overflow-hidden rounded-full bg-border">
+                          <View
+                            className="h-full rounded-full bg-foreground-muted"
+                            style={{ width: `${Math.max(5, (item.bytes / largest) * 100)}%` }}
+                          />
+                        </View>
+                        <AppText
+                          className="w-14 text-right text-xs text-foreground-muted"
+                          style={NUMBERS}
+                        >
+                          {diskBytes(item.bytes)}
+                        </AppText>
+                      </View>
+                    ))}
+                    {finding.paths.length > 10 ? (
+                      <AppText className="text-2xs text-foreground-muted">
+                        +{finding.paths.length - 10} more in report
+                      </AppText>
+                    ) : null}
+                  </View>
+                ) : null}
               </View>
             );
           })}

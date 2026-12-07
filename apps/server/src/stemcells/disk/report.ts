@@ -5,18 +5,46 @@ import {
   FINDING_TITLES,
   findingCount,
   findingRisk,
+  systemBucketTitle,
   type FindingKind,
 } from "./rules.ts";
-import type { DiskMap } from "./walk.ts";
+import type { DiskItem, DiskMap } from "./walk.ts";
 import { diskBytes } from "../../../../../stemcells/words/disk.ts";
 
 // What `stemcells_disk_report` hands the cleanup Cell: the last measurement, each finding's
-// paths with their sizes. Evidence for proposing, never permission to delete: the disk keeps
-// changing under other apps and Cells, so the report says to check each item again right before
-// removing it, and how.
+// paths with their sizes, simulator runtimes, local snapshots, and Cell worktree status.
+// Evidence for proposing, never permission to delete: the disk keeps changing under other apps
+// and Cells, so the report says to check each item again right before removing it, and how.
+
+function formatFindingItem(kind: FindingKind, item: DiskItem): string {
+  const parts: Array<string> = [];
+  if (item.label !== undefined) {
+    parts.push(`${item.label} (${code(item.path)}): ${diskBytes(item.bytes)}`);
+  } else {
+    parts.push(`${code(item.path)}: ${diskBytes(item.bytes)}`);
+  }
+  if (item.status === "active") {
+    parts.push("active Cell here: do not touch");
+  } else if (item.status === "settled") {
+    parts.push("asleep Cell's worktree · git state not read");
+  } else if (item.status === "orphan") {
+    parts.push("no Cell uses this worktree · git state not read");
+  } else if (kind === "worktrees") {
+    parts.push("a git checkout, its state not read");
+  }
+  if (item.detail !== undefined) parts.push(item.detail);
+  if (item.command !== undefined) parts.push(`remove with ${code(item.command)}`);
+  return `- ${parts.join(" · ")}`;
+}
 
 /** The measurement as the Cell reads it: facts, never verdicts. */
-export function diskReport(map: DiskMap, machine: string, zone?: string): string {
+export function diskReport(
+  map: DiskMap,
+  machine: string,
+  zone?: string,
+  platform: NodeJS.Platform = "darwin",
+): string {
+  const systemTitle = systemBucketTitle(platform);
   const lines = [
     `# What Stemcells measured on ${machine}`,
     "",
@@ -40,15 +68,20 @@ export function diskReport(map: DiskMap, machine: string, zone?: string): string
         ]
       : []),
     "- Git state and processes in use were not checked: check them for each item you propose.",
-    "- “macOS & other” is what the walk doesn't read: the system, the person's own files (Documents, Desktop, Downloads, media), other users, other apps' private data, local snapshots, swap.",
+    `- “${systemTitle}” is what the walk doesn't read: the system, the person's own files (Documents, Desktop, Downloads, media), other users, other apps' private data, local snapshots, swap.`,
     "",
     `Disk: ${diskBytes(map.free)} free of ${diskBytes(map.total)}.`,
-    "",
-    "## Where the space is",
   ];
+  if (map.snapshots && map.snapshots.count > 0) {
+    lines.push(
+      `Local snapshots: ${map.snapshots.count} (${map.snapshots.names.slice(0, 6).join(", ")}). macOS frees their space on demand; deleting files may not immediately raise df free space while snapshots hold old blocks.`,
+    );
+  }
+  lines.push("", "## Where the space is");
   for (const bucket of map.buckets) {
     if (bucket.kind === "free") continue;
-    lines.push(`- ${DISK_KIND_TITLES[bucket.kind]}: ${diskBytes(bucket.bytes)}`);
+    const title = bucket.kind === "system" ? systemTitle : DISK_KIND_TITLES[bucket.kind];
+    lines.push(`- ${title}: ${diskBytes(bucket.bytes)}`);
   }
   lines.push("", "## Candidates");
   for (const finding of map.findings) {
@@ -59,10 +92,7 @@ export function diskReport(map: DiskMap, machine: string, zone?: string): string
       `### ${FINDING_TITLES[finding.kind]}: ${diskBytes(finding.bytes)}${count ? ` (${count})` : ""}; ${lowerNote(finding.kind)}, ${findingRisk(finding.kind)} risk`,
     );
     for (const path of finding.paths) {
-      const what = `${code(path.path)}: ${diskBytes(path.bytes)}`;
-      lines.push(
-        `- ${finding.kind === "worktrees" ? `${what} · a git checkout, its state not read` : what}`,
-      );
+      lines.push(formatFindingItem(finding.kind, path));
     }
   }
   lines.push(

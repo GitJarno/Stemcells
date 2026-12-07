@@ -3,10 +3,13 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   driveDetail,
   isDiskImage,
+  isLinuxDriveMount,
   isVolumesMount,
+  linuxMountName,
   makeDuTally,
   parseDf,
   parseDiskInfo,
+  parseLinuxDf,
 } from "./drives.ts";
 
 describe("what df prints", () => {
@@ -100,6 +103,19 @@ describe("what du prints", () => {
     ]);
     expect(folders[0]?.items.map((item) => item.name)).toEqual(["2024", "2023"]);
     expect(tally.counted()).toBe(1150 * 1024);
+  });
+
+  it("parses Linux block mounts while skipping root, loop, and pseudo mounts", () => {
+    const volumes = parseLinuxDf(`Filesystem     1024-blocks      Used Available Capacity Mounted on
+/dev/nvme0n1p2   500000000 300000000 180000000      63% /
+/dev/loop0           65536     65536         0     100% /snap/core22/1
+/dev/sda1        976557744 100000000 876557744      11% /mnt/archive
+/dev/sdb1        488278872  50000000 438278872      11% /media/user/Fast SSD`);
+    const drives = volumes.filter((volume) => isLinuxDriveMount(volume.mount));
+    expect(drives.map((drive) => [linuxMountName(drive.mount), drive.mount])).toEqual([
+      ["archive", "/mnt/archive"],
+      ["Fast SSD", "/media/user/Fast SSD"],
+    ]);
   });
 
   it("says it read nothing when macOS kept it out of the drive", () => {

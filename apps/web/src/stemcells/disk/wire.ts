@@ -1,11 +1,21 @@
 // The disk routes' answers, as a machine's server sends them (`apps/server/src/stemcells/disk/
 // http.ts`): plain types, so the web and the phone read one shape.
 
+export type WorktreeCellStatus = "active" | "settled" | "orphan";
+
 /** `GET /api/stemcells/disk`, as the server sends it. */
 export interface DiskItem {
   readonly path: string;
   readonly name: string;
   readonly bytes: number;
+  readonly status?: WorktreeCellStatus;
+  readonly detail?: string;
+  readonly command?: string;
+}
+
+export interface DiskSnapshots {
+  readonly count: number;
+  readonly names: ReadonlyArray<string>;
 }
 
 export interface DiskReading {
@@ -20,6 +30,8 @@ export interface DiskReading {
   };
   readonly scanning: boolean;
   readonly counted: number;
+  /** True while `map` is a live in-progress snapshot of an initial scan. */
+  readonly live?: boolean;
   readonly map: {
     readonly measuredAt: number;
     readonly partial: boolean;
@@ -40,6 +52,7 @@ export interface DiskReading {
       readonly paths: ReadonlyArray<DiskItem>;
     }>;
     readonly unreadable: ReadonlyArray<string>;
+    readonly snapshots?: DiskSnapshots;
   } | null;
 }
 

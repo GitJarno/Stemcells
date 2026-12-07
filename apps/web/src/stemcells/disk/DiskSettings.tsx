@@ -27,9 +27,11 @@ import {
 import {
   CLEANUP_PROMISE,
   DISK_NOTICE,
+  DISK_SNAPSHOTS,
   DISK_WARN,
   DRIVE_INSIDE,
   diskBytes,
+  focusedCleanupAsk,
 } from "../../../../../stemcells/words/disk.ts";
 import { openCleanupCell } from "./cleanupCell";
 import { chooseOnMachine, setLookInside, useDriveReading, useDrives } from "./diskReading";
@@ -41,7 +43,13 @@ import { fieldBands, fieldLayout, roundUnit, type FieldFinding, type FieldLayout
 import { bandColor, rgbCss, type FieldColors } from "./fieldColors";
 import type { FieldFocus } from "./fieldMotion";
 import { SOON_BELOW, WARN_CHOICES } from "./pressure";
-import { type Drive, type DriveReading, STARTUP_DRIVE } from "./wire";
+import {
+  type DiskReading,
+  type Drive,
+  type DriveReading,
+  type WorktreeCellStatus,
+  STARTUP_DRIVE,
+} from "./wire";
 
 // Settings › Disk: any drive of any connected machine, one at a time, in the same page. The app
 // deletes nothing itself: "Free space" opens a new Cell in that machine's Disk project with the ask
@@ -152,6 +160,17 @@ const Swatch = ({ color }: { readonly color: string }) => (
   <span aria-hidden className="size-2.5 shrink-0 rounded-sm" style={{ background: color }} />
 );
 
+const STATUS_BADGE: Readonly<
+  Record<
+    WorktreeCellStatus,
+    { readonly label: string; readonly variant: "info" | "secondary" | "warning" }
+  >
+> = {
+  active: { label: "Active Cell", variant: "info" },
+  settled: { label: "Asleep", variant: "secondary" },
+  orphan: { label: "Orphan", variant: "warning" },
+};
+
 /** One band of the field, in words: hovering lights its cells, and it opens to what's in it. */
 function BandRow(props: {
   readonly layout: FieldLayout;
@@ -228,6 +247,153 @@ function BandRow(props: {
   );
 }
 
+type Finding = NonNullable<DiskReading["map"]>["findings"][number];
+
+/** One reclaimable finding: expandable to inspect its biggest items, with Move or focused Review. */
+function FindingRow(props: {
+  readonly finding: Finding;
+  readonly environmentId: EnvironmentId | null;
+  readonly drives: ReadonlyArray<Drive>;
+  readonly moves: ReturnType<typeof useMoves>;
+  readonly openCell: ReturnType<typeof useOpenDiskCell>;
+  readonly onPreview: (preview: ReadonlyArray<FieldFinding> | null) => void;
+}) {
+  const { finding, environmentId, openCell, onPreview } = props;
+  const [open, setOpen] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const opens = finding.paths.length > 0;
+  const largest = finding.paths[0]?.bytes ?? 1;
+  const toggle = () => {
+    if (opens) setOpen((was) => !was);
+  };
+  const reviewCategory = async () => {
+    if (openCell === null) return;
+    setReviewing(true);
+    await openCleanupCell(openCell, focusedCleanupAsk(finding.title)).finally(() =>
+      setReviewing(false),
+    );
+  };
+  return (
+    <SettingsRow
+      tabIndex={0}
+      role={opens ? "button" : undefined}
+      aria-expanded={opens ? open : undefined}
+      className={opens ? "cursor-pointer" : undefined}
+      onClick={toggle}
+      onKeyDown={(event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          toggle();
+        }
+      }}
+      onPointerEnter={() => onPreview([finding])}
+      onPointerLeave={() => onPreview(null)}
+      onFocus={() => onPreview([finding])}
+      onBlur={() => onPreview(null)}
+      title={
+        <span className="flex items-center gap-1.5">
+          {finding.title}
+          <Badge size="sm" variant={finding.risk === "low" ? "success" : "warning"}>
+            {finding.risk === "low" ? "Low risk" : "Medium risk"}
+          </Badge>
+          {opens ? (
+            <ChevronRightIcon
+              aria-hidden
+              className={`size-3.5 text-muted-foreground transition-transform duration-150 ${open ? "rotate-90" : ""}`}
+            />
+          ) : null}
+        </span>
+      }
+      description={
+        <>
+          {finding.countLabel ? `${finding.note} · ${finding.countLabel}` : finding.note}
+          {finding.kind === "worktrees" ? (
+            <>
+              {" · "}
+              <Link
+                to="/settings/worktrees"
+                className="underline underline-offset-2"
+                onClick={(event) => event.stopPropagation()}
+              >
+                Worktree cleanup
+              </Link>
+            </>
+          ) : null}
+        </>
+      }
+      control={
+        <span
+          className="flex items-center gap-2"
+          onClick={(event) => event.stopPropagation()}
+          onKeyDown={(event) => event.stopPropagation()}
+        >
+          {environmentId === null ? null : (
+            <MoveControl
+              environmentId={environmentId}
+              kind={finding.kind}
+              bytes={finding.bytes}
+              drives={props.drives}
+              moves={props.moves}
+            />
+          )}
+          {openCell === null ? null : (
+            <Button
+              size="xs"
+              variant="ghost"
+              disabled={reviewing}
+              onClick={() => void reviewCategory()}
+            >
+              {reviewing ? <Spinner size="xs" /> : null}
+              Review
+            </Button>
+          )}
+          <Size bytes={finding.bytes} />
+        </span>
+      }
+    >
+      {open ? (
+        <ul className="space-y-1.5 pb-3 pl-2">
+          {finding.paths.slice(0, 12).map((item) => {
+            const statusMeta = item.status ? STATUS_BADGE[item.status] : null;
+            return (
+              <li
+                key={item.path}
+                className="grid grid-cols-[minmax(0,1fr)_64px_56px] items-center gap-3 text-xs text-muted-foreground tabular-nums"
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="truncate text-foreground/85">{item.name}</span>
+                  {statusMeta ? (
+                    <Badge size="sm" variant={statusMeta.variant}>
+                      {statusMeta.label}
+                    </Badge>
+                  ) : null}
+                  {item.detail ? (
+                    <span className="hidden shrink-0 text-2xs text-muted-foreground/80 sm:inline">
+                      · {item.detail}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="h-1 overflow-hidden rounded-full bg-muted">
+                  <span
+                    className="block h-full rounded-full bg-foreground/35"
+                    style={{ width: `${Math.max(4, (item.bytes / largest) * 100)}%` }}
+                  />
+                </span>
+                <span className="text-right">{diskBytes(item.bytes)}</span>
+              </li>
+            );
+          })}
+          {finding.paths.length > 12 ? (
+            <li className="text-2xs text-muted-foreground">
+              +{finding.paths.length - 12} more in report
+            </li>
+          ) : null}
+        </ul>
+      ) : null}
+    </SettingsRow>
+  );
+}
+
 /** A drive besides the startup one: closed until the person opens it, and they can close it again. */
 function InsideRows(props: {
   readonly environmentId: EnvironmentId;
@@ -288,9 +454,11 @@ const measuredNote = (
   const each = layout === null ? "" : `Each cell is about ${diskBytes(roundUnit(layout.unit))}. `;
   const { map } = reading;
   if (map === null) return each;
-  const when = `Measured ${formatRelativeTimeLabel(new Date(map.measuredAt).toISOString(), nowMs)}${
-    map.partial ? ", stopped at its limit: sizes are at least these" : ""
-  }.`;
+  const when = reading.live
+    ? "Measuring live: numbers update as folders finish."
+    : `Measured ${formatRelativeTimeLabel(new Date(map.measuredAt).toISOString(), nowMs)}${
+        map.partial ? ", stopped at its limit: sizes are at least these" : ""
+      }.`;
   return `${each}${when} ${
     external
       ? DRIVE_INSIDE.footnote
@@ -404,6 +572,13 @@ export function DiskSettingsPanel() {
     : "Not measured: the system, your own files in Documents, Desktop and Downloads, other apps' data.";
   const findings = map?.findings ?? [];
   const findingsTotal = findings.reduce((sum, finding) => sum + finding.bytes, 0);
+  const snapshotsCount = !external ? (map?.snapshots?.count ?? 0) : 0;
+  const scanningNote =
+    scanning && map !== null
+      ? counted > 0
+        ? `Updating · ${diskBytes(counted)} counted`
+        : "Updating…"
+      : null;
 
   return (
     <SettingsPageContainer>
@@ -423,6 +598,13 @@ export function DiskSettingsPanel() {
             systemNote={systemNote}
             focus={focus}
             preview={preview}
+            reclaimable={external ? 0 : findingsTotal}
+            onPreviewReclaimable={
+              external || findings.length === 0
+                ? undefined
+                : (showing) => setPreview(showing ? findings : null)
+            }
+            scanningNote={scanningNote}
             onFocus={setFocus}
             fieldMinHeight={FIELD_HEIGHT}
             action={
@@ -448,6 +630,12 @@ export function DiskSettingsPanel() {
           setPicked({ environmentId: nextMachine, driveId: nextDrive });
         }}
       />
+
+      {snapshotsCount > 0 ? (
+        <p className="rounded-xl border border-border/70 bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
+          {DISK_SNAPSHOTS.note(snapshotsCount)}
+        </p>
+      ) : null}
 
       {environmentId !== null && drive !== null && external && (!lookInside || denied) ? (
         <SettingsSection id="disk-inside" title="What's on it">
@@ -532,48 +720,14 @@ export function DiskSettingsPanel() {
           }
         >
           {findings.map((finding) => (
-            <SettingsRow
+            <FindingRow
               key={finding.kind}
-              tabIndex={0}
-              onPointerEnter={() => setPreview([finding])}
-              onPointerLeave={() => setPreview(null)}
-              onFocus={() => setPreview([finding])}
-              onBlur={() => setPreview(null)}
-              title={
-                <span className="flex items-center gap-1.5">
-                  {finding.title}
-                  <Badge size="sm" variant={finding.risk === "low" ? "success" : "warning"}>
-                    {finding.risk === "low" ? "Low risk" : "Medium risk"}
-                  </Badge>
-                </span>
-              }
-              description={
-                <>
-                  {finding.countLabel ? `${finding.note} · ${finding.countLabel}` : finding.note}
-                  {finding.kind === "worktrees" ? (
-                    <>
-                      {" · "}
-                      <Link to="/settings/worktrees" className="underline underline-offset-2">
-                        Worktree cleanup
-                      </Link>
-                    </>
-                  ) : null}
-                </>
-              }
-              control={
-                <span className="flex items-center gap-2">
-                  {environmentId === null ? null : (
-                    <MoveControl
-                      environmentId={environmentId}
-                      kind={finding.kind}
-                      bytes={finding.bytes}
-                      drives={known.drives}
-                      moves={moves}
-                    />
-                  )}
-                  <Size bytes={finding.bytes} />
-                </span>
-              }
+              finding={finding}
+              environmentId={environmentId}
+              drives={known.drives}
+              moves={moves}
+              openCell={openCell}
+              onPreview={setPreview}
             />
           ))}
           <SettingsRow

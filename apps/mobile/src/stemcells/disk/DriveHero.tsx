@@ -280,6 +280,7 @@ export function DriveHero(props: {
   readonly systemNote: string;
   readonly focus: FieldFocus | null;
   readonly preview: ReadonlyArray<FieldFinding> | null;
+  readonly action?: ReactNode;
   readonly onFocus: (focus: FieldFocus | null) => void;
 }) {
   const { free, total, warnBelow, layout, focus, preview, onFocus } = props;
@@ -314,12 +315,15 @@ export function DriveHero(props: {
           accessibilityElementsHidden={band !== undefined}
           importantForAccessibility={band === undefined ? "auto" : "no-hide-descendants"}
         >
-          <AppText className="text-sm" numberOfLines={1}>
-            <AppText className="font-t3-semibold" style={{ color: statusColor }}>
-              {statusWord(shownFree, warnBelow)}
+          <View className="flex-row items-center justify-between gap-2">
+            <AppText className="min-w-0 flex-1 text-sm" numberOfLines={1}>
+              <AppText className="font-t3-semibold" style={{ color: statusColor }}>
+                {statusWord(shownFree, warnBelow)}
+              </AppText>
+              <AppText className="text-foreground-muted">{`  ${props.name}`}</AppText>
             </AppText>
-            <AppText className="text-foreground-muted">{`  ${props.name}`}</AppText>
-          </AppText>
+            {props.action}
+          </View>
           <View className="mt-1 mb-3 flex-row flex-wrap items-baseline gap-x-2">
             <ShuffledFigure text={diskBytes(shownFree)} />
             <AppText
