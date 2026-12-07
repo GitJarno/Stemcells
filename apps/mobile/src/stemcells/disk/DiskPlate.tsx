@@ -8,7 +8,6 @@ import { DISK_FULL, DISK_NOTICE } from "../../../../../stemcells/words/disk.ts";
 import { useOverKeyboard } from "../home/overKeyboard";
 import { usePillFoot } from "../home/pillPlace";
 import { setFootRoom } from "../home/state";
-import { did } from "../line/takeBack";
 import {
   AppText,
   Button,
@@ -28,8 +27,8 @@ import { WarnMenu } from "./WarnMenu";
 
 // The phone's home shows a machine only once its disk wants attention: a card floating over the
 // list's foot, since one in the flow moved everything under it when its machine answered. Swiped
-// left as a Cell's card is, it hides on every device until the disk has news
-// (`stemcells/disk/notice.ts`), with Undo on the home's line.
+// left as a Cell's card is, it dismisses on every device until the disk has news
+// (`stemcells/disk/notice.ts`), quietly without an Undo toast (Settings › Disk can show it again).
 
 /** Inset as a Cell's card is (`thread-list-v2-row-appearance.ts`), so the swipe stays inside. */
 const CARD = {
@@ -90,7 +89,7 @@ function DiskPlate(props: {
   const urgent = diskPressure(disk.free, warnBelow) === "now";
   const headline = disk.free < FULL_BELOW ? DISK_FULL.title : `${freeFigure(disk.free)} left`;
   const key = `disk-notice:${props.environmentId}`;
-  const hide = async () => {
+  const dismiss = async () => {
     if (connection === null) return;
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     const hidden = await withThreadDismissal(
@@ -98,16 +97,7 @@ function DiskPlate(props: {
       () => setNoticeHidden(props.environmentId, connection, disk.free),
       Boolean,
     );
-    if (!hidden) return Dialog.alert(DISK_NOTICE.hideFailed, "Try again in a moment.");
-    did({
-      key,
-      words: DISK_NOTICE.hidden,
-      takeBack: async () => {
-        if (!(await setNoticeHidden(props.environmentId, connection, null))) {
-          Dialog.alert(DISK_NOTICE.showFailed, "Try again in a moment.");
-        }
-      },
-    });
+    if (!hidden) Dialog.alert(DISK_NOTICE.hideFailed, "Try again in a moment.");
   };
   return (
     <View style={FLOATS} onLayout={({ nativeEvent }) => setWidth(nativeEvent.layout.width)}>
@@ -120,12 +110,12 @@ function DiskPlate(props: {
         enableTrackpadSwipe
         fullSwipeAction="primary"
         fullSwipeWidth={width - CARD.marginHorizontal * 2}
-        onDelete={() => void hide()}
+        onDelete={() => void dismiss()}
         primaryAction={{
           accessibilityLabel: DISK_NOTICE.hideLabel,
-          icon: "eye.slash",
+          icon: "xmark",
           label: DISK_NOTICE.hide,
-          onPress: () => void hide(),
+          onPress: () => void dismiss(),
         }}
         secondaryAction={null}
       >

@@ -97,13 +97,13 @@ export const DISK_WARN = {
 
 /** The phone's disk notice, swiped away until the disk has news (`stemcells/disk/notice.ts`). */
 export const DISK_NOTICE = {
-  hide: "Hide",
-  hideLabel: "Hide the disk notice",
+  hide: "Dismiss",
+  hideLabel: "Dismiss the disk notice",
   hidden: "Disk notice hidden",
   until: "Hidden from the phone's home until free space halves or the disk fills",
   show: "Show the disk notice",
   showAgain: "Show again",
-  hideFailed: "Couldn't hide the disk notice",
+  hideFailed: "Couldn't dismiss the disk notice",
   showFailed: "Couldn't show the disk notice",
 } as const;
 
