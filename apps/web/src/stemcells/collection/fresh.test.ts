@@ -1,7 +1,16 @@
 import { expect, it } from "vite-plus/test";
 
 import type { Collection, FeatState } from "../../../../../stemcells/ledger/feats.ts";
-import { baselineAfter, earnedIds, freshFeats, momentOf, rungAbove, standings } from "./fresh.ts";
+import { progressionOf } from "../../../../../stemcells/ledger/progression.ts";
+import {
+  baselineAfter,
+  celebrationOf,
+  earnedIds,
+  freshFeats,
+  momentOf,
+  rungAbove,
+  standings,
+} from "./fresh.ts";
 import { turns } from "./turns.ts";
 
 const state = (id: string, earned: boolean): FeatState => ({
@@ -86,4 +95,56 @@ it("takes no read that ran while a change was on its way", () => {
   expect(after()).toBe(false);
   second();
   expect(order.read()()).toBe(true);
+});
+
+it("prioritizes Colony level-ups over minor moments and consolidates while-you-were-away milestones", () => {
+  const now = Date.UTC(2026, 11, 7, 16, 0, 0);
+  const recent = new Date(now - 60_000).toISOString();
+  const baseProg = progressionOf([], null, now);
+  const withNotices: Collection = {
+    ...collection(["landings-1"], ["landings-1"]),
+    progression: {
+      ...baseProg,
+      notices: [
+        {
+          id: "colony:antigravity:lv2",
+          tier: "base",
+          kind: "colony-level",
+          at: recent,
+          threadId: "pip",
+          driver: "antigravity",
+          value: 2,
+          secondary: 1,
+        },
+        {
+          id: "week-burn:2026-12-07:75",
+          tier: "milestone",
+          kind: "weekly-burn",
+          at: recent,
+          threadId: "pip",
+          driver: "antigravity",
+          value: 75,
+          secondary: 80,
+        },
+      ],
+    },
+  };
+
+  // On cold return with seen history, 2 unseen Tier 2/3 notices consolidate into one rollup.
+  const baseline = baselineAfter(null, withNotices);
+  const rollup = celebrationOf(null, baseline, withNotices, new Set(), now);
+  expect(rollup?.kind).toBe("rollup");
+  if (rollup?.kind === "rollup") {
+    expect(rollup.count).toBe(2);
+    expect(rollup.top.id).toBe("colony:antigravity:lv2");
+  }
+
+  // A live notice earned after baseline surfaces directly.
+  const emptyBaseline = baselineAfter(null, {
+    ...collection(["landings-1"], ["landings-1"]),
+    progression: baseProg,
+  });
+  const live = celebrationOf(null, emptyBaseline, withNotices, new Set(), now);
+  expect(live?.kind).toBe("notice");
+  expect(live?.id).toBe("colony:antigravity:lv2");
 });

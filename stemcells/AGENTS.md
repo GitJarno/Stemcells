@@ -10,7 +10,9 @@ Stemcells is T3 Code with a layer of its own. Three layers:
    delight, and the words a person reads.
 
 The fork exists to keep taking upstream's work for free. The reasoning is in
-`stemcells/docs/fork.md`; read it before your first change. The rules:
+`stemcells/docs/fork.md`; read it before your first change. Read
+`stemcells/docs/progression.md` before changing achievements, Colony growth,
+rewards or celebration notices. The rules:
 
 ## Where you work
 

@@ -1,6 +1,6 @@
-// The collection's rules and words, as the Mac reads them: the catalogue, which feats are new,
-// how a piece goes on, and every word either screen shows. Imported here and nowhere else, so
-// `cell/hermes.test.ts` reads them for calls the phone lacks.
+// The collection's rules and words, as the Mac reads them: the catalogue, Living Colonies,
+// Weekly Cycles, Model Strain deltas, celebration selection, and every word either screen shows.
+// Imported here and nowhere else, so `cell/hermes.test.ts` checks them for Hermes safety.
 
 export {
   actsToShow,
@@ -10,6 +10,8 @@ export {
 export {
   type Baseline,
   baselineAfter,
+  type Celebration,
+  celebrationOf,
   earnedIds,
   freshFeats,
   rungAbove,
@@ -40,6 +42,21 @@ export {
   wornIdOf,
 } from "../../../../../stemcells/ledger/feats.ts";
 export {
+  type AutonomyGrade,
+  type AutonomyOverview,
+  type Colony,
+  type GoalInReach,
+  type HangarCare,
+  type MasteryLadder,
+  type MasteryPillar,
+  type ModelProfile,
+  type NoticeTier,
+  type Progression,
+  type ProgressionNotice,
+  WEEKLY_BURN_USD,
+  type WeeklyCycle,
+} from "../../../../../stemcells/ledger/progression.ts";
+export {
   actWords,
   COLLECTION,
   featName,
@@ -58,6 +75,25 @@ export {
   SEGMENT_NAMES,
   todayCounts,
 } from "../../../../../stemcells/words/feats.ts";
+export {
+  bytesWords,
+  colonyIdentityOf,
+  colonyLevelLine,
+  formatMasteryValue,
+  goalProgressLine,
+  goalTitle,
+  masteryName,
+  noticeCopy,
+  pctWords,
+  PILLAR_ABOUT,
+  PILLAR_NAMES,
+  PROGRESSION,
+  STAGE_NAMES,
+  stageNameOf,
+  strainLabel,
+  tokenWords,
+  usdWords,
+} from "../../../../../stemcells/words/progression.ts";
 export {
   type Award,
   type CellRecords,

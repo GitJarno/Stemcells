@@ -6,6 +6,7 @@
 // no `toSorted`, no `Intl`.
 
 import type { Fact } from "./facts.ts";
+import type { Progression } from "./progression.ts";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -438,10 +439,12 @@ export function todayOf(
   };
 }
 
-/** What the person keeps beside the feats: what each Cell wears by their choice, and the feats they have been shown. */
+/** What the person keeps beside the feats: what each Cell wears by their choice, Colony pins, and the feats/notices they have been shown. */
 export interface Kept {
   /** By thread id: the ids worn, each an unlocked reward's (`wornIdOf`). */
   readonly worn: Readonly<Record<string, ReadonlyArray<string>>>;
+  /** By provider driver: unlocked pieces pinned to that Colony as its signature look. */
+  readonly baseWorn?: Readonly<Record<string, ReadonlyArray<string>>>;
   readonly seen: ReadonlyArray<string>;
 }
 
@@ -451,13 +454,17 @@ export interface Collection extends Kept {
   readonly today: Today;
   /** Whether every chat made before the ledger was has been read into it: until then, counts may still rise. */
   readonly backfilled: boolean;
+  /** Four-horizon progression: Living Colonies, Weekly Cycle, Autonomy telemetry, and notices. */
+  readonly progression?: Progression;
 }
 
 /** `POST /api/stemcells/collection`: one change. */
 export type CollectionChange =
   /** Dress the Cell `threadId` in `worn`; none gives it back its own look. */
   | { readonly wear: { readonly threadId: string; readonly worn: ReadonlyArray<string> } }
-  /** These feats have been shown to the person. */
+  /** Pin unlocked pieces `worn` to a provider's Colony. */
+  | { readonly pinBase: { readonly driver: string; readonly worn: ReadonlyArray<string> } }
+  /** These feats or progression notices have been shown to the person. */
   | { readonly seen: ReadonlyArray<string> }
   /** The person did this, to the Cell `threadId`. */
   | { readonly deed: { readonly deed: Deed; readonly threadId: string | null } };

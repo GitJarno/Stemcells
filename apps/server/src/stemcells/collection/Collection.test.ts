@@ -108,9 +108,38 @@ it.effect("keeps a deed's first telling and the feats shown, each once", () =>
     assert.strictEqual(read.feats.find((feat) => feat.id === "dazed-1")?.earned?.threadId, "pip");
     assert.strictEqual(ledger.saved.length, 1);
 
-    yield* collection.change({ seen: ["dazed-1", "no-such-feat"] });
+    yield* collection.change({ seen: ["dazed-1", "no-such-feat", "colony:antigravity:lv2"] });
     yield* collection.change({ seen: ["dazed-1"] });
-    assert.deepStrictEqual((yield* collection.read).seen, ["dazed-1"]);
+    assert.deepStrictEqual((yield* collection.read).seen, ["dazed-1", "colony:antigravity:lv2"]);
     assert.strictEqual(ledger.saved.length, 2);
+  }),
+);
+
+it.effect("pins unlocked pieces to a provider Colony and returns four-horizon progression", () =>
+  Effect.gen(function* () {
+    const ledger = fake();
+    ledger.facts.push({
+      seq: 1,
+      key: "born:pip",
+      kind: "born",
+      threadId: "pip",
+      at: at(0),
+      environmentId: "mac",
+      recordedAt: at(0),
+      data: { name: "Pip", driver: "antigravity", projectId: "p1" },
+    });
+    ledger.facts.push(landed(2));
+    const collection = yield* make(ledger.source);
+
+    const read = yield* collection.read;
+    assert.isDefined(read.progression);
+    assert.strictEqual(read.progression?.colonies[0]?.driver, "antigravity");
+
+    yield* collection.change({
+      pinBase: { driver: "antigravity", worn: ["outfit:earned/rosette"] },
+    });
+    assert.deepStrictEqual((yield* collection.read).baseWorn, {
+      antigravity: ["outfit:earned/rosette"],
+    });
   }),
 );

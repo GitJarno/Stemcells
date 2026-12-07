@@ -10,9 +10,9 @@ import * as UpstreamDisk from "../upstream/disk.ts";
 import * as Collection from "./Collection.ts";
 import { MOST_WORN } from "./kept.ts";
 
-// GET /api/stemcells/collection: the feats, the day, what each Cell wears, the feats shown.
+// GET /api/stemcells/collection: the feats, progression, the day, what each Cell wears, the feats shown.
 // GET /api/stemcells/collection/cells?threads=a,b: the marks those Cells earned in their lives.
-// POST /api/stemcells/collection: one change, `{ wear }`, `{ seen }` or `{ deed }`.
+// POST /api/stemcells/collection: one change, `{ wear }`, `{ pinBase }`, `{ seen }` or `{ deed }`.
 // All of it stays on this machine.
 
 const PATH = "/api/stemcells/collection";
@@ -24,6 +24,12 @@ const Change = Schema.Union([
   Schema.Struct({
     wear: Schema.Struct({
       threadId: Id,
+      worn: Schema.Array(Id).check(Schema.isMaxLength(MOST_WORN)),
+    }),
+  }),
+  Schema.Struct({
+    pinBase: Schema.Struct({
+      driver: Id,
       worn: Schema.Array(Id).check(Schema.isMaxLength(MOST_WORN)),
     }),
   }),
@@ -59,7 +65,9 @@ const changeRoute = Effect.gen(function* () {
   const collection = yield* Collection.Collection;
   const change = yield* HttpServerRequest.schemaBodyJson(Change).pipe(Effect.option);
   if (change._tag === "None") {
-    return HttpServerResponse.text("Expected { wear }, { seen } or { deed }.", { status: 400 });
+    return HttpServerResponse.text("Expected { wear }, { pinBase }, { seen } or { deed }.", {
+      status: 400,
+    });
   }
   yield* collection.change(change.value);
   return HttpServerResponse.empty({ status: 204 });

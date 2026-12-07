@@ -14,6 +14,7 @@ import type { MachineConnection } from "../upstream/machines";
 import { AppText, SymbolView } from "../upstream/disk";
 import { CellMini } from "./CellMini";
 import { CellStill } from "./CellStill";
+import { ProgressionDeck } from "./ProgressionDeck";
 import { BAR, HUES, NEW_DOT } from "./hues";
 import {
   COLLECTION,
@@ -105,6 +106,9 @@ export function FeatsView(props: {
   const near = nextUp(ladders);
   return (
     <>
+      {collection.progression === undefined ? null : (
+        <ProgressionDeck progression={collection.progression} wide={false} />
+      )}
       <Summary
         environmentId={environmentId}
         tally={tallyOf(collection.feats)}

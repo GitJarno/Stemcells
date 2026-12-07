@@ -132,7 +132,7 @@ export async function wear(
   await readCollectionOf(environmentId, connection, Date.now(), askMachine, true);
 }
 
-/** Notes that these feats have been shown to the person, here at once and on the machine. */
+/** Notes that these feats or progression notices have been shown to the person, here at once and on the machine. */
 export function markSeen(
   environmentId: string,
   connection: MachineConnection,
