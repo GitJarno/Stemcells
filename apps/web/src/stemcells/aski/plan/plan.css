@@ -168,6 +168,21 @@ input[data-plan-pick] {
   font-size: 0.75rem;
   white-space: nowrap;
 }
+[data-plan-apart] {
+  flex: none;
+  padding: 0 var(--sc-space-xs);
+  border-radius: var(--sc-radius-chip);
+  background: transparent;
+  color: var(--sc-dim);
+  font: inherit;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  cursor: pointer;
+}
+[data-plan-apart]:hover {
+  color: var(--sc-text);
+  box-shadow: inset 0 0 0 1px var(--sc-hairline);
+}
 /* What it comes after, in the row's end, where a Cell's time stands. */
 [data-plan-line] [data-cells-row-time] {
   display: inline-block;
@@ -260,9 +275,55 @@ input[data-plan-pick] {
 [data-plan-told] {
   animation: aski-plan-fade var(--sc-motion-fade-duration) var(--sc-motion-fade-easing) both;
 }
+[data-plan-told-bar] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sc-space-sm);
+}
 [data-plan-told-head] {
   margin: 0;
   font-size: 0.75rem;
+}
+[data-plan-told-actions] {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sc-space-xs);
+}
+[data-plan-mode-group] {
+  display: inline-flex;
+  gap: 2px;
+}
+[data-plan-mode] {
+  padding: 0 var(--sc-space-xs);
+  border: 1px solid var(--sc-hairline);
+  border-radius: var(--sc-radius-chip);
+  background: transparent;
+  color: var(--sc-quiet-ink);
+  font: inherit;
+  font-size: 0.7rem;
+  line-height: 1.4;
+  cursor: pointer;
+}
+[data-plan-mode]:hover {
+  color: var(--sc-text);
+}
+[data-plan-mode][data-active] {
+  border-color: var(--sc-text);
+  color: var(--sc-text);
+  font-weight: 500;
+}
+[data-plan-edit] {
+  display: block;
+  inline-size: 100%;
+  margin: var(--sc-space-xs) 0 0;
+  padding: var(--sc-space-xs) var(--sc-space-sm);
+  border: 1px solid var(--sc-hairline);
+  border-radius: var(--sc-radius-control);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  resize: vertical;
 }
 [data-plan-words] {
   margin: var(--sc-space-xs) 0 0;

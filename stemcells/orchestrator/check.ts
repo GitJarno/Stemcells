@@ -12,7 +12,6 @@ import {
   DICTATED_NOTE,
   type Act,
   type CompileContext,
-  type DestroyAct,
   type ModelEntry,
   type ModelField,
   type PlaceEntry,
@@ -36,6 +35,7 @@ export interface AnswerAct {
   readonly effort?: string | undefined;
   readonly count?: number | undefined;
   readonly title?: string | undefined;
+  readonly prompt?: string | undefined;
   readonly target?: "project" | "cells" | undefined;
   readonly cells?: readonly string[] | undefined;
   readonly after?: readonly number[] | undefined;
@@ -64,7 +64,66 @@ const APART =
   /\bwork\s?trees?\b|\b(?:own|separate|different)\s+(?:copy|copies|branch|branches|checkout|clone)\b|\bisolat\w+/iu;
 const TOGETHER =
   /\b(?:same|shared|main|project'?s?(?:\s+own)?)\s+(?:folder|checkout|directory)\b|\b(?:no|without(?:\s+an?y?)?)\s+work\s?trees?\b/iu;
-/** How near a word before "agent" must be to a model's name: "soul agent" is Sol, "table agent" Fable. */
+/** Provider words that may prefix a misheard model ("Claude Table", "Google Neon"). */
+const PROVIDER_WORDS = new Set([
+  "claude",
+  "anthropic",
+  "openai",
+  "gpt",
+  "codex",
+  "google",
+  "gemini",
+  "antigravity",
+  "cursor",
+  "grok",
+  "opencode",
+]);
+
+/** Negation tokens (EN + FI) that a polished prompt must never silently drop. */
+const POLISH_NEGATIONS =
+  /\b(?:not|never|no|without|avoid|nor|don't|dont|can't|cant|won't|wont|shouldn't|mustn't|doesn't|cannot|neither|refrain|älä|älkää|ei|en|emme|et|ette|ilman|vältä)\b/giu;
+
+/** Longest polished prompt kept from the compiler: prevents runaway expansion. */
+const POLISH_MOST = 4_000;
+
+function hasNegation(s: string): boolean {
+  POLISH_NEGATIONS.lastIndex = 0;
+  return POLISH_NEGATIONS.test(s);
+}
+
+/**
+ * Checks a compiler-polished prompt against the person's sliced `rawWords`:
+ * - drops empty or runaway polishes;
+ * - rejects if raw words held a negation and the polish has none;
+ * - rejects if raw words held an un-negated risky phrase whose risk kind disappeared in the polish.
+ */
+function polishOf(
+  rawWords: string,
+  candidate: string | undefined,
+): { readonly words: string; readonly rawWords?: string } {
+  const clean = candidate?.trim() ?? "";
+  if (clean.length === 0 || clean.length > POLISH_MOST) return { words: rawWords };
+  if (clean === rawWords) return { words: rawWords };
+  if (hasNegation(rawWords) && !hasNegation(clean)) return { words: rawWords };
+  const rawRiskKinds = new Set(
+    riskFindings(rawWords)
+      .filter((finding) => !finding.negated)
+      .map((finding) => finding.kind),
+  );
+  if (rawRiskKinds.size > 0) {
+    const cleanRiskKinds = new Set(
+      riskFindings(clean)
+        .filter((finding) => !finding.negated)
+        .map((finding) => finding.kind),
+    );
+    for (const kind of rawRiskKinds) {
+      if (!cleanRiskKinds.has(kind)) return { words: rawWords };
+    }
+  }
+  return { words: clean, rawWords };
+}
+
+/** How near a misheard model word must be to a model's name: "soul agent" is Sol, "Claude Table" Fable. */
 const MODEL_NEAR = 0.6;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -92,6 +151,7 @@ export function readAnswer(value: unknown): Answer | null {
       effort: textOf(one.effort),
       count: Number.isInteger(one.count) ? (one.count as number) : undefined,
       title: textOf(one.title),
+      prompt: textOf(one.prompt),
       target: one.target === "project" || one.target === "cells" ? one.target : undefined,
       cells: Array.isArray(one.cells)
         ? one.cells.filter((c): c is string => typeof c === "string")
@@ -274,7 +334,7 @@ export function planOf(input: PlanInput): PlanResult {
     return { field, why: mineToo || only ? [] : ["place-apart"] };
   };
 
-  /** Whether `heard` stands before "agent", "model" or "Cell", or after "model", somewhere in the message. */
+  /** Whether `heard` stands in a model slot ("table agent", "using Claude Table", "be a Fable"). */
   const asModel = (heard: string): boolean => {
     const words = flat(heard)
       .split(" ")
@@ -282,9 +342,12 @@ export function planOf(input: PlanInput): PlanResult {
       .join("\\s+");
     if (words.length === 0) return false;
     const spot = `(?<![\\p{L}\\p{N}])${words}(?![\\p{L}\\p{N}])`;
-    return new RegExp(`${spot}\\s+(?:agents?|models?|cells?)\\b|\\bmodel\\s+${spot}`, "iu").test(
-      text,
-    );
+    const heardWords = nameWords(heard);
+    if (heardWords.length >= 2 && PROVIDER_WORDS.has(heardWords[0]!)) return true;
+    return new RegExp(
+      `${spot}\\s+(?:agents?|models?|cells?|on\\s+(?:low|medium|high|xhigh|max))\\b|\\b(?:model|using|with|be\\s+a|should\\s+be(?:\\s+a)?)\\s+${spot}`,
+      "iu",
+    ).test(text);
   };
 
   const modelFor = (act: AnswerAct): ModelField | null => {
@@ -303,16 +366,23 @@ export function planOf(input: PlanInput): PlanResult {
       if (!final) failed.push(`"${act.model}" is not in Models: copy a name from the list.`);
       return null;
     }
+    const heardTokens = nameWords(act.modelHeard);
+    const strippedHeard = heardTokens.filter((token) => !PROVIDER_WORDS.has(token)).join(" ");
+    const candidateHeard = strippedHeard.length > 0 ? strippedHeard : act.modelHeard;
     const exact =
       saysExactly(act.modelHeard, entry.name, [...names(entry), entry.provider]) ||
+      saysExactly(candidateHeard, entry.name, names(entry)) ||
       // "Fable 5" for Fable 5.1, "the fable model": the family is said.
-      nameWords(act.modelHeard).includes(nameWords(entry.name)[0] ?? "");
-    // A misheard model ("one table agent" for Fable) has to sound like it and stand where a
-    // model does. "The users table" names none, and the Cell runs on its project's default.
+      heardTokens.includes(nameWords(entry.name)[0] ?? "");
+    // A misheard model ("one table agent", "using Claude Table") must sound like the model
+    // and stand where a model does. "The users table" names none, so the Cell uses the default.
     const heardNear =
-      [entry.name, ...names(entry)].some((name) => nearness(act.modelHeard!, name) >= MODEL_NEAR) &&
-      asModel(act.modelHeard);
-    if (nameWords(act.modelHeard).length > MODEL_WORDS || (!exact && !heardNear)) return null;
+      [entry.name, ...names(entry)].some(
+        (name) =>
+          nearness(act.modelHeard!, name) >= MODEL_NEAR ||
+          nearness(candidateHeard, name) >= MODEL_NEAR,
+      ) && asModel(act.modelHeard);
+    if (heardTokens.length > MODEL_WORDS || (!exact && !heardNear)) return null;
     const level =
       act.effort !== undefined && effortSaid(act.effort)
         ? clampEffort(act.effort, entry.efforts)
@@ -347,6 +417,7 @@ export function planOf(input: PlanInput): PlanResult {
 
   const acts: Act[] = [];
   const starts: StartAct[] = [];
+  const extraTalk: number[] = [];
   /** The Cells each act of the answer became, by the answer's own numbering. */
   const became: number[][] = [];
   for (const [at, one] of answer.acts.entries()) {
@@ -356,23 +427,9 @@ export function planOf(input: PlanInput): PlanResult {
       if (!final) failed.push("An act names no piece of the message.");
       continue;
     }
+    // Voice / multi-launch compiler never creates project deletions or archive acts: route to talk.
     if (one.kind === "destroy") {
-      const { field } = placeFor({ ...one, kind: "start" }, mine);
-      const cells = (one.cells ?? []).flatMap((name) =>
-        context.cells.filter((cell) => said(cell.name) === said(name)),
-      );
-      const destroy: DestroyAct = {
-        kind: "destroy",
-        i: acts.length,
-        pieces: mine,
-        tier: "hold",
-        why: [],
-        target: one.target ?? (cells.length > 0 ? "cells" : "project"),
-        place: field,
-        cells,
-        words: wordsFor(text, pieces, mine, []),
-      };
-      acts.push(destroy);
+      extraTalk.push(...mine);
       continue;
     }
     const { field, why } = placeFor(one, mine);
@@ -386,7 +443,9 @@ export function planOf(input: PlanInput): PlanResult {
     if (toldWords.length === 0) continue;
     // Where it works is Stemcells' to arrange: told to the Cell, it might make a worktree itself.
     const apart = apartFor(one);
-    const words = apart === undefined ? toldWords : without(toldWords, one.apartHeard!);
+    const rawWords = apart === undefined ? toldWords : without(toldWords, one.apartHeard!);
+    const polished = polishOf(rawWords, one.prompt);
+    const words = polished.words;
     const risks: RiskMark[] = riskFindings(words)
       .filter((finding) => !finding.negated)
       .map(({ start, end, kind }) => ({ start, end, kind }));
@@ -406,6 +465,7 @@ export function planOf(input: PlanInput): PlanResult {
         threadId: input.mint(),
         title: titleOf(one.title, words),
         words,
+        ...(polished.rawWords === undefined ? {} : { rawWords: polished.rawWords }),
         note: context.dictated ? DICTATED_NOTE : null,
         place: field,
         model,
@@ -423,7 +483,15 @@ export function planOf(input: PlanInput): PlanResult {
   }
   if (failed.length > 0) return { ok: false, failed };
 
-  // The tiers. A message that deletes is dealt with first; past the ceiling nothing more starts.
+  // When 2+ parallel (non-chained) Cells in one plan target the same existing project, isolate
+  // them in worktrees by default unless the person explicitly said to share the project's folder.
+  const parallelByPlace = new Map<string, number>();
+  for (const act of starts) {
+    if ((act.after?.length ?? 0) > 0 || act.place?.id === null || act.place === null) continue;
+    parallelByPlace.set(act.place.id, (parallelByPlace.get(act.place.id) ?? 0) + 1);
+  }
+
+  // The tiers. Past the ceiling nothing more starts.
   const holds = acts.some((act) => act.kind === "destroy");
   const kept = acts.filter((act) => act.kind === "destroy" || starts.indexOf(act) < CEILING);
   // An act past the ceiling is gone, and with it the wait for it.
@@ -437,12 +505,21 @@ export function planOf(input: PlanInput): PlanResult {
       ...(leftOver.length > 0 ? (["left-over"] as const) : []),
       ...(holds ? (["after-hold"] as const) : []),
     ];
+    const autoApart =
+      act.apart === undefined &&
+      after.length === 0 &&
+      act.place !== null &&
+      act.place.id !== null &&
+      (parallelByPlace.get(act.place.id) ?? 0) >= 2
+        ? true
+        : act.apart;
     return {
       ...rest,
       i,
       why,
       tier: why.length > 0 ? "check" : "start",
       ...(after.length > 0 && afterHeard !== undefined ? { after, afterHeard } : {}),
+      ...(autoApart === undefined ? {} : { apart: autoApart }),
     };
   });
 
@@ -453,7 +530,7 @@ export function planOf(input: PlanInput): PlanResult {
       dictated: context.dictated,
       pieces,
       acts: tiered,
-      talk: valid(answer.talk),
+      talk: [...new Set([...valid(answer.talk), ...extraTalk])],
       leftOver,
       from: "read",
     },

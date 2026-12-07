@@ -25,6 +25,7 @@ import { compile, FIRST_CALL, SECOND_CALL } from "./compile.ts";
 import { ASKI_INSTANCE_ID } from "./instanceId.ts";
 import * as Keeper from "./Keeper.ts";
 import { forget, learn, Learned, readLearned, withNames } from "./learned.ts";
+import { enrichCompileContext } from "./profiles.ts";
 
 // Aski's plan routes (`stemcells/orchestrator/wire.ts` names each). A compile spends a model
 // call, so it and every write take the operate scope; reads take the read scope. The client
@@ -106,6 +107,7 @@ const QueueRequest = Schema.Struct({
   ...HandedLaunch.fields,
   worktree: Schema.Boolean,
   now: Schema.optionalKey(Schema.Boolean),
+  words: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(TEXT_MOST))),
 });
 const decodeQueue = Schema.decodeUnknownEffect(Schema.fromJsonString(QueueRequest));
 const decodeExpect = Schema.decodeUnknownEffect(Schema.fromJsonString(ExpectRequest));
@@ -137,14 +139,16 @@ const compileRoute = Effect.fn("AskiHttp.compile")(function* (times: {
     return json({ error: "The message is too long." }, 413);
   }
   const learned = yield* readLearned(yield* Upstream.askiFolder);
-  const context = withNames(
-    {
-      places: asked.context.places,
-      models: asked.context.models,
-      cells: asked.context.cells,
-      dictated: asked.context.dictated ?? false,
-    },
-    learned,
+  const context = yield* enrichCompileContext(
+    withNames(
+      {
+        places: asked.context.places,
+        models: asked.context.models,
+        cells: asked.context.cells,
+        dictated: asked.context.dictated ?? false,
+      },
+      learned,
+    ),
   );
   const started = yield* Clock.currentTimeMillis;
   const { plan, tries } = yield* compile({
@@ -227,7 +231,7 @@ const queueRoute = Effect.fn("AskiHttp.queue")(function* (line: Keeper.Line["Ser
       { ok: false, error: "A queued Cell names its plan, project, model and modes." },
       400,
     );
-  const { id, i, worktree, now: atOnce, ...launch } = body.value;
+  const { id, i, worktree, now: atOnce, words, ...launch } = body.value;
   if (launch.modelSelection.instanceId === ASKI_INSTANCE_ID)
     return json({ ok: false, error: "No Cell runs on Aski's own instance." }, 400);
   const now = yield* Clock.currentTimeMillis;
@@ -236,6 +240,7 @@ const queueRoute = Effect.fn("AskiHttp.queue")(function* (line: Keeper.Line["Ser
     worktree,
     at: now,
     ...(atOnce === true ? { now: true } : {}),
+    ...(words !== undefined ? { words } : {}),
   });
   if (went === "started") return json({ ok: true });
   if (went === "unknown") return json({ ok: false, error: "No such plan." }, 404);

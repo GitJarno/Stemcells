@@ -1,14 +1,14 @@
 import * as Schema from "effect/Schema";
 
 /**
- * What Aski's compiler answers: which pieces of the message belong to which act, and the names
- * it read. It writes none of a Cell's words. `stemcells/orchestrator/check.ts` checks every
- * field before anything becomes a plan.
+ * What Aski's compiler answers: which pieces of the message belong to which Cell, the resolved
+ * names, and an optional lightly polished prompt for each Cell. Project deletion and archival are
+ * intentionally absent from the schema. `stemcells/orchestrator/check.ts` verifies every field.
  */
 export const CompilerAnswer = Schema.Struct({
   acts: Schema.Array(
     Schema.Struct({
-      kind: Schema.Literals(["start", "new", "destroy"]),
+      kind: Schema.Literals(["start", "new"]),
       pieces: Schema.Array(Schema.Number),
       place: Schema.optionalKey(Schema.String),
       placeHeard: Schema.optionalKey(Schema.String),
@@ -17,8 +17,7 @@ export const CompilerAnswer = Schema.Struct({
       effort: Schema.optionalKey(Schema.String),
       count: Schema.optionalKey(Schema.Number),
       title: Schema.optionalKey(Schema.String),
-      target: Schema.optionalKey(Schema.Literals(["project", "cells"])),
-      cells: Schema.optionalKey(Schema.Array(Schema.String)),
+      prompt: Schema.optionalKey(Schema.String),
       after: Schema.optionalKey(Schema.Array(Schema.Number)),
       afterHeard: Schema.optionalKey(Schema.String),
       apart: Schema.optionalKey(Schema.Boolean),

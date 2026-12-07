@@ -17,15 +17,22 @@ import * as McpInvocationContext from "../../mcp/McpInvocationContext.ts";
 import * as McpToolAccess from "../../mcp/McpToolAccess.ts";
 import * as ProviderRegistry from "../../provider/ProviderRegistry.ts";
 import * as ServerSettings from "../../serverSettings.ts";
-import { settingsReport } from "../settings/report.ts";
+import { settingsReport, settingsSearchReport } from "../settings/report.ts";
 
 const SettingsTool = Tool.make("stemcells_settings", {
   description:
-    "What Stemcells settings are set to on this machine: read one before you answer about it. Name each as Settings does, such as `Cells › Auto-settle merged Cells` or `Providers › Codex`; a provider reads as on or off, signed in or not, and its models. Read only: to change one, show it in a `setting` fence for the person to apply.",
+    "What Stemcells settings are set to on this machine: read or search before answering about one. Pass `paths` (exact Settings names such as `Cells › Auto-settle merged Cells` or `Providers › Codex`) or `search` (free words or page name such as `auto-settle`, `notifications`, `worktree`, `Aski`, `Appearance`) to find exact paths, live values, and valid options. Read only: to change one, show it in a `setting` fence for the person to apply with one tap.",
   parameters: Schema.Struct({
-    paths: Schema.Array(Schema.String)
-      .check(Schema.isMinLength(1), Schema.isMaxLength(20))
-      .annotate({ description: "Each setting or provider, as Settings names it." }),
+    paths: Schema.optionalKey(
+      Schema.Array(Schema.String)
+        .check(Schema.isMinLength(1), Schema.isMaxLength(20))
+        .annotate({ description: "Each setting or provider, as Settings names it." }),
+    ),
+    search: Schema.optionalKey(
+      Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120)).annotate({
+        description: "Free-text search or page name when you don't know the exact setting path.",
+      }),
+    ),
   }),
   success: Schema.Struct({ report: Schema.String }),
   failure: OrchestratorMcpFailure,
@@ -51,17 +58,26 @@ const handlers = McpToolAccess.toLayer(
     const registry = yield* Effect.serviceOption(ProviderRegistry.ProviderRegistry);
     return {
       stemcells_settings: McpToolAccess.readsAsCaller(
-        ({ paths }: { readonly paths: ReadonlyArray<string> }) =>
+        ({ paths, search }: { readonly paths?: ReadonlyArray<string>; readonly search?: string }) =>
           Effect.gen(function* () {
             const values = (yield* settings.getSettings) as unknown as Readonly<
               Record<string, unknown>
             >;
             const providers = Option.isSome(registry) ? yield* registry.value.getProviders : [];
-            const report = settingsReport(paths, {
-              server: (key) =>
+            const machine = {
+              server: (key: string) =>
                 Object.hasOwn(FIELDS, key) ? { ast: FIELDS[key]!.ast, value: values[key] } : null,
               providers,
-            });
+            };
+            const sections: string[] = [];
+            if (paths !== undefined && paths.length > 0)
+              sections.push(settingsReport(paths, machine));
+            if (search !== undefined && search.trim().length > 0)
+              sections.push(settingsSearchReport(search.trim(), machine));
+            const report =
+              sections.length > 0
+                ? sections.join("\n")
+                : "Pass `paths` or `search` to read Stemcells settings.";
             return { report };
           }).pipe(
             Effect.mapError(

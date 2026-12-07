@@ -24,13 +24,20 @@ import {
   setModel,
   setNewName,
   setPlace,
+  setWords,
+  toggleApart,
   type TrayAct,
 } from "../../../../../../stemcells/orchestrator/tray.ts";
 import {
   CALL_BACK,
+  DONE_WORDS,
   DROP,
+  EDIT_WORDS,
+  ORIGINAL,
   OWN_WORKTREE,
   placeLabel,
+  POLISHED,
+  PROMPT_VERSION,
   START_NOW,
   SWITCH_OFF,
   SWITCH_ON,
@@ -112,6 +119,11 @@ export function PlanRow(props: {
   const { driver, unseen } = useCellLightFacts(cell);
   // What can't be taken back is read before it is sent: its words stand open.
   const [whole, setWhole] = useState(() => waiting && act.why.includes("risky"));
+  // Keep the initial polished prompt so the person can flip freely between Polished and Original.
+  const [polishedWords] = useState(() => (act.rawWords !== undefined ? act.words : null));
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(act.words);
+  const showingOriginal = act.rawWords !== undefined && act.words === act.rawWords;
   // Read of upstream for a task and for a Cell this window just sent, whose line then stands as
   // it was sent. A plan read back under an old message says what the plan itself names.
   const facts =
@@ -192,7 +204,21 @@ export function PlanRow(props: {
             <TooltipPopup side="top">{why.join(" · ")}</TooltipPopup>
           </Tooltip>
         )}
-        {props.apart ? <span data-plan-meta="">{OWN_WORKTREE}</span> : null}
+        {props.apart ? (
+          waiting && !fixed ? (
+            <Own>
+              <button
+                type="button"
+                data-plan-apart=""
+                onClick={() => changePlan(planId, (tray) => toggleApart(tray, i, props.apart))}
+              >
+                {OWN_WORKTREE}
+              </button>
+            </Own>
+          ) : (
+            <span data-plan-meta="">{OWN_WORKTREE}</span>
+          )
+        ) : null}
         {waiting && !fixed ? (
           <Own>
             <span data-plan-model="" data-unsure={act.model?.how === "near" ? "" : undefined}>
@@ -241,8 +267,84 @@ export function PlanRow(props: {
       ) : null}
       {whole ? (
         <div data-plan-told="">
-          <p data-plan-told-head="">{TOLD}</p>
-          <Words words={messageOf(act)} risks={act.risks} />
+          <div data-plan-told-bar="">
+            <p data-plan-told-head="">{TOLD}</p>
+            {waiting ? (
+              <div data-plan-told-actions="">
+                {act.rawWords !== undefined && polishedWords !== null ? (
+                  <span data-plan-mode-group="" role="group" aria-label={PROMPT_VERSION}>
+                    <button
+                      type="button"
+                      data-plan-mode=""
+                      data-active={!showingOriginal ? "" : undefined}
+                      onClick={() => {
+                        setEditing(false);
+                        changePlan(planId, (tray) => setWords(tray, i, polishedWords));
+                      }}
+                    >
+                      {POLISHED}
+                    </button>
+                    <button
+                      type="button"
+                      data-plan-mode=""
+                      data-active={showingOriginal ? "" : undefined}
+                      onClick={() => {
+                        setEditing(false);
+                        changePlan(planId, (tray) => setWords(tray, i, act.rawWords!));
+                      }}
+                    >
+                      {ORIGINAL}
+                    </button>
+                  </span>
+                ) : null}
+                {editing ? (
+                  <button
+                    type="button"
+                    data-plan-mode=""
+                    data-active=""
+                    onClick={() => {
+                      changePlan(planId, (tray) => setWords(tray, i, draft));
+                      setEditing(false);
+                    }}
+                  >
+                    {DONE_WORDS}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    data-plan-mode=""
+                    onClick={() => {
+                      setDraft(act.words);
+                      setEditing(true);
+                    }}
+                  >
+                    {EDIT_WORDS}
+                  </button>
+                )}
+              </div>
+            ) : null}
+          </div>
+          {waiting && editing ? (
+            <textarea
+              data-plan-edit=""
+              aria-label={TOLD}
+              rows={3}
+              value={draft}
+              onChange={(event) => setDraft(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.stopPropagation();
+                  setEditing(false);
+                } else if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  changePlan(planId, (tray) => setWords(tray, i, draft));
+                  setEditing(false);
+                }
+              }}
+            />
+          ) : (
+            <Words words={messageOf(act)} risks={act.risks} />
+          )}
           {/* Opened, with its words: a row keeps its height as the plan is sent. */}
           {one.status === "queued" ? (
             <div data-plan-queued="">

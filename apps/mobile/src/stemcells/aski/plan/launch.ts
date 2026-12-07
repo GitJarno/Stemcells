@@ -164,6 +164,7 @@ export function queueOf(
       runtimeMode: setup.runtimeMode,
       interactionMode: setup.interactionMode,
       worktree: worksApart(act, setup.apart),
+      words: act.words,
     },
   };
 }

@@ -126,7 +126,7 @@ function isVerbPosition(text: string, at: number, sentenceStart: number): boolea
 }
 
 const NEGATIONS = new Set(
-  "not never no without avoid nor dont cant wont shouldnt mustnt doesnt cannot neither refrain".split(
+  "not never no without avoid nor dont cant wont shouldnt mustnt doesnt cannot neither refrain älä älkää ei en emme et ette ilman vältä".split(
     " ",
   ),
 );
@@ -154,7 +154,7 @@ function previousWords(s: string, count: number): string[] {
     .map((word) => word.toLowerCase().replace(/^[,.;:!?()"[\]{}]+|[,.;:!?()"[\]{}]+$/g, ""))
     .filter((word) => word.length > 0)
     .slice(-count)
-    .toReversed();
+    .reverse();
 }
 
 // Rules
@@ -392,4 +392,22 @@ const RULES: readonly Rule[] = [
     String.raw`(?<t>\b(?:post|publish|share|tweet|announce|cross-?post|put)\b(?:\s+\S+){0,5}?\s+(?:to|in|on|into)\s+${CHANNELS}\b)`,
   ),
   rule("outreach", String.raw`(?<t>\btweet\b)`),
+  // Finnish safety floor: deletion, release, money, outreach, and public access.
+  rule(
+    "deletion",
+    String.raw`(?<t>\b(?:poista|tuhoa|tyhjennä|pyyhi|hävitä)\w*${gap(4)}(?:projekti\w*|tietokan\w*|repo\w*|kansio\w*|kaikki|taulu\w*|käyttäj\w*|tili\w*|tiedosto\w*|tuotanto\w*|varmuuskopio\w*)\b)`,
+  ),
+  rule(
+    "release",
+    String.raw`(?<t>\b(?:julkaise|vie\s+tuotantoon|deployaa)\w*(?:\s+(?:tuotantoon|liveen|kauppaan|app\s+storeen|sovellus|sivu|paketti|versio|julkaisu|se))?\b)`,
+  ),
+  rule(
+    "money",
+    String.raw`(?<t>\b(?:maksa|osta|tilaa|hyvitä|siirrä)\w*\s+(?:lasku\w*|rahaa|euroa|tilaus\w*|[\d,.]+\s*€|€\s*\d[\d,.]*)\b)`,
+  ),
+  rule(
+    "outreach",
+    String.raw`(?<t>\b(?:lähetä|viestitä|meilaa)\w*${gap(4)}(?:sähköposti\w*|viesti\w*|uutiskirje\w*|asiakkai\w*|kaikille)\b)`,
+  ),
+  rule("access", String.raw`(?<t>\b(?:tee|jaa|muuta)\w*${gap(4)}(?:julkiseksi|julkisesti)\b)`),
 ];

@@ -589,6 +589,7 @@ export function usePlanHands(aski: CellRef | null): PlanHands {
         runtimeMode: launch.runtimeMode,
         interactionMode: launch.interactionMode,
         worktree: wantsWorktree(home, act, projectKey),
+        words: act.words,
         ...(now ? { now: true } : {}),
       });
     },

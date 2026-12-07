@@ -4,8 +4,15 @@ import { planOf, proposedPlan, type Answer } from "./check.ts";
 import { wantsCompiler } from "./gate.ts";
 import { clampEffort, saysExactly } from "./names.ts";
 import { piecesOf } from "./pieces.ts";
+import { compilerPrompt } from "./prompt.ts";
 import { flyingOf, rowSays, showsUnder } from "./rows.ts";
-import { DICTATED_NOTE, type CompileContext, type Plan, type StartAct } from "./plan.ts";
+import {
+  DICTATED_NOTE,
+  type CompileContext,
+  type DestroyAct,
+  type Plan,
+  type StartAct,
+} from "./plan.ts";
 import {
   begun,
   callable,
@@ -20,9 +27,11 @@ import {
   send,
   setPlace,
   settled,
+  setWords,
   started,
   startNow,
   toggle,
+  toggleApart,
   trayOf,
   trayWith,
   unsendable,
@@ -140,8 +149,6 @@ describe("which part of Aski reads a message", () => {
     "Fable agent on high for the product page",
     "one for the header in Harbor, the second for the docs in Atlas",
     "a new project called Vacuum Cleaners about a comparison site",
-    "delete the Harbor project",
-    "archive all the cells in Atlas",
     "Harbor fix the header",
     "In Harbor fix the importer, and once that's done write its changelog",
     "hey Harbor Design: tidy the tokens",
@@ -150,6 +157,8 @@ describe("which part of Aski reads a message", () => {
   ])("the compiler: %s", (text) => expect(wantsCompiler(text, names)).toBe(true));
 
   it.each([
+    "delete the Harbor project",
+    "archive all the cells in Atlas",
     "how many cells are flying?",
     "what happened in Harbor yesterday",
     "in the morning I'll look at it",
@@ -475,7 +484,7 @@ describe("the tier of a Cell", () => {
     expect(risky.words.slice(risky.risks[0]!.start, risky.risks[0]!.end)).toMatch(/drop/);
   });
 
-  it("holds a deletion, and starts nothing else until it is dealt with", () => {
+  it("never emits a deletion act from the compiler, routing deletion pieces to talk", () => {
     const p = made(
       plan("delete the Harbor project. In Atlas write the docs", (n) => ({
         acts: [
@@ -492,13 +501,11 @@ describe("the tier of a Cell", () => {
         talk: [],
       })),
     );
-    expect(p.acts.map((a) => [a.kind, a.tier, a.why])).toEqual([
-      ["destroy", "hold", []],
-      ["start", "check", ["after-hold"]],
-    ]);
+    expect(p.acts.map((a) => [a.kind, a.tier, a.why])).toEqual([["start", "start", []]]);
+    expect(p.talk).toHaveLength(1);
   });
 
-  it("names the Cells a deletion means only from those awake", () => {
+  it("never emits an archive act from the compiler either", () => {
     const p = made(
       plan("archive Otter and Wren", (n) => ({
         acts: [
@@ -508,10 +515,129 @@ describe("the tier of a Cell", () => {
         talk: [],
       })),
     );
-    expect(p.acts[0]).toMatchObject({
-      kind: "destroy",
-      cells: [{ threadId: "t-otter", name: "Otter" }],
+    expect(p.acts).toEqual([]);
+    expect(p.talk).toHaveLength(1);
+  });
+
+  it("reads a provider-prefixed misheard model like 'Claude Table' on high effort", () => {
+    const p = made(
+      plan("Optimize the product page using Claude Table on high effort in Harbor", (n) => ({
+        acts: [
+          {
+            kind: "start",
+            pieces: [n("product")],
+            place: "Harbor",
+            placeHeard: "Harbor",
+            model: "Fable 5.1",
+            modelHeard: "Claude Table",
+            effort: "high",
+          },
+        ],
+        setup: [],
+        talk: [],
+      })),
+    );
+    expect(starts(p)[0]!.model).toMatchObject({
+      name: "Fable 5.1",
+      how: "near",
+      effort: { option: "effort", level: "high" },
     });
+  });
+
+  it("polishes prompts while keeping rawWords, and rejects polish that drops negations or hides risks", () => {
+    const ok = made(
+      plan("In Harbor audit the checkout flow and don't touch billing", (n) => ({
+        acts: [
+          {
+            kind: "start",
+            pieces: [n("checkout")],
+            place: "Harbor",
+            placeHeard: "Harbor",
+            prompt: "Audit the checkout flow for latency and UX issues. Do not touch billing.",
+          },
+        ],
+        setup: [],
+        talk: [],
+      })),
+    );
+    expect(starts(ok)[0]!.words).toBe(
+      "Audit the checkout flow for latency and UX issues. Do not touch billing.",
+    );
+    expect(starts(ok)[0]!.rawWords).toBe(
+      "In Harbor audit the checkout flow and don't touch billing",
+    );
+
+    // Dropping a negation falls back to raw words.
+    const droppedNeg = made(
+      plan("In Harbor audit checkout and don't touch billing", (n) => ({
+        acts: [
+          {
+            kind: "start",
+            pieces: [n("checkout")],
+            place: "Harbor",
+            placeHeard: "Harbor",
+            prompt: "Audit checkout and update billing.",
+          },
+        ],
+        setup: [],
+        talk: [],
+      })),
+    );
+    expect(starts(droppedNeg)[0]!.words).toBe("In Harbor audit checkout and don't touch billing");
+    expect(starts(droppedNeg)[0]!.rawWords).toBeUndefined();
+
+    // Hiding a risky verb falls back to raw words and preserves the risk flag.
+    const hiddenRisk = made(
+      plan("In Atlas drop the staging database", (n) => ({
+        acts: [
+          {
+            kind: "start",
+            pieces: [n("staging")],
+            place: "Atlas",
+            placeHeard: "Atlas",
+            prompt: "Tidy up the staging environment.",
+          },
+        ],
+        setup: [],
+        talk: [],
+      })),
+    );
+    expect(starts(hiddenRisk)[0]!.words).toBe("In Atlas drop the staging database");
+    expect(starts(hiddenRisk)[0]!.why).toContain("risky");
+  });
+
+  it("isolates parallel Cells targeting the same project in worktrees automatically", () => {
+    const p = made(
+      plan("In Harbor fix the header. In Harbor update the footer.", (n) => ({
+        acts: [
+          { kind: "start", pieces: [n("header")], place: "Harbor", placeHeard: "Harbor" },
+          { kind: "start", pieces: [n("footer")], place: "Harbor", placeHeard: "Harbor" },
+        ],
+        setup: [],
+        talk: [],
+      })),
+    );
+    expect(starts(p).map((a) => a.apart)).toEqual([true, true]);
+  });
+
+  it("includes project descriptions, recent topics, and personal style in the compiler prompt", () => {
+    const prompt = compilerPrompt(
+      [{ n: 1, text: "optimize catalog page", start: 0, end: 21 }],
+      context({
+        places: [
+          {
+            id: "p-catalog",
+            name: "Catalog",
+            description: "Wholesale storefront and product catalog",
+            recentTopics: ["Category filters", "Checkout speed"],
+          },
+        ],
+        userStyle: "Keep replies concise and prove changes with checks.",
+      }),
+    );
+    expect(prompt).toContain("Wholesale storefront and product catalog");
+    expect(prompt).toContain("recent: Category filters; Checkout speed");
+    expect(prompt).toContain("Keep replies concise and prove changes with checks.");
   });
 
   it("makes a new project a check, named as the person said it", () => {
@@ -714,26 +840,32 @@ describe("a plan as a client carries it out", () => {
     expect([callable(tray, 5_000).length, callable(tray, 20_000).length]).toEqual([1, 0]);
   });
 
-  it("sends nothing while a deletion is held, or while a Cell left on has no project", () => {
-    const tray = trayOf(
-      made(
-        plan("delete the Harbor project. In Atlas write the docs. Also the readme", (n) => ({
-          acts: [
-            {
-              kind: "destroy",
-              target: "project",
-              pieces: [n("delete")],
-              place: "Harbor",
-              placeHeard: "Harbor",
-            },
-            { kind: "start", pieces: [n("docs")], place: "Atlas", placeHeard: "Atlas" },
-            { kind: "start", pieces: [n("readme")] },
-          ],
-          setup: [],
-          talk: [],
-        })),
-      ),
+  it("sends nothing while a kept deletion is held, or while a Cell left on has no project", () => {
+    const base = made(
+      plan("In Atlas write the docs. Also the readme", (n) => ({
+        acts: [
+          { kind: "start", pieces: [n("docs")], place: "Atlas", placeHeard: "Atlas" },
+          { kind: "start", pieces: [n("readme")] },
+        ],
+        setup: [],
+        talk: [],
+      })),
     );
+    const heldDestroy: DestroyAct = {
+      kind: "destroy",
+      i: 0,
+      pieces: [],
+      tier: "hold",
+      why: [],
+      target: "project",
+      place: { id: "p-harbor", name: "Harbor", heard: "Harbor", how: "exact" },
+      cells: [],
+      words: "delete the Harbor project",
+    };
+    const tray = trayOf({
+      ...base,
+      acts: [heldDestroy, ...base.acts.map((act, idx) => ({ ...act, i: idx + 1 }))],
+    });
     expect(unsendable(tray)).toBe("held");
     expect(send(tray)).toEqual(tray);
     // Dropped from its own card, the deletion holds nothing; a waiting Cell isn't dropped that way.
@@ -752,6 +884,25 @@ describe("a plan as a client carries it out", () => {
     expect(
       send(setPlace(after, 2, { id: "p-atlas", name: "Atlas" })).acts.map((one) => one.status),
     ).toEqual(["done", "starting", "starting"]);
+  });
+
+  it("edits a waiting Cell's words and toggles its worktree cleanly", () => {
+    const tray = trayOf(
+      made(
+        plan("In Harbor fix the header", (n) => ({
+          acts: [{ kind: "start", pieces: [n("header")], place: "Harbor", placeHeard: "Harbor" }],
+          setup: [],
+          talk: [],
+        })),
+      ),
+    );
+    const risky = setWords(tray, 0, "Drop the production database in Harbor");
+    expect((risky.acts[0]!.act as StartAct).why).toContain("risky");
+    const safe = setWords(risky, 0, "Fix the header alignment in Harbor");
+    expect((safe.acts[0]!.act as StartAct).why).toEqual([]);
+    const apart = toggleApart(safe, 0, false);
+    expect((apart.acts[0]!.act as StartAct).apart).toBe(true);
+    expect((toggleApart(apart, 0, true).acts[0]!.act as StartAct).apart).toBe(false);
   });
 });
 

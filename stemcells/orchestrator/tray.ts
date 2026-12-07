@@ -3,8 +3,18 @@
 // and plain functions, shared by the Mac and the phone, so both carry a plan out the same way. The
 // client does the starting, with the person's access.
 
+import { riskFindings } from "../risk/floor.ts";
 import { mishearingOf, modelSaid, said } from "./names.ts";
-import type { Act, DestroyAct, ModelField, PlaceField, Plan, StartAct, Why } from "./plan.ts";
+import type {
+  Act,
+  DestroyAct,
+  ModelField,
+  PlaceField,
+  Plan,
+  RiskMark,
+  StartAct,
+  Why,
+} from "./plan.ts";
 
 /**
  * Where an act stands: `starting` is on its way to being a Cell; `started` is one; `waiting`
@@ -274,6 +284,38 @@ export function setModel(
           model === null ? null : { ...model, heard: one.act.model?.heard ?? "", how: "exact" },
       },
     };
+  });
+}
+
+/** The person edits a waiting Cell's words (or switches between polished and original). */
+export function setWords(tray: Tray, i: number, words: string): Tray {
+  const next = words.trim();
+  if (next.length === 0) return tray;
+  return at(tray, i, (one) => {
+    if (one.act.kind !== "start" || one.status !== "waiting") return one;
+    const risks: RiskMark[] = riskFindings(next)
+      .filter((finding) => !finding.negated)
+      .map(({ start, end, kind }) => ({ start, end, kind }));
+    const why = without(one.act.why, ["risky"]);
+    const nextWhy: Why[] = risks.length > 0 ? [...why, "risky"] : why;
+    return {
+      ...one,
+      act: {
+        ...one.act,
+        words: next,
+        risks,
+        why: nextWhy,
+        tier: nextWhy.length > 0 ? "check" : "start",
+      },
+    };
+  });
+}
+
+/** The person switches whether a waiting Cell gets its own worktree. */
+export function toggleApart(tray: Tray, i: number, currentApart: boolean): Tray {
+  return at(tray, i, (one) => {
+    if (one.act.kind !== "start" || one.status !== "waiting") return one;
+    return { ...one, act: { ...one.act, apart: !currentApart } };
   });
 }
 
