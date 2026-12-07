@@ -32,22 +32,35 @@ export const CLEANUP_PROMISE =
  */
 export const CLEANUP_ASK = `Free space on the machine you run on: find what can go, show me in three tiers, and remove only what I name.
 
-First call the stemcells_disk_report tool: it returns what Stemcells measured on this machine, with how to read it. If it says it is still measuring, call it again. If you don't have the tool, measure yourself. Either way, look only read-only (df, du, git status, git log, lsof; no deletions, no moves), and note the free space now with df. Where to look:
+First call the stemcells_disk_report tool: it returns what Stemcells measured on this machine (including per-folder caches, temporary folders, Xcode build data, simulator runtimes, local snapshots, and whether each worktree belongs to an active, asleep, or orphaned Cell), with how to read it. If it says it is still measuring, call it again. If you don't have the tool, measure yourself. Either way, look only read-only (df, du, git status, git log, lsof; no deletions, no moves), and note the free space now with df. Where to look:
 - Build output and dependency folders (.build, DerivedData, node_modules, target, dist, .next and the like) in checkouts nobody is working in.
-- Git worktrees whose branch is merged or fully pushed.
-- Caches: ~/Library/Caches on a Mac, ~/.cache on Linux, package and toolchain caches (npm, pnpm, pip, Homebrew, Playwright's browsers), Xcode device support, simulators and runtimes nothing uses, toolchain versions nothing uses.
+- Git worktrees whose branch is merged or fully pushed (prioritize orphaned and asleep Cells' worktrees; never touch an active Cell's worktree).
+- Caches: ~/Library/Caches on a Mac, ~/.cache on Linux, package and toolchain caches (npm, pnpm, pip, uv, Homebrew, Cargo, Gradle, Playwright's browsers), Xcode archives, device support, simulators and runtimes nothing uses, toolchain versions nothing uses.
 - Temporary files in $TMPDIR and /tmp, old logs and crash reports, the Trash.
 - Apps I don't seem to use, and the largest folders in Documents, Desktop, Downloads, Music, Movies, Pictures and ~/Library/Application Support: their names and sizes only, never a file's contents. Never read Mail, Messages, a Photos library, iCloud Drive, ~/Library/Containers or other volumes.
 - Local snapshots (tmutil listlocalsnapshots /) and purgeable space hold space macOS frees by itself: say so if they're large, don't list them.
 
 Then one list in three tiers, largest first within each, every item with an ID I can answer with: L1, L2 … for Low, M1 … for Medium, H1 … for High. Each line: what it is and where, its size (measured, or say it's an estimate), and how it comes back.
-- Low: nothing of mine is lost. It comes back by itself or with one command: caches, build output, dependency folders.
-- Medium: nothing personal, but it comes back only with time, a download or a rebuild, or not at all by my choice: merged worktrees, simulators and runtimes, apps, installers in Downloads, the Trash.
+- Low: nothing of mine is lost. It comes back by itself or with one command: caches, logs, build output, dependency folders.
+- Medium: nothing personal, but it comes back only with time, a download or a rebuild, or not at all by my choice: merged/orphaned worktrees, simulators, simulator runtimes, Xcode archives, apps, installers in Downloads, the Trash.
 - High: mine, or possibly the only copy: documents, media, backups, apps' data and databases, everything else in Downloads. List it so I can decide, and say if you know of another copy.
-Simulators and Xcode build data can move to another drive instead: call stemcells_disk_moves, and when it names a drive with room, say so on that item ("or move M2 to <drive>").
+Simulators, Xcode build data, and Xcode archives can move to another drive instead: call stemcells_disk_moves, and when it names a drive with room, say so on that item ("or move M2 to <drive>").
 Open with each tier's total, counting shared space once. End with "Not touched" and why: the system, keychains and credentials, settings, the state of Stemcells and of T3 (~/.stemcells, ~/.t3), checkouts with uncommitted or unpushed work (someone may be working in them), anything a running process uses, and anything you couldn't check.
 
-Delete nothing until I reply with IDs ("delete L1, L3 and M5", or "all L"). Then remove exactly those. If I say "move M2", move it with stemcells_disk_move instead and read stemcells_disk_moves until it ends. Right before removing each, check it again: still there, unchanged, nothing using it, and for a checkout no uncommitted or unpushed work; skip any that changed and say why. Use the owner's command where there is one (git worktree remove without --force, pnpm store prune, xcrun simctl delete, brew cleanup), otherwise rm -rf on one full path: never a wildcard, never sudo (give me the command to run myself instead). End with the space that came back, from df before and after: sizes overstate what deleting an APFS clone or a hard-linked copy returns.`;
+Delete nothing until I reply with IDs ("delete L1, L3 and M5", or "all L"). Then remove exactly those. If I say "move M2", move it with stemcells_disk_move instead and read stemcells_disk_moves until it ends. Right before removing each, check it again: still there, unchanged, nothing using it, and for a checkout no uncommitted or unpushed work; skip any that changed and say why. Use the owner's command where there is one (git worktree remove without --force, pnpm store prune, xcrun simctl delete, xcrun simctl runtime delete, brew cleanup), otherwise rm -rf on one full path: never a wildcard, never sudo (give me the command to run myself instead). End with the space that came back, from df before and after: sizes overstate what deleting an APFS clone or a hard-linked copy returns.`;
+
+/** Focused cleanup ask when starting from one finding category on Settings › Disk. */
+export function focusedCleanupAsk(title: string): string {
+  return `Focus first on freeing space from ${title} on this machine. Start by calling stemcells_disk_report (and stemcells_disk_moves if it can move to another drive), inspect only ${title} read-only, list concrete items with L/M/H IDs and exact sizes, and wait for me to name which IDs to remove or move before changing anything. Use the owner's command where there is one (git worktree remove without --force, xcrun simctl runtime delete, pnpm store prune, brew cleanup), re-check each item right before removing, and end with df before and after.`;
+}
+
+/** Local snapshots note when macOS APFS snapshots may hold deleted blocks. */
+export const DISK_SNAPSHOTS = {
+  note: (count: number) =>
+    count === 1
+      ? "1 macOS local snapshot may hold recently deleted space until macOS reclaims it."
+      : `${count} macOS local snapshots may hold recently deleted space until macOS reclaims it.`,
+} as const;
 
 /** What a drive's headline says, by how much room it has left (`diskPressure`, and `FULL_BELOW`). */
 export const DISK_STATUS = {

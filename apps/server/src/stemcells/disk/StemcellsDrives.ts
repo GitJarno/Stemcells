@@ -15,10 +15,13 @@ import * as UpstreamDiskWarn from "../upstream/diskWarn.ts";
 import {
   driveDetail,
   isDiskImage,
+  isLinuxDriveMount,
   isVolumesMount,
+  linuxMountName,
   makeDuTally,
   parseDf,
   parseDiskInfo,
+  parseLinuxDf,
   type DriveFolders,
 } from "./drives.ts";
 import { readVolume } from "./walk.ts";
@@ -155,6 +158,7 @@ export const makeDrives = Effect.fn("StemcellsDrives.make")(function* (
   tools: DriveTools,
   file: string,
   fallbackName: string,
+  platform: NodeJS.Platform = "darwin",
 ) {
   const fs = yield* FileSystem.FileSystem;
   const walks = yield* FiberMap.make<string, void, never>();
@@ -186,7 +190,7 @@ export const makeDrives = Effect.fn("StemcellsDrives.make")(function* (
     const startupInfo = yield* infoOf(STARTUP_DRIVE, "/").pipe(Effect.orElseSucceed(() => null));
     startupUuid = startupInfo?.uuid ?? startupUuid;
     const mounted = yield* tools.df.pipe(
-      Effect.map(parseDf),
+      Effect.map(platform === "linux" ? parseLinuxDf : parseDf),
       Effect.orElseSucceed((): ReturnType<typeof parseDf> => []),
     );
     const drives: Array<Drive> = [];
@@ -205,6 +209,28 @@ export const makeDrives = Effect.fn("StemcellsDrives.make")(function* (
     mounts.clear();
     filesystems.clear();
     for (const volume of mounted) {
+      if (platform === "linux") {
+        if (!isLinuxDriveMount(volume.mount)) continue;
+        const id = volume.device;
+        if (mounts.has(id)) continue;
+        mounts.set(id, volume.mount);
+        filesystems.set(id, null);
+        const external =
+          volume.mount.startsWith("/media/") ||
+          volume.mount.startsWith("/run/media/") ||
+          volume.mount.startsWith("/mnt/");
+        drives.push({
+          id,
+          name: linuxMountName(volume.mount),
+          role: external ? "external" : "internal",
+          total: volume.total,
+          free: volume.free,
+          detail: volume.mount,
+          lookInside: opened.has(id),
+          canLookInside: true,
+        });
+        continue;
+      }
       if (!isVolumesMount(volume.mount)) continue;
       // A drive that doesn't answer stays off the list until it does.
       const info = yield* infoOf(volume.device, volume.mount).pipe(
@@ -393,8 +419,12 @@ export const processTools = Effect.gen(function* () {
       )
       .pipe(Effect.timeout("4 seconds"), Effect.mapError(toolError));
   return {
-    // Off a Mac there's the home's volume and nothing else this reads.
-    df: platform === "darwin" ? run("/bin/df", ["-Plk"]) : Effect.succeed(""),
+    df:
+      platform === "darwin"
+        ? run("/bin/df", ["-Plk"])
+        : platform === "linux"
+          ? run("df", ["-Plk"])
+          : Effect.succeed(""),
     diskInfo: (mount) =>
       platform === "darwin"
         ? run("/usr/sbin/diskutil", ["info", "-plist", mount])
@@ -404,8 +434,17 @@ export const processTools = Effect.gen(function* () {
         spawner
           .spawn(
             ChildProcess.make(
-              "/usr/bin/nice",
-              ["-n", "10", "/usr/bin/du", "-x", "-k", "-d", "2", mount],
+              platform === "darwin" ? "/usr/bin/nice" : "nice",
+              [
+                "-n",
+                "10",
+                platform === "darwin" ? "/usr/bin/du" : "du",
+                "-x",
+                "-k",
+                "-d",
+                "2",
+                mount,
+              ],
               {
                 stdin: "ignore",
                 stderr: "ignore",
@@ -434,6 +473,7 @@ export const layer = Layer.effect(
       tools,
       drivesFile(stateDir),
       platform === "darwin" ? "This Mac" : "This computer",
+      platform,
     );
     return service;
   }),

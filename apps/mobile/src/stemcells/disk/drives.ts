@@ -138,6 +138,9 @@ export function useDrives(environmentId: string | null): MachineDrives {
   return useSyncExternalStore(store?.subscribe ?? noSubscription, store?.state ?? noDrives);
 }
 
+/** Refreshes a machine's drive list immediately (e.g. after a move finishes). */
+export const refreshDrives = (environmentId: string) => drivesStoreOf(environmentId).read();
+
 /** Opens or closes a drive to being looked inside; false when the machine didn't take it. */
 export async function setLookInside(
   environmentId: string,
@@ -150,6 +153,14 @@ export async function setLookInside(
   return true;
 }
 
+interface CachedReading {
+  readonly reading: DriveReading;
+  readonly text: string;
+}
+
+/** Per-drive in-memory cache so switching drives or machines renders in 0 ms without flicker. */
+const readingCache = new Map<string, CachedReading>();
+
 interface HeldReading {
   readonly key: string;
   readonly reading: DriveReading | null;
@@ -158,13 +169,16 @@ interface HeldReading {
 
 /**
  * A drive, read again every few seconds while the app is in front: free space live, the
- * measurement as soon as its walk ends. A reading belongs to its drive: switching shows nothing of
- * the last one.
+ * measurement as soon as its walk ends. Switching drives shows its cached reading immediately
+ * while revalidating in the background.
  */
 export function useDriveReading(environmentId: string | null, driveId: string) {
   const reached = useMachineConnection(environmentId)?.reach === "direct";
   const key = `${environmentId}/${driveId}`;
-  const [held, setHeld] = useState<HeldReading | null>(null);
+  const [held, setHeld] = useState<HeldReading | null>(() => {
+    const cached = readingCache.get(key);
+    return cached === undefined ? null : { key, reading: cached.reading, failed: false };
+  });
   const readNow = useRef<{ readonly key: string; readonly read: (again: boolean) => void } | null>(
     null,
   );
@@ -175,7 +189,8 @@ export function useDriveReading(environmentId: string | null, driveId: string) {
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let latest = 0;
-    let lastText = "";
+    const cached = readingCache.get(key);
+    let lastText = cached?.text ?? "";
     const read = async (again: boolean) => {
       clearTimeout(timer);
       latest += 1;
@@ -198,7 +213,7 @@ export function useDriveReading(environmentId: string | null, driveId: string) {
           lastText = "";
           setHeld((last) => ({
             key,
-            reading: last?.key === key ? last.reading : null,
+            reading: last?.key === key ? last.reading : (readingCache.get(key)?.reading ?? null),
             failed: true,
           }));
         } else {
@@ -206,12 +221,13 @@ export function useDriveReading(environmentId: string | null, driveId: string) {
           const text = JSON.stringify(next);
           if (text !== lastText) {
             lastText = text;
+            readingCache.set(key, { reading: next, text });
             setHeld({ key, reading: next, failed: false });
           }
         }
       }
-      // Faster while a walk runs, so its progress and its end show promptly.
-      if (!stopped) timer = setTimeout(() => void read(false), scanning ? 2_000 : 5_000);
+      // Faster while a walk runs, so live progressive bands and completion show promptly.
+      if (!stopped) timer = setTimeout(() => void read(false), scanning ? 1_200 : 5_000);
     };
     readNow.current = { key, read: (again) => void read(again) };
     void read(false);
@@ -226,7 +242,12 @@ export function useDriveReading(environmentId: string | null, driveId: string) {
     };
   }, [key, environmentId, driveId, reached]);
 
-  const current = held?.key === key ? held : null;
+  const current =
+    held?.key === key
+      ? held
+      : readingCache.has(key)
+        ? { key, reading: readingCache.get(key)!.reading, failed: false }
+        : null;
   return {
     reading: current?.reading ?? null,
     failed: current?.failed ?? false,

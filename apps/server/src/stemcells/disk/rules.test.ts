@@ -4,11 +4,14 @@ import {
   classify,
   findingCount,
   findingRisk,
+  friendlyItemName,
   gitMarkOf,
   guardedFolders,
+  hasRuleDescendant,
   itemKey,
   mayEnter,
   rootCtx,
+  systemBucketTitle,
   type Ctx,
   type GitMark,
 } from "./rules.ts";
@@ -34,11 +37,33 @@ function along(relative: string, marks: Record<string, GitMark> = {}): Ctx | nul
 }
 
 describe("disk classification, rule for rule", () => {
-  it("a cache folder is Caches, its own folder the item", () => {
+  it("a cache folder is Caches, its own folder the item and finding", () => {
     const ctx = along("Library/Caches/com.example");
     expect(ctx).toMatchObject({ kind: "caches", findingKind: "caches" });
     expect(ctx?.item).toBe(itemKey(`${home}/Library/Caches/com.example`, "caches"));
-    expect(ctx?.finding).toBe(`${home}/Library/Caches`);
+    expect(ctx?.finding).toBe(`${home}/Library/Caches/com.example`);
+  });
+
+  it("recognizes logs, archives, previews, and friendly item names", () => {
+    expect(along("Library/Logs/AppLogs")).toMatchObject({
+      kind: "caches",
+      findingKind: "logs",
+      finding: `${home}/Library/Logs/AppLogs`,
+    });
+    expect(along("Library/Developer/Xcode/Archives/2026-10-01")).toMatchObject({
+      kind: "tools",
+      findingKind: "archives",
+      finding: `${home}/Library/Developer/Xcode/Archives/2026-10-01`,
+    });
+    expect(hasRuleDescendant(home, `${home}/Library/Developer/Xcode`)).toBe(true);
+    expect(hasRuleDescendant(home, `${home}/Library/Caches/com.example`)).toBe(false);
+    expect(friendlyItemName(`${home}/Library/pnpm/store`, home)).toBe("pnpm store");
+    expect(friendlyItemName(`${home}/Documents/Work/app/node_modules`, home)).toBe(
+      "app / node_modules",
+    );
+    expect(friendlyItemName("/Applications/Xcode.app", home)).toBe("Xcode");
+    expect(systemBucketTitle("darwin")).toBe("macOS & other");
+    expect(systemBucketTitle("linux")).toBe("System & other");
   });
 
   it("a checkout is Code, its own item; dependencies and build output inside it are findings", () => {

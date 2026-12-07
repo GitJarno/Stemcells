@@ -16,6 +16,9 @@ import {
 } from "../../auth/http.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
+import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as Option from "effect/Option";
+import type { WorktreeCellStatus } from "../disk/insights.ts";
 
 // What Settings › Disk takes from upstream: its request authentication (the
 // planner's and the attachment import's too), the projects the person added,
@@ -108,5 +111,38 @@ export const knownFoldersReader = Effect.gen(function* () {
           Effect.as<KnownFolders>({ projects: [], ownState: [config.baseDir] }),
         ),
     }),
+  );
+});
+
+/**
+ * Maps each worktree path Stemcells knows about to whether any live Cell uses it ("active") or
+ * only settled/archived Cells ("settled"). Paths under managed worktree roots not in this map
+ * have no Cell referencing them. Optional service so minimal test layers need not provide it.
+ */
+export const worktreeStatesReader = Effect.gen(function* () {
+  const projections = yield* Effect.serviceOption(ProjectionStore.ProjectionStoreV2);
+  if (Option.isNone(projections)) {
+    return Effect.succeed(
+      new Map<string, WorktreeCellStatus>() as ReadonlyMap<string, WorktreeCellStatus>,
+    );
+  }
+  return projections.value.getShellSnapshot().pipe(
+    Effect.map((snapshot): ReadonlyMap<string, WorktreeCellStatus> => {
+      const states = new Map<string, WorktreeCellStatus>();
+      for (const thread of [...snapshot.threads, ...snapshot.archivedThreads]) {
+        const worktree = thread.worktreePath;
+        if (worktree === null || thread.deletedAt !== null) continue;
+        const isActive =
+          thread.archivedAt === null && (thread.activeRunId !== null || thread.settledAt === null);
+        // If any Cell on this worktree is still active, never downgrade it to settled.
+        if (isActive || !states.has(worktree)) {
+          states.set(worktree, isActive ? "active" : "settled");
+        }
+      }
+      return states;
+    }),
+    Effect.orElseSucceed(
+      () => new Map<string, WorktreeCellStatus>() as ReadonlyMap<string, WorktreeCellStatus>,
+    ),
   );
 });

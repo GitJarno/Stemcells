@@ -5,7 +5,7 @@
 import { DISK_MOVE, diskBytes } from "../../../../../stemcells/words/disk.ts";
 import type { Drive } from "./wire.ts";
 
-export type MovableKind = "simulators" | "buildData";
+export type MovableKind = "simulators" | "buildData" | "archives";
 export type MovePhase =
   | "measuring"
   | "copying"

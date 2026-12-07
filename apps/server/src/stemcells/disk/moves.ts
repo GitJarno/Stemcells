@@ -16,13 +16,14 @@ export interface Mover {
 export const MOVERS: Partial<Readonly<Record<FindingKind, Mover>>> = {
   simulators: { path: "Library/Developer/CoreSimulator/Devices", quiet: "simulators" },
   buildData: { path: "Library/Developer/Xcode/DerivedData", quiet: "xcode" },
+  archives: { path: "Library/Developer/Xcode/Archives", quiet: "xcode" },
 };
 
-export type MovableKind = "simulators" | "buildData";
+export type MovableKind = "simulators" | "buildData" | "archives";
 export const isMovable = (kind: string): kind is MovableKind => kind in MOVERS;
 
 export const MoveRecord = Schema.Struct({
-  kind: Schema.Literals(["simulators", "buildData"]),
+  kind: Schema.Literals(["simulators", "buildData", "archives"]),
   /** The drive's volume UUID. */
   driveId: Schema.String,
   driveName: Schema.String,

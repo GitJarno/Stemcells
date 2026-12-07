@@ -3,17 +3,21 @@ import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";
 
+import type { LocalSnapshots, SimulatorRuntime, WorktreeCellStatus } from "./insights.ts";
 import {
   classify,
   DISK_KINDS,
   FINDING_KINDS,
   gitMarkOf,
   guardedFolders,
+  hasRuleDescendant,
   homeRelative,
   isMeasuredKind,
+  isQuiet,
   isWithin,
   itemKey,
   mayEnter,
+  mayHoldCheckout,
   parseItemKey,
   rootCtx,
   RULES,
@@ -25,10 +29,9 @@ import {
   type GitMark,
 } from "./rules.ts";
 
-// One read-only walk of the folders worth measuring. It never follows a link, leaves a root's
-// volume, opens a file (a worktree's `.git` pointer excepted) or deletes anything; guarded
-// folders are passed over before they are touched (`mayEnter`). Sizes are allocated bytes, a
-// hard link counted where first met.
+// One read-only walk of the folders worth measuring. Never follows links, leaves a root's
+// volume, opens files (except a worktree's `.git` pointer), or deletes anything; guarded folders
+// are skipped via `mayEnter`. Opaque leaf subtrees can use C `du` via `duLeaf` when provided.
 
 export interface WalkFs {
   readonly readdir: (path: string) => Promise<ReadonlyArray<NodeFS.Dirent>>;
@@ -49,7 +52,7 @@ export interface WalkPlan {
   /** This app's own state, wherever it is configured. */
   readonly ownState: ReadonlyArray<string>;
   readonly outside: ReadonlyArray<{ readonly path: string; readonly kind: DiskKind }>;
-  /** Each one a finding of its own, the things in it its items. */
+  /** Each one a finding of its own, its child folders distinct finding items. */
   readonly temporary: ReadonlyArray<string>;
   /** Cache folders outside the home (`DARWIN_USER_CACHE_DIR`). */
   readonly caches: ReadonlyArray<string>;
@@ -57,11 +60,15 @@ export interface WalkPlan {
 
 export interface WalkOptions {
   readonly fs?: WalkFs;
+  /** Fast C-level `du -x -k -s` for opaque leaf subtrees; null falls back to JS walk. */
+  readonly duLeaf?: (path: string, signal?: AbortSignal) => Promise<number | null>;
   readonly signal?: AbortSignal;
   /** Checked between folders: true ends the walk with nothing. */
   readonly cancelled?: () => boolean;
   /** Bytes counted so far. */
   readonly onProgress?: (counted: number) => void;
+  /** Throttled live snapshot of the walk so clients render real bands while scanning. */
+  readonly onSnapshot?: (walk: DiskWalk) => void;
   /** Past either limit the walk stops and says its sizes are partial. */
   readonly timeLimitMs?: number;
   readonly entryLimit?: number;
@@ -82,13 +89,14 @@ export interface DiskWalk {
   readonly partial: boolean;
 }
 
-/** Home folders the walk starts from: the rules' measured kinds, never people's own files. */
+/** Home folders the walk starts from: unguarded code roots + measured kinds, never people's private files. */
 const HOME_ROOT_KINDS: ReadonlySet<DiskKind> = new Set([
   "caches",
   "tools",
   "agents",
   "apps",
   "trash",
+  "code",
 ]);
 
 const HOME_CTX = rootCtx("appData", { itemsFromChildren: true });
@@ -132,14 +140,24 @@ export function walkRoots(plan: WalkPlan): ReadonlyArray<Root> {
   for (const path of plan.temporary) {
     roots.push({
       path,
-      ctx: rootCtx("caches", { itemsFromChildren: true, finding: path, findingKind: "temporary" }),
+      ctx: rootCtx("caches", {
+        itemsFromChildren: true,
+        finding: path,
+        findingKind: "temporary",
+        findingsFromChildren: true,
+      }),
       fallback: HOME_CTX,
     });
   }
   for (const path of plan.caches) {
     roots.push({
       path,
-      ctx: rootCtx("caches", { itemsFromChildren: true, finding: path, findingKind: "caches" }),
+      ctx: rootCtx("caches", {
+        itemsFromChildren: true,
+        finding: path,
+        findingKind: "caches",
+        findingsFromChildren: true,
+      }),
       fallback: HOME_CTX,
     });
   }
@@ -199,6 +217,27 @@ function classifyRoot(home: string, root: Root, mark: GitMark): Ctx | null {
 const errorCode = (error: unknown) =>
   typeof error === "object" && error !== null && "code" in error ? error.code : undefined;
 
+const hasGuardedDescendant = (path: string, guarded: ReadonlyArray<string>) =>
+  guarded.some((folder) => isWithin(folder, path));
+
+/** True when `job.path` is an opaque subtree whose children cannot change bucket, item, or finding. */
+function isOpaqueLeaf(
+  home: string,
+  path: string,
+  ctx: Ctx,
+  guarded: ReadonlyArray<string>,
+  inGitDir: boolean,
+): boolean {
+  if (ctx.item === null) return false;
+  if (ctx.itemsFromChildren || ctx.findingsFromChildren) return false;
+  if (hasRuleDescendant(home, path)) return false;
+  if (hasGuardedDescendant(path, guarded)) return false;
+  if (ctx.findingKind === "worktrees") return true;
+  return inGitDir || isQuiet(ctx) || !mayHoldCheckout(ctx);
+}
+
+const SNAPSHOT_EVERY_MS = 600;
+
 /** One walk. Null when cancelled. */
 export async function walkDisk(
   plan: WalkPlan,
@@ -210,6 +249,7 @@ export async function walkDisk(
   const timeLimitMs = options.timeLimitMs ?? 180_000;
   const entryLimit = options.entryLimit ?? 6_000_000;
   const startedAt = Date.now();
+  let lastSnapshotAt = startedAt;
 
   const kinds = new Map<DiskKind, number>();
   const items = new Map<string, number>();
@@ -230,6 +270,21 @@ export async function walkDisk(
     const pointer = await fs.readFile(`${folder}/.git`).catch(() => null);
     return gitMarkOf({ directory: false, pointer });
   };
+  const snapshot = (): DiskWalk => ({
+    kinds: new Map(kinds),
+    items: new Map(items),
+    findings: new Map([...findings].map(([key, value]) => [key, { ...value }])),
+    unreadable: [...unreadable],
+    counted,
+    partial: true,
+  });
+  const maybeEmitSnapshot = () => {
+    if (options.onSnapshot === undefined) return;
+    const now = Date.now();
+    if (now - lastSnapshotAt < SNAPSHOT_EVERY_MS) return;
+    lastSnapshotAt = now;
+    options.onSnapshot(snapshot());
+  };
   const give = (ctx: Ctx, bytes: number) => {
     if (bytes <= 0) return;
     counted += bytes;
@@ -247,16 +302,50 @@ export async function walkDisk(
     readonly path: string;
     readonly ctx: Ctx;
     readonly dev: number;
+    readonly inGitDir: boolean;
   }
-  const queue: Job[] = [];
+  // FIFO breadth-first queue so fast top-level roots finish in the first seconds instead of
+  // starving behind deep trees like `pnpm/store` or hundreds of worktrees.
+  const queue: Array<Job | undefined> = [];
+  let head = 0;
+  const enqueue = (job: Job) => {
+    queue.push(job);
+  };
+  const dequeue = (): Job | undefined => {
+    while (head < queue.length) {
+      const job = queue[head];
+      queue[head] = undefined;
+      head += 1;
+      if (head > 4096 && head * 2 >= queue.length) {
+        queue.splice(0, head);
+        head = 0;
+      }
+      if (job !== undefined) return job;
+    }
+    return undefined;
+  };
+  const queueLength = () => queue.length - head;
+
   for (const root of walkRoots(plan)) {
     const stats = await lstat(root.path);
     if (stats === null || !stats.isDirectory()) continue;
     const ctx = rootContext(home, root, root.ctx === null ? await gitMark(root.path) : "none");
-    if (ctx !== null) queue.push({ path: root.path, ctx, dev: stats.dev });
+    if (ctx !== null) enqueue({ path: root.path, ctx, dev: stats.dev, inGitDir: false });
   }
 
   const readFolder = async (job: Job) => {
+    if (
+      options.duLeaf !== undefined &&
+      isOpaqueLeaf(home, job.path, job.ctx, guarded, job.inGitDir)
+    ) {
+      const leafBytes = await options.duLeaf(job.path, options.signal);
+      if (leafBytes !== null) {
+        give(job.ctx, leafBytes);
+        options.onProgress?.(counted);
+        maybeEmitSnapshot();
+        return;
+      }
+    }
     let children: ReadonlyArray<NodeFS.Dirent>;
     try {
       children = await fs.readdir(job.path);
@@ -266,6 +355,7 @@ export async function walkDisk(
       return;
     }
     entries += children.length;
+    const hasCargoToml = job.ctx.inRepo && children.some((entry) => entry.name === "Cargo.toml");
     let bytes = 0;
     const visit = async (child: NodeFS.Dirent) => {
       const path = `${job.path}/${child.name}`;
@@ -277,13 +367,14 @@ export async function walkDisk(
       if (stats === null) return;
       if (stats.isDirectory()) {
         if (stats.dev !== job.dev) return;
-        const mark = shouldLookForCheckout(home, job.ctx, path) ? await gitMark(path) : "none";
-        const cargo =
-          child.name === "target" &&
-          job.ctx.inRepo &&
-          (await lstat(`${job.path}/Cargo.toml`)) !== null;
+        const childInGitDir = job.inGitDir || child.name === ".git";
+        const mark =
+          !childInGitDir && shouldLookForCheckout(home, job.ctx, path, child.name)
+            ? await gitMark(path)
+            : "none";
+        const cargo = child.name === "target" && hasCargoToml;
         const ctx = classify(home, job.ctx, { name: child.name, path, mark, cargo });
-        if (ctx !== null) queue.push({ path, ctx, dev: job.dev });
+        if (ctx !== null) enqueue({ path, ctx, dev: job.dev, inGitDir: childInGitDir });
         return;
       }
       if (stats.nlink > 1) {
@@ -300,6 +391,7 @@ export async function walkDisk(
     }
     give(job.ctx, bytes);
     options.onProgress?.(counted);
+    maybeEmitSnapshot();
   };
 
   let active = 0;
@@ -316,11 +408,11 @@ export async function walkDisk(
         break;
       }
       if (entries >= entryLimit || Date.now() - startedAt >= timeLimitMs) {
-        partial = queue.length > 0 || active > 0;
+        partial = queueLength() > 0 || active > 0;
         stopped = true;
         break;
       }
-      const job = queue.pop();
+      const job = dequeue();
       if (job === undefined) {
         if (active === 0) break;
         await new Promise<void>((resolve) => waiting.push(resolve));
@@ -336,7 +428,7 @@ export async function walkDisk(
     }
     wake();
   };
-  await Promise.all(Array.from({ length: options.workers ?? 4 }, worker));
+  await Promise.all(Array.from({ length: options.workers ?? 6 }, worker));
   if (cancelled) return null;
   return { kinds, items, findings, unreadable: [...unreadable], counted, partial };
 }
@@ -351,6 +443,14 @@ export interface DiskVolume {
 export interface DiskItem {
   readonly path: string;
   readonly bytes: number;
+  /** Optional friendly name, e.g. for simulator runtimes that live in system asset UUID paths. */
+  readonly label?: string;
+  /** Optional status badge (e.g. a worktree's Cell state). */
+  readonly status?: WorktreeCellStatus;
+  /** Optional short secondary note (e.g. "last used 3 months ago"). */
+  readonly detail?: string;
+  /** Optional owner command (e.g. `xcrun simctl runtime delete <id>`). */
+  readonly command?: string;
 }
 
 export interface DiskMap {
@@ -374,6 +474,8 @@ export interface DiskMap {
   }>;
   /** Folders the walk could not read. */
   readonly unreadable: ReadonlyArray<string>;
+  /** macOS APFS local snapshots that may hold onto recently deleted blocks. */
+  readonly snapshots?: LocalSnapshots;
 }
 
 const biggestFirst = (left: DiskItem, right: DiskItem) =>
@@ -387,13 +489,22 @@ const biggestFirst = (left: DiskItem, right: DiskItem) =>
 
 /** Below this a finding isn't worth a line. */
 const WORTH_A_LOOK = 100_000_000;
+const MAX_BUCKET_ITEMS = 16;
+const MAX_FINDING_PATHS = 24;
 
-export function diskMap(
-  walk: DiskWalk,
-  volume: DiskVolume,
-  options: { readonly measuredAt: number; readonly worthALook?: number },
-): DiskMap {
+export interface DiskMapExtras {
+  readonly measuredAt: number;
+  readonly worthALook?: number;
+  readonly snapshots?: LocalSnapshots | null;
+  readonly runtimes?: ReadonlyArray<SimulatorRuntime>;
+  readonly worktreeStatus?: ReadonlyMap<string, WorktreeCellStatus>;
+}
+
+export function diskMap(walk: DiskWalk, volume: DiskVolume, options: DiskMapExtras): DiskMap {
   const worthALook = options.worthALook ?? WORTH_A_LOOK;
+  const runtimes = options.runtimes ?? [];
+  const runtimeBytes = runtimes.reduce((sum, runtime) => sum + runtime.bytes, 0);
+
   const itemsByKind = new Map<DiskKind, DiskItem[]>();
   for (const [key, bytes] of walk.items) {
     if (bytes <= 0) continue;
@@ -402,19 +513,60 @@ export function diskMap(
     list.push({ path, bytes });
     itemsByKind.set(kind, list);
   }
+  if (runtimeBytes > 0) {
+    const toolsItems = itemsByKind.get("tools") ?? [];
+    for (const runtime of runtimes) {
+      toolsItems.push({
+        path: runtime.path,
+        bytes: runtime.bytes,
+        label: runtime.name,
+        ...(runtime.lastUsedAt ? { detail: `Last used ${runtime.lastUsedAt.slice(0, 10)}` } : {}),
+        command: runtime.command,
+      });
+    }
+    itemsByKind.set("tools", toolsItems);
+  }
+
   const buckets = DISK_KINDS.filter(isMeasuredKind)
     .flatMap((kind) => {
-      const bytes = walk.kinds.get(kind) ?? 0;
+      const base = walk.kinds.get(kind) ?? 0;
+      const bytes = kind === "tools" ? base + runtimeBytes : base;
       if (bytes <= 0) return [];
-      const items = (itemsByKind.get(kind) ?? []).toSorted(biggestFirst).slice(0, 12);
+      const items = (itemsByKind.get(kind) ?? []).toSorted(biggestFirst).slice(0, MAX_BUCKET_ITEMS);
       return [{ kind, bytes, items }];
     })
     .toSorted((left, right) => right.bytes - left.bytes);
 
+  const worktreeStatus = options.worktreeStatus;
   const findings = FINDING_KINDS.flatMap((kind) => {
-    const mine = [...walk.findings.values()]
+    if (kind === "simulatorRuntimes") {
+      if (runtimeBytes <= 0 || runtimeBytes < worthALook) return [];
+      return [
+        {
+          kind,
+          bytes: runtimeBytes,
+          count: runtimes.length,
+          paths: runtimes.slice(0, MAX_FINDING_PATHS).map((runtime) => ({
+            path: runtime.path,
+            bytes: runtime.bytes,
+            label: runtime.name,
+            ...(runtime.lastUsedAt
+              ? { detail: `Last used ${runtime.lastUsedAt.slice(0, 10)}` }
+              : {}),
+            command: runtime.command,
+          })),
+        },
+      ];
+    }
+    const mine: DiskItem[] = [...walk.findings.values()]
       .filter((finding) => finding.kind === kind && finding.bytes > 0)
-      .map(({ path, bytes }) => ({ path, bytes }));
+      .map(({ path, bytes }): DiskItem => {
+        if (kind === "worktrees" && worktreeStatus !== undefined) {
+          const status = worktreeStatus.get(path);
+          if (status !== undefined) return { path, bytes, status };
+        }
+        return { path, bytes };
+      });
     const bytes = mine.reduce((sum, finding) => sum + finding.bytes, 0);
     if (bytes <= 0 || bytes < worthALook) return [];
     return [
@@ -422,7 +574,7 @@ export function diskMap(
         kind,
         bytes,
         count: UNCOUNTED_FINDINGS.has(kind) ? 0 : mine.length,
-        paths: mine.toSorted(biggestFirst).slice(0, 12),
+        paths: mine.toSorted(biggestFirst).slice(0, MAX_FINDING_PATHS),
       },
     ];
   }).toSorted((left, right) => right.bytes - left.bytes);
@@ -440,6 +592,7 @@ export function diskMap(
       ],
       findings,
       unreadable: walk.unreadable.toSorted().slice(0, 12),
+      ...(options.snapshots && options.snapshots.count > 0 ? { snapshots: options.snapshots } : {}),
     },
     volume,
   );
@@ -479,7 +632,7 @@ const realPath = (path: string) => {
 
 /**
  * The folders of this machine the walk reads besides the known projects: the
- * home's, apps and Homebrew, and the temporary and cache folders macOS keeps
+ * home's, apps and Homebrew, and the temporary and cache folders the OS keeps
  * for each person.
  */
 export function machineFolders(
@@ -488,7 +641,12 @@ export function machineFolders(
 ): Omit<WalkPlan, "projects" | "ownState"> {
   const userTemp = realPath(NodeOS.tmpdir());
   if (platform !== "darwin") {
-    return { home, outside: [], temporary: userTemp ? [userTemp] : [], caches: [] };
+    return {
+      home,
+      outside: [],
+      temporary: userTemp ? [userTemp] : [],
+      caches: [],
+    };
   }
   // `TMPDIR` is `/var/folders/…/T`; `DARWIN_USER_CACHE_DIR` sits beside it in `C`.
   const userCaches = userTemp?.endsWith("/T") ? realPath(`${userTemp.slice(0, -2)}/C`) : null;

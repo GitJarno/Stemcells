@@ -1,10 +1,8 @@
 /**
- * `stemcells_disk_moves` and `stemcells_disk_move`: Settings › Disk's moves for a Cell, so the
- * cleanup Cell can see what a drive with room could hold and move it when the person asks.
- * Built on the one `StemcellsMoves` the page uses: a layer is built once per server, so a move
- * a Cell starts is the page's move, and one runs at a time.
+ * `stemcells_disk_moves` and `stemcells_disk_move`: Settings › Disk's moves for a Cell,
+ * readable locally or on a linked machine (`environmentId`), backed by the shared `StemcellsMoves`.
  */
-import { OrchestratorMcpFailure } from "@t3tools/contracts";
+import { OrchestratorMcpEnvironmentTarget, OrchestratorMcpFailure } from "@t3tools/contracts";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as Schema from "effect/Schema";
@@ -22,13 +20,15 @@ import * as StemcellsMoves from "../disk/StemcellsMoves.ts";
 import type { MovableKind } from "../disk/moves.ts";
 import { FINDING_TITLES } from "../disk/rules.ts";
 
-const KINDS = ["simulators", "buildData"] as const satisfies ReadonlyArray<MovableKind>;
+const KINDS = ["simulators", "buildData", "archives"] as const satisfies ReadonlyArray<MovableKind>;
 const Report = Schema.Struct({ report: Schema.String });
 
 const MovesTool = Tool.make("stemcells_disk_moves", {
   description:
-    "Where the folders Stemcells can move to another drive live on the machine you run on (Xcode's simulators, Xcode's build data), the drives with room, and any move under way or just ended. Read this before proposing or starting a move.",
-  parameters: Tool.EmptyParams,
+    "Where the folders Stemcells can move to another drive live on this machine (or a linked machine named by environmentId from t3_environment_links): Xcode simulators, Xcode build data, and Xcode archives, the drives with room, and any move under way or just ended. Read this before proposing or starting a move.",
+  parameters: Schema.Struct({
+    environmentId: OrchestratorMcpEnvironmentTarget,
+  }),
   success: Report,
   failure: OrchestratorMcpFailure,
   failureMode: "return",
@@ -36,8 +36,7 @@ const MovesTool = Tool.make("stemcells_disk_moves", {
 })
   .annotate(Tool.Title, "See what can move to another drive")
   .annotate(Tool.Readonly, true)
-  .annotate(Tool.Destructive, false)
-  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromOutsideClients);
+  .annotate(Tool.Destructive, false);
 
 const MoveTool = Tool.make("stemcells_disk_move", {
   description:
@@ -113,7 +112,7 @@ const handlers = McpToolAccess.toLayer(
       Effect.map(([status, list]) => ({ report: movesReport(status, list) })),
     );
     return {
-      stemcells_disk_moves: McpToolAccess.readsAsCaller(() => report),
+      stemcells_disk_moves: McpToolAccess.reads(() => report),
       stemcells_disk_move: McpToolAccess.writesOwnerWork(
         "move folders to another drive",
         ({ kind, to }: { readonly kind: MovableKind; readonly to: string }) =>

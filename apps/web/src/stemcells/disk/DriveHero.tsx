@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 
 import { DISK_STATUS, diskBytes } from "../../../../../stemcells/words/disk.ts";
-import { useTheme } from "../upstream/disk";
+import { Spinner, useTheme } from "../upstream/disk";
 import { type FieldBand, type FieldLayout, hollowCells, type FieldFinding } from "./field";
 import {
   bandColor,
@@ -344,11 +344,14 @@ export function DriveHero(props: {
   readonly systemNote: string;
   readonly focus: FieldFocus | null;
   readonly preview: ReadonlyArray<FieldFinding> | null;
+  readonly reclaimable?: number | undefined;
+  readonly onPreviewReclaimable?: ((showing: boolean) => void) | undefined;
+  readonly scanningNote?: string | null | undefined;
   readonly action: ReactNode;
   readonly onFocus: (focus: FieldFocus | null) => void;
   readonly fieldMinHeight: number;
 }) {
-  const { free, total, warnBelow, layout, preview } = props;
+  const { free, total, warnBelow, layout, preview, reclaimable = 0 } = props;
   const { colors, tones } = useFieldTheme();
   const added = preview?.reduce((sum, finding) => sum + finding.bytes, 0) ?? 0;
   const shownFree = free + added;
@@ -366,15 +369,24 @@ export function DriveHero(props: {
     <div className="relative mb-2">
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
-          <p className="flex flex-wrap items-baseline gap-x-2 text-sm">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
             <span
               className={`font-semibold transition-colors duration-200 ${STATUS_TONE[shownPressure]}`}
             >
               {statusWord(shownFree, warnBelow)}
             </span>
             <span className="min-w-0 truncate text-muted-foreground">{props.name}</span>
+            {props.scanningNote ? (
+              <span className="inline-flex items-center gap-1 text-xs text-muted-foreground tabular-nums">
+                <Spinner size="xs" />
+                {props.scanningNote}
+              </span>
+            ) : null}
           </p>
-          <p className="mt-1 mb-4 flex flex-wrap items-baseline gap-x-2.5" aria-label={label}>
+          <p
+            className="mt-1 mb-4 flex flex-wrap items-baseline gap-x-2.5 gap-y-1"
+            aria-label={label}
+          >
             <span className="text-6xl leading-none font-semibold tracking-tighter tabular-nums">
               <ShuffledFigure text={diskBytes(shownFree)} />
             </span>
@@ -384,6 +396,17 @@ export function DriveHero(props: {
                 <span className={`ml-2 font-semibold ${STATUS_TONE[shownPressure]}`}>
                   +{diskBytes(added)}
                 </span>
+              ) : reclaimable > 0 && props.onPreviewReclaimable ? (
+                <button
+                  type="button"
+                  className="ml-2 cursor-pointer text-xs font-medium text-foreground/75 underline decoration-border underline-offset-4 transition-colors hover:text-foreground hover:decoration-foreground/40 focus-visible:outline-none"
+                  onPointerEnter={() => props.onPreviewReclaimable?.(true)}
+                  onPointerLeave={() => props.onPreviewReclaimable?.(false)}
+                  onFocus={() => props.onPreviewReclaimable?.(true)}
+                  onBlur={() => props.onPreviewReclaimable?.(false)}
+                >
+                  Up to {diskBytes(reclaimable)} reclaimable
+                </button>
               ) : null}
             </span>
           </p>

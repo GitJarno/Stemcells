@@ -14,7 +14,9 @@ import {
   FINDING_TITLES,
   findingCount,
   findingRisk,
+  friendlyItemName,
   isMeasuredKind,
+  systemBucketTitle,
 } from "./rules.ts";
 import * as StemcellsDisk from "./StemcellsDisk.ts";
 import * as StemcellsDrives from "./StemcellsDrives.ts";
@@ -37,24 +39,33 @@ const wireChoices = ({ warnBelow, hiddenAt }: Choices) => ({
   ...(hiddenAt === null ? {} : { hiddenAt }),
 });
 
-/** "Xcode" for `/Applications/Xcode.app`: a folder's own name, an app without its extension. */
-const itemName = (path: string) => {
-  const name = path.slice(path.lastIndexOf("/") + 1);
-  return name.endsWith(".app") ? name.slice(0, -4) : name;
-};
-const wireItem = (item: DiskItem) => ({ ...item, name: itemName(item.path) });
+const wireItem = (item: DiskItem, home?: string) => ({
+  path: item.path,
+  bytes: item.bytes,
+  name: item.label ?? friendlyItemName(item.path, home),
+  ...(item.status === undefined ? {} : { status: item.status }),
+  ...(item.detail === undefined ? {} : { detail: item.detail }),
+  ...(item.command === undefined ? {} : { command: item.command }),
+});
 const wireVolume = (volume: DiskVolume, choices: Choices) => ({
   ...volume,
   used: Math.max(0, volume.total - volume.free),
   ...wireChoices(choices),
 });
 
-function toWire(look: StemcellsDisk.DiskLook, choices: Choices) {
+function toWire(
+  look: StemcellsDisk.DiskLook,
+  choices: Choices,
+  platform: NodeJS.Platform,
+  home: string,
+) {
   const { volume, map } = look;
+  const systemTitle = systemBucketTitle(platform);
   return {
     volume: wireVolume(volume, choices),
     scanning: look.scanning,
     counted: look.counted,
+    ...(look.live ? { live: true } : {}),
     map:
       map === null
         ? null
@@ -66,9 +77,9 @@ function toWire(look: StemcellsDisk.DiskLook, choices: Choices) {
               .reduce((sum, bucket) => sum + bucket.bytes, 0),
             buckets: map.buckets.map((bucket) => ({
               kind: bucket.kind,
-              title: DISK_KIND_TITLES[bucket.kind],
+              title: bucket.kind === "system" ? systemTitle : DISK_KIND_TITLES[bucket.kind],
               bytes: bucket.bytes,
-              items: bucket.items.map(wireItem),
+              items: bucket.items.map((item) => wireItem(item, home)),
             })),
             findings: map.findings.map((finding) => ({
               kind: finding.kind,
@@ -77,9 +88,10 @@ function toWire(look: StemcellsDisk.DiskLook, choices: Choices) {
               risk: findingRisk(finding.kind),
               bytes: finding.bytes,
               countLabel: findingCount(finding.kind, finding.count),
-              paths: finding.paths.map(wireItem),
+              paths: finding.paths.map((item) => wireItem(item, home)),
             })),
             unreadable: map.unreadable,
+            ...(map.snapshots === undefined ? {} : { snapshots: map.snapshots }),
           },
   };
 }
@@ -89,7 +101,11 @@ const volumeUnreadable = () =>
 
 type ChoicesFor = (free: number | undefined) => Effect.Effect<Choices>;
 
-const lookRoute = Effect.fn("DiskHttp.look")(function* (choices: ChoicesFor) {
+const lookRoute = Effect.fn("DiskHttp.look")(function* (
+  choices: ChoicesFor,
+  platform: NodeJS.Platform,
+  home: string,
+) {
   const request = yield* HttpServerRequest.HttpServerRequest;
   const again = Option.exists(
     HttpServerRequest.toURL(request),
@@ -99,7 +115,7 @@ const lookRoute = Effect.fn("DiskHttp.look")(function* (choices: ChoicesFor) {
   return yield* disk.look({ again }).pipe(
     Effect.flatMap((look) =>
       Effect.map(choices(look.volume.free), (chosen) =>
-        HttpServerResponse.jsonUnsafe(toWire(look, chosen), { headers: NO_STORE }),
+        HttpServerResponse.jsonUnsafe(toWire(look, chosen, platform, home), { headers: NO_STORE }),
       ),
     ),
     Effect.catchTags({ DiskVolumeError: volumeUnreadable }),
@@ -293,13 +309,15 @@ const readLayer = HttpRouter.use((router) =>
     const disk = yield* StemcellsDisk.StemcellsDisk;
     const fs = yield* FileSystem.FileSystem;
     const stateDir = yield* UpstreamDiskWarn.diskStateDir;
+    const platform = yield* UpstreamDisk.HostPlatform;
+    const home = yield* UpstreamDisk.HostHome;
     const choices: ChoicesFor = (free) =>
       diskChoices(stateDir, free).pipe(Effect.provideService(FileSystem.FileSystem, fs));
     const serve = <E, R>(route: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
       UpstreamDisk.withReadAccess(
         route.pipe(Effect.provideService(StemcellsDisk.StemcellsDisk, disk)),
       );
-    yield* router.add("GET", DISK_PATH, serve(lookRoute(choices)));
+    yield* router.add("GET", DISK_PATH, serve(lookRoute(choices, platform, home)));
     yield* router.add("GET", `${DISK_PATH}/volume`, serve(volumeRoute(choices)));
   }),
 ).pipe(Layer.provide(StemcellsDisk.layer));
