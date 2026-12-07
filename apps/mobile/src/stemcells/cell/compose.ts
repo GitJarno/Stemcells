@@ -18,7 +18,10 @@ let draining = false;
 let holding: (() => void) | undefined;
 
 function drain(): void {
-  const until = Date.now() + SLICE_MS;
+  // While the opening curtain covers the screen, compose the queued first-screen Cells in one
+  // pass instead of waking React across 8 ms slices; once revealed, slice to stay within a frame.
+  const until = opening.phase() === "standing" ? Number.POSITIVE_INFINITY : Date.now() + SLICE_MS;
+  const woken: Array<() => void> = [];
   for (const [key, compose] of queue) {
     if (Date.now() > until) break;
     queue.delete(key);
@@ -26,10 +29,11 @@ function drain(): void {
       compose();
     } finally {
       done.add(key);
-      for (const wake of waiting.get(key) ?? []) wake();
+      for (const wake of waiting.get(key) ?? []) woken.push(wake);
       waiting.delete(key);
     }
   }
+  for (const wake of woken) wake();
   draining = queue.size > 0;
   if (draining) setTimeout(drain, 0);
   else {
@@ -39,12 +43,12 @@ function drain(): void {
 }
 
 /** Whether what `key` names has been composed; asked once, `compose` runs in its turn and the caller draws again. */
-export function useComposed(key: string, compose: () => void): boolean {
+export function useComposed(key: string | null, compose: () => void): boolean {
   // Read through a store: the React Compiler caches a module read like `done.has(key)` per key,
   // and an effect misses a key composed between its render and its subscribing.
   const subscribe = useCallback(
     (wake: () => void) => {
-      if (done.has(key)) return () => {};
+      if (key === null || done.has(key)) return () => {};
       const listeners = waiting.get(key) ?? new Set();
       listeners.add(wake);
       waiting.set(key, listeners);
@@ -60,5 +64,5 @@ export function useComposed(key: string, compose: () => void): boolean {
     },
     [key, compose],
   );
-  return useSyncExternalStore(subscribe, () => done.has(key));
+  return useSyncExternalStore(subscribe, () => key === null || done.has(key));
 }

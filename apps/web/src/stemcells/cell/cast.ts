@@ -2,7 +2,7 @@
 // shows at a moment: the original app's casting over the kit's scenes, each
 // Cell in its own manner (`manner.ts`), a moment played once from where it began.
 
-import { actFor, castFor, performing, standingOf } from "./acting.ts";
+import { actFor, performing, standingOf } from "./acting.ts";
 import type { Activity } from "./activity.ts";
 import { isBlinking } from "./blink.ts";
 import { type Pose, REST, type Temperament } from "./kit.ts";
@@ -258,20 +258,14 @@ function standing(look: CellLook, showing: Showing, manner: Temperament, seconds
   );
 }
 
-/** Composes every scene a Cell standing so can show, for a screen that composes ahead of drawing (the phone). */
+/** Composes only the scene a Cell standing so draws on its first frame, without pre-composing every future cue. */
 export function prepare(look: CellLook, showing: Showing): void {
   const manner = mannerOf(showing.name);
-  const stance = { mood: showing.mood, working: showing.activity !== undefined };
   standing(look, showing, manner, 0);
-  for (const kind of ["landed", "onIt", "wake", "sleep"] as const) {
-    const key = holds(kind, stance)
-      ? entranceKey({ kind, since: 0 }, look, manner, showing.name)
-      : undefined;
+  if (showing.mood === "pleased") {
+    const key = entranceKey({ kind: "landed", since: 0 }, look, manner, showing.name);
     if (key !== undefined) sceneOf(look, key);
   }
-  // Which act a cue's entrance plays is picked when it begins: every one its cast holds.
-  for (const kind of ["granted", "answered", "failed"] as const)
-    if (holds(kind, stance)) for (const key of castFor(kind, showing.name)) sceneOf(look, key);
 }
 
 /**

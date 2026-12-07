@@ -65,6 +65,6 @@ export function useCellStills(
     new Map(
       cells.map((cell, at) => [cell.threadId, stillUri(cell.look, driverOf[at] || null, ground)]),
     );
-  const ready = useComposed(`still:${ground}:${worn}:${drivers}`, stills);
+  const ready = useComposed(cells.length > 0 ? `still:${ground}:${worn}:${drivers}` : null, stills);
   return ready && cells.length > 0 ? stills() : NONE;
 }

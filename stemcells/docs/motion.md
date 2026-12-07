@@ -98,42 +98,32 @@ holds its geometry and timings for both).
   the app's first drawn frame continues it. A change to the word, its size or
   the phone's ground re-renders the launch art (`render-phone-art`) and needs
   a native build.
-- "cells" slides out from under "stem" while the pair re-centres (a Move,
-  300 ms), and the moment it has and the first screen is ready, the app
-  blooms out of the word's middle as the word flies into the header's
-  wordmark: one gesture, 450 ms on Move's curve. The bloom is a disc of the
-  ground with a clear middle, centred on the word all along its flight, and
-  four sheets of ground that follow its sides. It starts as wide as the word
-  and rounds out, and its edge softens over a share of the disc, so the
-  ground parts softly from the first frame instead of as a hole beside the
-  word. Only transforms and opacity move, so it runs on the UI thread and the
-  compositor and nothing repaints once it lands. With no wordmark in sight
-  the word fades where it stands as the app opens; under Reduce Motion
-  everything fades instead (an Enter's curve, 200 ms).
-- The word carries its own ground: a soft halo at a steady margin round its
-  letters, which shrinks with it and goes as it lands, so nothing of the app
-  ever shows under the flying word.
-- The first screen arrives in one piece. The ground the disc hasn't opened
-  thins away between 30 and 80 % of the bloom, so the far corners, the
-  header's buttons and the phone's bars have come before the word lands, and
-  nothing arrives after it: a scene that opens with the app comes whole,
-  without its arrival.
+- Each letter of "cells" (`c`, `e`, `l`, `l`, `s`) buds out in reading order
+  around its optical centre while "stem" glides into centre (210 ms, ease-out),
+  with no hard clip edge.
+- Once the word is complete and the first screen is ready, the word dives down
+  a centre pipe (a brief breath toward the camera to 1.11×, then briskly back
+  down the pipe in 180 ms, inspired by Aski's pipe turn). As it drops into the
+  pipe (125 ms), the ground parts cleanly from screen centre in a 190 ms soft
+  radial bloom + dissolve with no dark pill crossing the app; pointer events
+  open immediately. At 165 ms, the header's wordmark rises out of its own pipe
+  in place (240 ms) with a gentle critically-damped settle.
+  Only transforms and opacity move, so everything runs on the UI thread and
+  compositor and nothing repaints once settled. Under Reduce Motion, the word
+  stands whole and everything fades cleanly (160 ms).
 - The first screen is the one last kept, never the network's: each machine's
   Cells, the phone's readings and the Mac's Cells column come from what the
   last launch kept, and the live data comes in place after. Only a first
-  launch with nothing kept waits for a machine, at most 800 ms from the first
+  launch with nothing kept waits for a machine, at most 700 ms from the first
   frame. What would move once shown locally (the rows' layout, the header's
-  inset, the creatures) holds the word, by name, and the word goes after
-  1.5 s whatever still holds it (on the Mac, from the app's mount). A fix for
-  something that jumps after the opening is a hold, or making it ready sooner;
-  never a delay. On iOS the `columns` hold, the last to go on a cold launch,
-  waits for UIKit's first layout of the column headers; kept measurements
-  can't stand in for it, since the word lands where that layout puts the
-  native header.
-- On the phone each step advances by frames shown, a held-back frame one step
-  at most: the first screen mounts under it, and a busy frame must slow the
-  word, not skip it. The decision to go is made outside React, and the home's
-  other stages mount only once the word has landed.
+  inset, the creatures' first frame) holds the word, by name, and the word goes
+  after 1.2 s whatever still holds it (on the Mac, from the app's mount). While
+  the opening stands, queued first-frame Cells compose in a single batch and
+  defer speculative entrance casts until after launch, and Cells stay still
+  behind the curtain until it parts.
+- On the phone each step advances on the UI thread by shown frames, capping a
+  single stalled frame so a busy mount slows rather than skips, and the home's
+  other stages mount only once the opening has gone.
 
 ## The send
 
