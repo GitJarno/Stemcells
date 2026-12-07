@@ -1,3 +1,4 @@
+import * as Stemcells from "../../stemcells/upstream/seams/SettingsProjectOverviewRouteScreen";
 import { errorDisplayMessage } from "@t3tools/client-runtime/errors";
 import { T, useGT, plural, part } from "gt-react-native";
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
@@ -16,7 +17,6 @@ import {
   type ProjectGroup,
 } from "@t3tools/client-runtime/state/project-grouping";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
-import { useNavigation } from "@react-navigation/native";
 import { useRef, useState } from "react";
 import { Platform, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -43,9 +43,6 @@ import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
 import { ProjectRepositoriesSection } from "./ProjectRepositoriesSection";
 import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
 import { useSettingsEnvironmentFilter, type SettingsTarget } from "./settings-environment-filter";
-import { leaveSettingsPage } from "./settings-navigation";
-import { workspaceHasColumns } from "../layout/workspace/workspace-selection-store";
-import { DEFAULT_SETTINGS_PAGE } from "../layout/workspace/workspace-tab-navigation";
 import { readUnloadedThreadCount } from "../../state/olderSettledShelf";
 import { m } from "../../i18n/messages";
 
@@ -64,11 +61,11 @@ export function SettingsProjectOverviewRouteScreen() {
     removalPending.current = false;
     setIsRemoving(false);
   };
-  const navigation = useNavigation();
   const {
     availableTargets,
     selectedTargets,
     projectGroups,
+    selectableProjectGroups,
     selectedProjectKey,
     selectProject,
     getSelectedProjectKey,
@@ -76,9 +73,7 @@ export function SettingsProjectOverviewRouteScreen() {
   // The filter can move to another project while a removal is still running.
   const finishProjectRemoval = (projectKey: string | null) => {
     if (getSelectedProjectKey() !== projectKey) return;
-    if (navigation.isFocused())
-      leaveSettingsPage(navigation, workspaceHasColumns(), DEFAULT_SETTINGS_PAGE);
-    // Otherwise the filter keeps pointing at the removed project as an unavailable one.
+    // Stay on Settings › Projects and return to the inline project list.
     selectProject(null);
   };
   const group = projectGroups.find((entry) => entry.key === selectedProjectKey);
@@ -98,31 +93,39 @@ export function SettingsProjectOverviewRouteScreen() {
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, 18) + 18 }}
       >
         {selectedProjectKey === null ? (
-          <Text className="px-2 text-base text-foreground-muted">
-            <T>Choose a project with the filter above to manage its name, checkouts and removal.</T>
-          </Text>
-        ) : !group || members.length === 0 ? (
-          <Text className="px-2 text-base text-foreground-muted">
-            <T>
-              This project has no checkout on the selected connected environments. Change the filter
-              above.
-            </T>
-          </Text>
-        ) : (
-          <ProjectOverviewContent
-            key={`${selectedProjectKey}:${members.map((member) => member.id).join(",")}`}
-            members={members}
-            group={group}
-            connectedTargets={availableTargets}
-            environments={selectedTargets}
-            hasOtherMembers={members.length < (group?.members.length ?? 0)}
-            isRemoving={isRemoving}
-            setIsRemoving={setIsRemoving}
-            startRemoval={startRemoval}
-            finishRemoval={finishRemoval}
-            projectKey={selectedProjectKey}
-            onProjectRemoved={finishProjectRemoval}
+          <Stemcells.ProjectsOverviewList
+            groups={selectableProjectGroups}
+            selectedEnvironmentIds={selectedEnvironmentIds}
+            onSelect={selectProject}
           />
+        ) : !group || members.length === 0 ? (
+          <>
+            <Stemcells.AllProjectsButton onPress={() => selectProject(null)} />
+            <Text className="px-2 text-base text-foreground-muted">
+              <T>
+                This project has no checkout on the selected connected environments. Change the
+                filter above.
+              </T>
+            </Text>
+          </>
+        ) : (
+          <>
+            <Stemcells.AllProjectsButton onPress={() => selectProject(null)} />
+            <ProjectOverviewContent
+              key={`${selectedProjectKey}:${members.map((member) => member.id).join(",")}`}
+              members={members}
+              group={group}
+              connectedTargets={availableTargets}
+              environments={selectedTargets}
+              hasOtherMembers={members.length < (group?.members.length ?? 0)}
+              isRemoving={isRemoving}
+              setIsRemoving={setIsRemoving}
+              startRemoval={startRemoval}
+              finishRemoval={finishRemoval}
+              projectKey={selectedProjectKey}
+              onProjectRemoved={finishProjectRemoval}
+            />
+          </>
         )}
       </ScrollView>
     </SettingsScreen>
