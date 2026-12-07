@@ -2,16 +2,16 @@
 
 How Stemcells makes Cells' work feel rewarding, legible and alive across the Mac and the phone. Read this before adding a feat, a progression metric, a Colony stage, a reward or a celebration notice.
 
-## The world: Conduit & Living Colonies
+## The world: Living Colonies
 
-Stemcells is a pet-class creative fantasy: you are a conduit conducting a living swarm of hyper-capable Cells that branch out, work on their own, and beam finished work back into the world. Progression belongs to that same living world—not a monochrome settings table.
+Stemcells is a workspace of autonomous Cells that form, branch out, finish work, and sleep. Progression belongs to that same living visual language, not a monochrome settings table.
 
 Each provider you fly with cultivates its own **Colony**, a living habitat that grows visually as your Cells ship real work:
 
 `Spore (1) → Sprout (2) → Cluster (3) → Nest (4) → Grove (5) → Reef (6) → Spire (7) → Atrium (8) → Sanctuary (9) → Apex (10+)`
 
 - **Distinct habitat forms.** Every provider grows its own morphogenetic silhouette in its own colour (crystalline prism lattice, warm ember coral, verdant circuit trellis, cyan tidepool, plasma bloom), with its dominant model recorded as a **Strain** inside the Colony.
-- **Switching restarts the fun.** Moving from a mature Lv. 9 Colony to a fresh provider starts the fast early-game growth curve (`Spore → Grove`) all over again without erasing older Colonies.
+- **Switching restarts the growth curve.** Moving from a mature Lv. 9 Colony to a fresh provider starts the fast early-game climb (`Spore → Grove`) again without erasing older Colonies.
 
 ## Core game-theory laws
 
