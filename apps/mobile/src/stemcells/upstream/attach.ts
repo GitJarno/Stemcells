@@ -4,7 +4,7 @@
 export { FILE_ATTACHMENT_MAX_UPLOAD_BYTES } from "@t3tools/contracts";
 export { imageMimeType } from "@t3tools/shared/image";
 export { videoMimeType } from "@t3tools/shared/video";
-export { SymbolView } from "../../components/ui/AppSymbol";
+export { type AppSymbolName, SymbolView } from "../../components/ui/AppSymbol";
 export { formSheetDetents } from "../../native/sheet-surface";
 export { AppText } from "../../components/ui/AppText";
 export { IconButton } from "../../components/ui/IconButton";

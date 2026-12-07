@@ -5,8 +5,8 @@
 
 import { Image } from "expo-image";
 import * as Haptics from "expo-haptics";
-import * as ImagePicker from "expo-image-picker";
-import { useEffect, useRef, useState } from "react";
+import type * as ImagePicker from "expo-image-picker";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Alert,
@@ -69,6 +69,11 @@ type Tile =
   | { readonly kind: "more" }
   | { readonly kind: "shot"; readonly shot: Shot };
 
+/** Delay after FormSheet's onDidDisappear so UIKit finishes dismissal before presenting a new modal/picker, ms. */
+const AFTER_DISAPPEAR_MS = 40;
+/** Fallback flush if UIKit ever skips onDidDisappear after programmatic dismissal, ms. */
+const FALLBACK_DISMISS_MS = 450;
+
 export function AttachCard(props: {
   readonly open: boolean;
   /** The card goes down, by a tap or a swipe. */
@@ -77,16 +82,51 @@ export function AttachCard(props: {
   /** T3's photo picking: the staged photos, else the system's picker. */
   readonly onPickMedia: () => Promise<void>;
   readonly onPickFiles: () => Promise<void>;
+  /** Opens the full-screen Camera Studio (photo + video + immediate photo markup). */
+  readonly onOpenCamera: () => void;
+  /** Opens the full-screen Photo Markup Studio on picked assets before attaching. */
+  readonly onOpenMarkup: (assets: readonly ImagePicker.ImagePickerAsset[]) => void;
 }) {
   const sheet = useResolveClassNames("bg-sheet");
   // What to do once the card is down: UIKit presents nothing over a sheet still leaving.
   const after = useRef<(() => Promise<void>) | null>(null);
+  const flushTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const [shown, setShown] = useState(false);
   if (props.open && !shown) setShown(true);
+
+  const flushAfter = useEffectEvent(() => {
+    clearTimeout(flushTimer.current);
+    flushTimer.current = undefined;
+    const then = after.current;
+    after.current = null;
+    if (then === null) return;
+    then().catch((error: unknown) =>
+      Alert.alert("Couldn't add that", error instanceof Error ? error.message : "Try again."),
+    );
+  });
+
   const leave = (then: () => Promise<void>) => {
     after.current = then;
     props.onClose();
   };
+
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Guarantee deferred actions still run if UIKit omits onDidDisappear after closing the sheet.
+  useEffect(() => {
+    if (props.open) {
+      clearTimeout(flushTimer.current);
+      flushTimer.current = undefined;
+      return;
+    }
+    if (after.current === null) return;
+    flushTimer.current = setTimeout(() => {
+      setShown(false);
+      flushAfter();
+    }, FALLBACK_DISMISS_MS);
+    return () => {
+      clearTimeout(flushTimer.current);
+      flushTimer.current = undefined;
+    };
+  }, [props.open]);
 
   return (
     <FormSheet
@@ -99,12 +139,8 @@ export function AttachCard(props: {
         // A sheet of the system's over the card (Choose more) can report it gone while it stays.
         if (props.open) return;
         setShown(false);
-        const then = after.current;
-        after.current = null;
-        if (then === null) return;
-        then().catch((error: unknown) =>
-          Alert.alert("Couldn't add that", error instanceof Error ? error.message : "Try again."),
-        );
+        clearTimeout(flushTimer.current);
+        flushTimer.current = setTimeout(flushAfter, AFTER_DISAPPEAR_MS);
       }}
     >
       {shown ? <Card {...props} leave={leave} /> : null}
@@ -117,6 +153,8 @@ function Card(props: {
   readonly supportsFiles: boolean;
   readonly onPickMedia: () => Promise<void>;
   readonly onPickFiles: () => Promise<void>;
+  readonly onOpenCamera: () => void;
+  readonly onOpenMarkup: (assets: readonly ImagePicker.ImagePickerAsset[]) => void;
   readonly leave: (then: () => Promise<void>) => void;
 }) {
   const insets = useSafeAreaInsets();
@@ -188,8 +226,7 @@ function Card(props: {
     setMore(page.length === PAGE);
   };
 
-  const add = async (picked: readonly string[], asShot: boolean) => {
-    if (picked.length === 0) return;
+  const readPicked = async (picked: readonly string[], asShot: boolean) => {
     const read: PromiseSettledResult<ImagePicker.ImagePickerAsset>[] = [];
     for (let at = 0; at < picked.length; at += READ_AT_ONCE) {
       const some = picked.slice(at, at + READ_AT_ONCE);
@@ -197,12 +234,18 @@ function Card(props: {
         ...(await Promise.allSettled(some.map((id) => (asShot ? originalOf : shotOf)(id)))),
       );
     }
-    const shots = read.flatMap((shot) => (shot.status === "fulfilled" ? [shot.value] : []));
-    if (shots.length < picked.length) {
+    const assets = read.flatMap((shot) => (shot.status === "fulfilled" ? [shot.value] : []));
+    if (assets.length < picked.length) {
       Alert.alert("Couldn't add them all", "One or more couldn't be read from the library.");
     }
-    if (shots.length > 0) {
-      await pickingThese(shots, props.onPickMedia, asShot).finally(() => void forgetCopies());
+    return assets;
+  };
+
+  const add = async (picked: readonly string[], asShot: boolean) => {
+    if (picked.length === 0) return;
+    const assets = await readPicked(picked, asShot);
+    if (assets.length > 0) {
+      await pickingThese(assets, props.onPickMedia, asShot).finally(() => void forgetCopies());
     }
   };
   const thenAdd = (door: () => Promise<void>, asShot = false) => {
@@ -212,8 +255,21 @@ function Card(props: {
       await door();
     });
   };
+  const markupPicked = (pickedIds: readonly string[]) => {
+    if (pickedIds.length === 0) return;
+    props.leave(async () => {
+      const assets = await readPicked(pickedIds, false);
+      if (assets.some((asset) => asset.type === "image")) {
+        props.onOpenMarkup(assets);
+      } else if (assets.length > 0) {
+        await pickingThese(assets, props.onPickMedia, false).finally(() => void forgetCopies());
+      }
+    });
+  };
 
   const sees = access === "all" || access === "limited";
+  const shotsById = new Map(shots.map((shot) => [shot.id, shot]));
+  const hasPickedPhoto = picks.some((id) => shotsById.get(id)?.videoMs === null);
   const tiles: Tile[] = [
     { kind: "camera" },
     ...(access === "limited" ? [{ kind: "more" } as const] : []),
@@ -276,6 +332,17 @@ function Card(props: {
           />
         ) : (
           <>
+            {hasPickedPhoto ? (
+              <IconButton
+                variant="tonal"
+                icon="pencil"
+                accessibilityLabel="Mark up"
+                onPress={() => {
+                  void Haptics.selectionAsync();
+                  markupPicked(picks);
+                }}
+              />
+            ) : null}
             <OriginalsPill onPress={() => thenAdd(async () => {}, true)} />
             <AddPill
               picks={picks.length}
@@ -308,7 +375,11 @@ function Card(props: {
                 size={size}
                 symbol="camera"
                 title="Camera"
-                onPress={() => thenAdd(takeShot(props.onPickMedia))}
+                onPress={() =>
+                  thenAdd(async () => {
+                    props.onOpenCamera();
+                  })
+                }
               />
             ) : item.kind === "more" ? (
               <Door
@@ -324,6 +395,14 @@ function Card(props: {
                 number={numberOf(picks, item.shot.id)}
                 dimmed={full}
                 onPress={() => tap(item.shot.id)}
+                onLongPress={
+                  item.shot.videoMs === null
+                    ? () => {
+                        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+                        markupPicked([item.shot.id]);
+                      }
+                    : undefined
+                }
               />
             )
           }
@@ -331,29 +410,6 @@ function Card(props: {
       ) : null}
     </View>
   );
-}
-
-/** The camera, as the system presents it, photo or video; what it takes goes through T3's picking like a picked one. */
-function takeShot(pickMedia: () => Promise<void>) {
-  return async () => {
-    const camera = await ImagePicker.requestCameraPermissionsAsync();
-    if (!camera.granted) {
-      Alert.alert(
-        "The camera is off for this app",
-        "Turn it on in Settings to take a photo or video here.",
-        [
-          { text: "Not now", style: "cancel" },
-          { text: "Open Settings", onPress: () => void Linking.openSettings() },
-        ],
-      );
-      return;
-    }
-    const shot = await ImagePicker.launchCameraAsync({
-      mediaTypes: ["images", "videos"],
-      quality: 1,
-    });
-    if (!shot.canceled) await pickingThese(shot.assets, pickMedia);
-  };
 }
 
 function Hairline() {
@@ -396,6 +452,7 @@ function ShotTile(props: {
   /** The go is full and this one isn't in it. */
   readonly dimmed: boolean;
   readonly onPress: () => void;
+  readonly onLongPress?: () => void;
 }) {
   const { id, videoMs } = props.shot;
   const picked = props.number !== undefined;
@@ -407,8 +464,12 @@ function ShotTile(props: {
       accessibilityLabel={length === null ? "Photo" : `Video, ${length}`}
       accessibilityState={{ selected: picked }}
       accessibilityValue={picked ? { text: `Picked, ${props.number}` } : undefined}
-      accessibilityHint={dimmed ? CAP : undefined}
+      accessibilityHint={
+        dimmed ? CAP : length === null ? "Hold to mark up before adding" : undefined
+      }
       onPress={props.onPress}
+      onLongPress={props.onLongPress}
+      delayLongPress={280}
       className="bg-card active:opacity-70"
       style={{ width: props.size, height: props.size, opacity: dimmed ? 0.4 : 1 }}
     >

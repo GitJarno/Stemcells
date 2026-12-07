@@ -176,7 +176,7 @@ export function originalMimeType(name: string): string {
  * A copy of the video at `uri` without where it was filmed (`placeless.ts`). One past what T3
  * takes goes as it is: T3 refuses it before it reads a byte.
  */
-async function placelessCopy(id: string, uri: string, name: string): Promise<string> {
+export async function placelessCopy(id: string, uri: string, name: string): Promise<string> {
   const { Directory, File, FileMode, Paths } = await import("expo-file-system");
   const video = new File(uri);
   if ((video.size ?? 0) > FILE_ATTACHMENT_MAX_UPLOAD_BYTES) return uri;

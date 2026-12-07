@@ -15,7 +15,7 @@ describe("the phone's build config for Add to Chat", () => {
       photosPermission: expect.stringContaining("Add to Chat"),
     });
     expect(options("expo-camera")).toMatchObject({
-      cameraPermission: expect.stringContaining("photos you add"),
+      cameraPermission: expect.stringContaining("photos and videos you add"),
     });
     expect(config.ios?.infoPlist?.PHPhotoLibraryPreventAutomaticLimitedAccessAlert).toBe(true);
   });

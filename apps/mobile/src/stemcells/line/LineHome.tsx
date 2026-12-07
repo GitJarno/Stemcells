@@ -36,7 +36,12 @@ const byRecord =
     inTab(cell, "input", now)
       ? { stage: "needs-you", since: cell.pendingUserInputAt ?? null }
       : inTab(cell, "working", now)
-        ? { stage: "working", since: resolveThreadWorkingStartedAt(cell) }
+        ? {
+            stage: "working",
+            since:
+              resolveThreadWorkingStartedAt(cell) ??
+              (cell.runtime?.status === "preparing" ? cell.createdAt : null),
+          }
         : { stage: "done", since: cell.latestRun?.completedAt ?? null };
 
 /** The same states while no awake Cell's changed, so a list's rows draw again only for a change. */

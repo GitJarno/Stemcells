@@ -3,11 +3,15 @@
 // it is a plain button that asks for photos, and the card answers. A build without the photo
 // library's module (`attach/library.ts`) keeps T3's menu.
 import { useState } from "react";
+import { Alert } from "react-native";
 import { KeyboardController } from "react-native-keyboard-controller";
 
 import * as Upstream from "../../../features/threads/ComposerAttachmentButton";
 import { AttachCard } from "../../attach/AttachCard";
-import { hasLibrary } from "../../attach/library";
+import { AttachStudioModal, type StudioSession } from "../../attach/AttachStudioModal";
+import { forgetCopies, hasLibrary } from "../../attach/library";
+import { forgetMarkupCopies } from "../../attach/markup/imageOps";
+import { pickingThese } from "../../attach/staged";
 
 export * from "../../../features/threads/ComposerAttachmentButton";
 
@@ -19,6 +23,7 @@ export function ComposerAttachmentButton(
   props: Parameters<typeof Upstream.ComposerAttachmentButton>[0],
 ) {
   const [open, setOpen] = useState(false);
+  const [studio, setStudio] = useState<StudioSession | null>(null);
   if (!hasLibrary) return <Upstream.ComposerAttachmentButton {...props} />;
   return (
     <>
@@ -39,6 +44,31 @@ export function ComposerAttachmentButton(
         supportsFiles={props.supportsFiles}
         onPickMedia={props.onPickMedia}
         onPickFiles={props.onPickFiles}
+        onOpenCamera={() => setStudio({ kind: "camera" })}
+        onOpenMarkup={(assets) => setStudio({ kind: "markup", assets })}
+      />
+      <AttachStudioModal
+        session={studio}
+        onClose={() => {
+          setStudio(null);
+          void forgetCopies();
+          void forgetMarkupCopies();
+        }}
+        onComplete={async (assets) => {
+          setStudio(null);
+          try {
+            await pickingThese(assets, props.onPickMedia).finally(() => {
+              void forgetCopies();
+              void forgetMarkupCopies();
+            });
+          } catch (error: unknown) {
+            Alert.alert("Couldn't add that", error instanceof Error ? error.message : "Try again.");
+          }
+        }}
+        onOpenLibrary={() => {
+          setStudio(null);
+          void props.onPickMedia();
+        }}
       />
     </>
   );

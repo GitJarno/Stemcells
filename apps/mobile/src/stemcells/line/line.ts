@@ -39,6 +39,7 @@ type Shell = Parameters<typeof effectiveSnoozed>[0] & {
   readonly environmentId: string;
   readonly projectId: string;
   readonly settledOverride: EnvironmentThreadShell["settledOverride"];
+  readonly runtime?: Pick<NonNullable<EnvironmentThreadShell["runtime"]>, "status"> | null;
 };
 
 export interface Line<S extends Shell> {
@@ -100,7 +101,10 @@ export function lineOf<S extends Shell>(
     const stages = staged.get(cell.environmentId);
     const standing = stages?.get(cell.id);
     // A machine that answered without it: it never flew, or it woke since that reading.
-    if (stages !== undefined && standing === undefined) continue;
+    // A Cell this phone is launching (`preparing`, e.g. while an attachment uploads) has not reached the server yet.
+    if (stages !== undefined && standing === undefined && cell.runtime?.status !== "preparing") {
+      continue;
+    }
     const { stage, since } =
       standing === undefined
         ? ownState(cell)
