@@ -99,7 +99,7 @@ export function askiChatsOf(
   const own = new Map<string, ChatShell>();
   const resolved = new Set<string>();
 
-  // 1. Authoritative server-reported active Aski thread per machine.
+  // 1. Authoritative server-reported active Aski thread per machine (skip if settled & unpinned).
   for (const [environmentId, info] of serverAski) {
     if (info.threadId === null) continue;
     const match = threads.find(
@@ -107,7 +107,8 @@ export function askiChatsOf(
         thread.environmentId === environmentId &&
         thread.id === info.threadId &&
         thread.lineage.parentThreadId === null &&
-        thread.deletedAt === null,
+        thread.deletedAt === null &&
+        !(thread.settledOverride === "settled" && thread.pinnedAt == null),
     );
     if (match !== undefined) {
       own.set(environmentId, match);
@@ -121,6 +122,7 @@ export function askiChatsOf(
     if (resolved.has(thread.environmentId)) continue;
     if (thread.providerInstanceId !== ASKI_INSTANCE) continue;
     if (thread.lineage.parentThreadId !== null || thread.deletedAt !== null) continue;
+    if (thread.settledOverride === "settled" && thread.pinnedAt == null) continue;
     const held = own.get(thread.environmentId);
     if (
       held === undefined ||
@@ -162,16 +164,17 @@ export function allAskiChatIds(
   scratchProjectIds?: ReadonlySet<string>,
 ): ReadonlySet<string> {
   const active = askiChatsOf(threads, scratchProjectIds);
-  let hasPast = false;
+  let hasServerIds = false;
   for (const info of serverAski.values()) {
-    if (info.past.length > 0) {
-      hasPast = true;
+    if (info.past.length > 0 || info.threadId !== null) {
+      hasServerIds = true;
       break;
     }
   }
-  if (!hasPast) return active;
+  if (!hasServerIds) return active;
   const all = new Set(active);
   for (const info of serverAski.values()) {
+    if (info.threadId !== null) all.add(info.threadId);
     for (const id of info.past) all.add(id);
   }
   return all;

@@ -96,6 +96,40 @@ describe("Aski server thread identity", () => {
     expect(result.state.threadId).toBe("legacy-aski");
   });
 
+  it("does not resurrect settled legacy aski threads and retires a settled persisted thread to past", () => {
+    const settledLegacy = [
+      shell({
+        id: "old-aski-oct",
+        projectId: "repo-1",
+        providerInstanceId: "aski",
+        settled: true,
+        pinned: false,
+        createdAtMs: 100,
+      }),
+      shell({
+        id: "older-aski",
+        projectId: "scratch",
+        providerInstanceId: "aski",
+        settled: true,
+        pinned: false,
+        createdAtMs: 200,
+      }),
+    ];
+    const fromEmpty = adoptAskiState(settledLegacy, EMPTY_ASKI_STATE, "scratch");
+    expect(fromEmpty.changed).toBe(true);
+    expect(fromEmpty.state.threadId).toBeNull();
+    expect(new Set(fromEmpty.state.past)).toEqual(new Set(["old-aski-oct", "older-aski"]));
+
+    const fromPersisted = adoptAskiState(
+      settledLegacy,
+      { v: 1, threadId: "old-aski-oct", past: ["older-aski"] },
+      "scratch",
+    );
+    expect(fromPersisted.changed).toBe(true);
+    expect(fromPersisted.state.threadId).toBeNull();
+    expect(new Set(fromPersisted.state.past)).toEqual(new Set(["old-aski-oct", "older-aski"]));
+  });
+
   it("moves the previous Aski thread into past when starting a fresh Aski", () => {
     const first = withFreshAskiThread(EMPTY_ASKI_STATE, "aski-1");
     const second = withFreshAskiThread(first, "aski-2");
