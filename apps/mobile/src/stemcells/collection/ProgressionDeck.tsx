@@ -34,6 +34,11 @@ import { NUMBERS, Section } from "./parts";
 
 const pct = (value: number) => `${Math.round(Math.min(1, Math.max(0, value)) * 100)}%` as const;
 
+function pickWinner(a: number | null, b: number | null, lowerWins = false): "a" | "b" | "tie" {
+  if (a === null || b === null || a === b) return "tie";
+  return lowerWins ? (a < b ? "a" : "b") : a > b ? "a" : "b";
+}
+
 /** Visual ring gauge with numeric readout inside: minimal prose, instant readability. */
 function MiniGauge(props: {
   readonly part: number;
@@ -328,13 +333,7 @@ function StrainDeltaCard(props: { readonly models: ReadonlyArray<ModelProfile> }
           bRatio={b.oneShotRate ?? 0}
           aTint={aTint}
           bTint={bTint}
-          winner={
-            (a.oneShotRate ?? -1) > (b.oneShotRate ?? -1)
-              ? "a"
-              : (b.oneShotRate ?? -1) > (a.oneShotRate ?? -1)
-                ? "b"
-                : "tie"
-          }
+          winner={pickWinner(a.oneShotRate, b.oneShotRate)}
         />
         <DeltaBarRow
           label="Answer → Settle"
@@ -344,13 +343,7 @@ function StrainDeltaCard(props: { readonly models: ReadonlyArray<ModelProfile> }
           bRatio={b.bullseyeRate ?? 0}
           aTint={aTint}
           bTint={bTint}
-          winner={
-            (a.bullseyeRate ?? -1) > (b.bullseyeRate ?? -1)
-              ? "a"
-              : (b.bullseyeRate ?? -1) > (a.bullseyeRate ?? -1)
-                ? "b"
-                : "tie"
-          }
+          winner={pickWinner(a.bullseyeRate, b.bullseyeRate)}
         />
         <DeltaBarRow
           label="Avg solo"
@@ -360,13 +353,7 @@ function StrainDeltaCard(props: { readonly models: ReadonlyArray<ModelProfile> }
           bRatio={(b.avgAloneMin ?? 0) / maxAlone}
           aTint={aTint}
           bTint={bTint}
-          winner={
-            (a.avgAloneMin ?? -1) > (b.avgAloneMin ?? -1)
-              ? "a"
-              : (b.avgAloneMin ?? -1) > (a.avgAloneMin ?? -1)
-                ? "b"
-                : "tie"
-          }
+          winner={pickWinner(a.avgAloneMin, b.avgAloneMin)}
         />
         <DeltaBarRow
           label="Asks / Cell"
@@ -376,15 +363,7 @@ function StrainDeltaCard(props: { readonly models: ReadonlyArray<ModelProfile> }
           bRatio={b.avgAsks === null ? 0 : 1 - Math.min(1, b.avgAsks / maxAsks) * 0.7}
           aTint={aTint}
           bTint={bTint}
-          winner={
-            a.avgAsks !== null && b.avgAsks !== null
-              ? a.avgAsks < b.avgAsks
-                ? "a"
-                : b.avgAsks < a.avgAsks
-                  ? "b"
-                  : "tie"
-              : "tie"
-          }
+          winner={pickWinner(a.avgAsks, b.avgAsks, true)}
         />
         <DeltaBarRow
           label="$ / Settled"
@@ -394,15 +373,7 @@ function StrainDeltaCard(props: { readonly models: ReadonlyArray<ModelProfile> }
           bRatio={(b.costPerSettledUsd ?? 0) / maxCost}
           aTint={aTint}
           bTint={bTint}
-          winner={
-            a.costPerSettledUsd !== null && b.costPerSettledUsd !== null
-              ? a.costPerSettledUsd < b.costPerSettledUsd
-                ? "a"
-                : b.costPerSettledUsd < a.costPerSettledUsd
-                  ? "b"
-                  : "tie"
-              : "tie"
-          }
+          winner={pickWinner(a.costPerSettledUsd, b.costPerSettledUsd, true)}
         />
       </View>
     </View>
