@@ -126,24 +126,36 @@
   gap: var(--sc-space-xs);
   padding: 0 var(--sc-space-md) var(--sc-space-xs) var(--sc-space-sm);
 }
-/* The capsule: the Machines face and the plan ring on one ground, each lit as a plate is. */
+/* The capsule: the Machines face and all active plan discs on one ground, capping width and
+   scrolling horizontally once many plans are present. */
 [data-cells-capsule] {
   display: flex;
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: min(100%, 11.75rem);
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   padding: 0.125rem;
   border-radius: 9999px;
   background: color-mix(in srgb, var(--sc-hot) 45%, transparent);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+}
+[data-cells-capsule]::-webkit-scrollbar {
+  display: none;
 }
 [data-cells-capsule] > [data-stemcells-rail-plate] {
+  flex-shrink: 0;
+  scroll-snap-align: start;
   width: auto;
   min-width: var(--stemcells-rail-badge-width);
   height: var(--stemcells-rail-badge-width);
   border-radius: 9999px;
 }
 [data-cells-capsule] > [data-stemcells-machines] {
-  padding-inline: 0.3125rem;
+  padding-inline: 0.1875rem;
 }
 [data-cells-filter-pick] {
   display: inline-flex;

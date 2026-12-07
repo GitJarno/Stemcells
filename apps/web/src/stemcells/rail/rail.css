@@ -186,7 +186,8 @@
   }
 }
 
-/* The plan's ring (PlanRing.tsx): what its binding window has used, the figure inside. */
+/* The plan's Swiss Precision Disc (PlanRing.tsx, PlanBoard.tsx): borderless recessed bands,
+   carved negative-space pace cut once crossed, and a calm transparent hub for the figure. */
 [data-stemcells-gauge] {
   position: relative;
   display: grid;
@@ -200,35 +201,33 @@
   width: 100%;
   height: 100%;
 }
-[data-stemcells-gauge-track],
-[data-stemcells-gauge-fill] {
-  fill: none;
-  stroke-width: 2.25;
-  stroke-linecap: round;
+[data-stemcells-gauge-well] {
+  fill: color-mix(in srgb, var(--foreground) 10%, transparent);
 }
-[data-stemcells-gauge-track] {
-  stroke: var(--sc-faint);
+[data-stemcells-gauge-well][data-model] {
+  fill: color-mix(in srgb, var(--foreground) 8%, transparent);
+}
+[data-stemcells-gauge-fill] {
+  fill-opacity: 0.92;
+}
+[data-stemcells-gauge-over] {
+  fill-opacity: 1;
 }
 [data-stemcells-gauge-figure] {
   position: relative;
   font-family: var(--sc-font-ui);
   font-size: 0.5625rem;
-  font-weight: 650;
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.03em;
   line-height: 1;
 }
-/* Where the plan has a model's own limit, its arc inside the plan's, and a smaller figure. */
-[data-stemcells-gauge-track][data-model],
-[data-stemcells-gauge-fill][data-model] {
-  stroke-width: 1.5;
-}
 [data-stemcells-gauge][data-model] > [data-stemcells-gauge-figure] {
-  font-size: 0.5rem;
+  font-size: 0.525rem;
 }
 
-/* The Machines face (battery/BatteryFace.tsx): a battery wider than a plate in the column's
-   head, drawn smaller to fit the rail's. The dot on its corner is ringed in what stands behind. */
+/* The Machines face (battery/BatteryFace.tsx): an upright power cell matching the dial's height.
+   The dot on its corner is ringed in what stands behind. */
 [data-stemcells-rail-plate][data-stemcells-machines] {
   width: auto;
   min-width: var(--stemcells-rail-plate);
@@ -236,14 +235,14 @@
 [data-stemcells-battery],
 [data-stemcells-rail-plate] > [data-stemcells-battery] {
   flex-shrink: 0;
-  width: 2.0625rem;
-  height: 1rem;
+  width: 1.45rem;
+  height: 1.66rem;
   overflow: visible;
   font-family: var(--sc-font-ui);
 }
-[data-stemcells-rail] [data-stemcells-rail-plate] > [data-stemcells-battery] {
-  width: 1.75rem;
-  height: 0.84375rem;
+[data-stemcells-machine] > header > [data-stemcells-battery] {
+  width: 1.25rem;
+  height: 1.43rem;
 }
 [data-stemcells-battery-pip] {
   stroke: var(--sc-field);

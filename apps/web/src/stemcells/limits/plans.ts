@@ -368,21 +368,114 @@ export function paceMark(plan: PlanReading): number | null {
   return even > 0 && even < 100 ? even : null;
 }
 
-/** The notch at `percent` round a ring of radius 11.5 in a 28-wide box, from inside to out. */
-export function notchAt(percent: number): {
+/** Coordinate space and radii for the Swiss Precision Disc dial (32×32 box, centred at 16). */
+export const DIAL_BOX = 32;
+const DIAL_CENTER = DIAL_BOX / 2;
+export const DIAL_BANDS = {
+  solo: { outerIn: 8.5, outerOut: 14.4 },
+  dual: { outerIn: 11.1, outerOut: 14.4, innerIn: 8.2, innerOut: 10.1 },
+} as const;
+/** Half-width (in percent) of the negative-space cut carved through the band at an even pace. */
+const PACE_GAP_HALF = 1.1;
+
+function dialPoint(radius: number, percent: number) {
+  const angle = (percent / 100) * 2 * Math.PI - Math.PI / 2;
+  return {
+    x: Math.round((DIAL_CENTER + radius * Math.cos(angle)) * 100) / 100,
+    y: Math.round((DIAL_CENTER + radius * Math.sin(angle)) * 100) / 100,
+  };
+}
+
+/**
+ * An annular sector centred in the 32-wide dial, sweeping clockwise from 12 o'clock between
+ * `startPercent` and `endPercent`. Full circles wind outer CW and inner CCW so both nonzero and
+ * evenodd fill rules keep the hub transparent over glass surfaces.
+ */
+export function ringSectorPath(
+  rIn: number,
+  rOut: number,
+  startPercent: number,
+  endPercent: number,
+): string {
+  const start = Math.max(0, Math.min(100, startPercent));
+  const end = Math.max(0, Math.min(100, endPercent));
+  if (end - start <= 0.05) return "";
+  if (end - start >= 99.9) {
+    return (
+      `M ${DIAL_CENTER} ${DIAL_CENTER - rOut} ` +
+      `A ${rOut} ${rOut} 0 1 1 ${DIAL_CENTER} ${DIAL_CENTER + rOut} ` +
+      `A ${rOut} ${rOut} 0 1 1 ${DIAL_CENTER} ${DIAL_CENTER - rOut} Z ` +
+      `M ${DIAL_CENTER} ${DIAL_CENTER - rIn} ` +
+      `A ${rIn} ${rIn} 0 1 0 ${DIAL_CENTER} ${DIAL_CENTER + rIn} ` +
+      `A ${rIn} ${rIn} 0 1 0 ${DIAL_CENTER} ${DIAL_CENTER - rIn} Z`
+    );
+  }
+  const o1 = dialPoint(rOut, start);
+  const o2 = dialPoint(rOut, end);
+  const i1 = dialPoint(rIn, start);
+  const i2 = dialPoint(rIn, end);
+  const large = end - start > 50 ? 1 : 0;
+  return (
+    `M ${o1.x} ${o1.y} A ${rOut} ${rOut} 0 ${large} 1 ${o2.x} ${o2.y} ` +
+    `L ${i2.x} ${i2.y} A ${rIn} ${rIn} 0 ${large} 0 ${i1.x} ${i1.y} Z`
+  );
+}
+
+/** The notch at `percent` across the dial's outer band in a 32-wide box, from inside to out. */
+export function notchAt(
+  percent: number,
+  hasModel = false,
+): {
   x1: number;
   y1: number;
   x2: number;
   y2: number;
 } {
-  const angle = (percent / 100) * 2 * Math.PI - Math.PI / 2;
-  const at = (radius: number) => ({
-    x: Math.round((14 + radius * Math.cos(angle)) * 100) / 100,
-    y: Math.round((14 + radius * Math.sin(angle)) * 100) / 100,
-  });
-  const inner = at(8.9);
-  const outer = at(13.9);
+  const band = hasModel ? DIAL_BANDS.dual : DIAL_BANDS.solo;
+  const inner = dialPoint(band.outerIn - 0.3, percent);
+  const outer = dialPoint(band.outerOut + 0.3, percent);
   return { x1: inner.x, y1: inner.y, x2: outer.x, y2: outer.y };
+}
+
+interface DialSectors {
+  readonly well: string;
+  readonly base: string;
+  readonly over: string;
+  readonly crossed: boolean;
+  readonly notch: ReturnType<typeof notchAt> | null;
+}
+
+/**
+ * The Swiss Precision Disc's outer band paths for `used`% against an even-pace `mark`.
+ * Short of `mark`, the well is unbroken and a quiet tick marks pace ahead; once `used` reaches
+ * `mark`, a transparent negative-space cut slices the band cleanly at `mark` and `over` carries
+ * the overspend wedge past it.
+ */
+export function dialSectors(used: number, mark: number | null, hasModel: boolean): DialSectors {
+  const band = hasModel ? DIAL_BANDS.dual : DIAL_BANDS.solo;
+  const clamped = Math.max(0, Math.min(100, used));
+  const crossed = mark !== null && clamped >= mark;
+  const notch = mark === null ? null : notchAt(mark, hasModel);
+  if (!crossed || mark === null) {
+    return {
+      well: ringSectorPath(band.outerIn, band.outerOut, 0, 100),
+      base: ringSectorPath(band.outerIn, band.outerOut, 0, clamped),
+      over: "",
+      crossed: false,
+      notch,
+    };
+  }
+  const beforeCut = Math.max(0, mark - PACE_GAP_HALF);
+  const afterCut = Math.min(100, mark + PACE_GAP_HALF);
+  const wellBefore = ringSectorPath(band.outerIn, band.outerOut, 0, beforeCut);
+  const wellAfter = ringSectorPath(band.outerIn, band.outerOut, afterCut, 100);
+  return {
+    well: [wellBefore, wellAfter].filter((part) => part !== "").join(" "),
+    base: ringSectorPath(band.outerIn, band.outerOut, 0, beforeCut),
+    over: clamped > afterCut ? ringSectorPath(band.outerIn, band.outerOut, afterCut, clamped) : "",
+    crossed: true,
+    notch,
+  };
 }
 
 /** When an out plan frees: the later reset of the windows that hold it. */

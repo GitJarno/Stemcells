@@ -309,7 +309,7 @@ vi.mock("../upstream/updates", async (importOriginal) => ({
   openLink: spies.openLink,
   pullRequestUrl: (number: number) => `https://github.com/example/stemcells/pull/${number}`,
 }));
-vi.mock("./PlanRing", () => ({ PlanRing: () => null }));
+vi.mock("./PlanRing", () => ({ PlanRing: () => null, PlanRings: () => null }));
 vi.mock("./Machines", () => ({ Machines: () => null }));
 vi.mock("./undoNotice", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./undoNotice")>()),

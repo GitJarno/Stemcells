@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import type { LimitPresentations } from "../upstream/limitAccounts";
 import { render } from "../upstream/testRender";
-import { PlanRing } from "./PlanRing";
+import { PlanRing, PlanRings } from "./PlanRing";
 
 const HOUR = 3_600_000;
 const NOW = Date.parse("2026-10-24T12:00:00Z");
@@ -126,12 +126,12 @@ describe("the plan ring", () => {
     );
     const ring = screen.getByRole("button", { name: /Work: 66% used/ });
     await expect.element(ring).toHaveTextContent("66");
-    // Fable's own week, 61% used, is the arc inside the plan's, by its own circle.
+    // Fable's own week, 61% used, sits in the machined inner lane inside the plan's outer band.
     const model = ring
       .element()
-      .querySelector<SVGCircleElement>("[data-stemcells-gauge-fill][data-model]")!;
-    const [drawn, whole] = model.getAttribute("stroke-dasharray")!.split(" ").map(Number);
-    expect(drawn! / whole!).toBeCloseTo(0.61);
+      .querySelector<SVGPathElement>("[data-stemcells-gauge-fill][data-model]")!;
+    expect(Number(model.getAttribute("data-used"))).toBe(61);
+    expect(model.getAttribute("d")).toBeTruthy();
     await ring.click();
     const names = screen.getByText("Limits");
     await expect.element(names).toBeVisible();
@@ -173,5 +173,22 @@ describe("the plan ring", () => {
     expect(addClaudeAccount).toHaveBeenCalledWith(
       expect.objectContaining({ instanceId: expect.not.stringMatching(/^(work|home|spare)$/) }),
     );
+  });
+
+  it("lists every active plan in the capsule and opens the tapped plan first", async () => {
+    await using screen = await render(
+      <div style={{ padding: 16, display: "flex", gap: 4 }}>
+        <PlanRings on={false} place="head" />
+      </div>,
+    );
+    const buttons = screen.getByRole("button");
+    expect(buttons.all()).toHaveLength(3);
+    const home = screen.getByRole("button", { name: /Home: 23% used/ });
+    await expect.element(home).toHaveTextContent("23");
+    await home.click();
+    const plans = [
+      ...document.querySelectorAll("[data-stemcells-plans-name] > span:nth-of-type(1)"),
+    ].map((name) => name.textContent);
+    expect(plans[0]).toBe("Home");
   });
 });

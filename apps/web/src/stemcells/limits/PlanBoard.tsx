@@ -8,21 +8,23 @@ import { brandTokenOf } from "../tokens/providers";
 import {
   bindingOf,
   boardOrder,
-  notchAt,
+  DIAL_BANDS,
+  DIAL_BOX,
+  dialSectors,
+  modelBindingOf,
   paceMark,
   type PlanReading,
   type PlanRow,
   type PlanTone,
   planMeta,
   ringFigure,
+  ringSectorPath,
   standingOf,
   windowWhen,
 } from "./plans";
 import "./limits.css";
 
 const CELL = path("awake");
-const RADIUS = 11.5;
-const CIRCLE = 2 * Math.PI * RADIUS;
 
 /** A plan's ink: its provider's colour while there is room, amber when short, red when out. */
 export function inkOf(driver: string, tone: PlanTone): string {
@@ -33,12 +35,75 @@ export function inkOf(driver: string, tone: PlanTone): string {
 }
 
 /**
- * The ring's notch where an even pace would be by now: fill short of it lasts to the reset, fill
- * past it runs out first. Drawn inside a ring's 28-wide svg.
+ * The Swiss Precision Disc SVG for a plan: borderless recessed outer band, two-tone overspend
+ * wedge with a transparent carved pace cut once crossed (or a quiet tick before), and a machined
+ * inner lane when a model carries its own window.
  */
-export function PaceNotch(props: { plan: PlanReading }) {
-  const mark = paceMark(props.plan);
-  return mark === null ? null : <line data-stemcells-pace-notch="" {...notchAt(mark)} />;
+export function DialSvg(props: { plan: PlanReading }) {
+  const { plan } = props;
+  const binding = bindingOf(plan);
+  const model = modelBindingOf(plan);
+  const driver = String(plan.account.driver);
+  const used = plan.tone === "out" ? 100 : binding === null ? 0 : 100 - binding.left;
+  const modelUsed = model === null ? 0 : 100 - model.left;
+  const sectors = dialSectors(used, paceMark(plan), model !== null);
+  const brandInk = inkOf(driver, "fine");
+  const toneInk = inkOf(driver, plan.tone);
+  const baseFill =
+    plan.tone === "out" ? toneInk : plan.tone === "short" && !sectors.crossed ? toneInk : brandInk;
+  const overFill = plan.tone === "short" ? toneInk : brandInk;
+  const innerInk =
+    model === null
+      ? undefined
+      : model.tone === "fine"
+        ? `color-mix(in srgb, ${brandInk} 58%, var(--foreground))`
+        : inkOf(driver, model.tone);
+  return (
+    <svg viewBox={`0 0 ${DIAL_BOX} ${DIAL_BOX}`} aria-hidden>
+      <path d={sectors.well} fillRule="evenodd" data-stemcells-gauge-well="" />
+      {sectors.base !== "" ? (
+        <path
+          d={sectors.base}
+          fillRule="evenodd"
+          data-stemcells-gauge-fill=""
+          style={{ fill: baseFill }}
+        />
+      ) : null}
+      {sectors.over !== "" ? (
+        <path
+          d={sectors.over}
+          fillRule="evenodd"
+          data-stemcells-gauge-over=""
+          style={{ fill: overFill }}
+        />
+      ) : null}
+      {model !== null ? (
+        <path
+          d={ringSectorPath(DIAL_BANDS.dual.innerIn, DIAL_BANDS.dual.innerOut, 0, 100)}
+          fillRule="evenodd"
+          data-stemcells-gauge-well=""
+          data-model=""
+        />
+      ) : null}
+      {model !== null && modelUsed > 0 ? (
+        <path
+          d={ringSectorPath(DIAL_BANDS.dual.innerIn, DIAL_BANDS.dual.innerOut, 0, modelUsed)}
+          fillRule="evenodd"
+          data-stemcells-gauge-fill=""
+          data-model=""
+          data-used={modelUsed}
+          style={{ fill: innerInk, opacity: plan.tone === "out" ? 0.38 : 0.85 }}
+        />
+      ) : null}
+      {sectors.notch !== null ? (
+        <line
+          data-stemcells-pace-notch=""
+          data-crossed={sectors.crossed ? "" : undefined}
+          {...sectors.notch}
+        />
+      ) : null}
+    </svg>
+  );
 }
 
 type BoardSize = "card" | "page";
@@ -203,31 +268,16 @@ export function PlanBoard(props: {
   );
 }
 
-/** The plan you're on: the ring you clicked, grown, and where it stands. */
+/** The plan you're on: the dial you clicked, grown, and where it stands. */
 function Current(props: { plan: PlanReading; clocks: Clocks }) {
   const { plan, clocks } = props;
-  const binding = bindingOf(plan);
   const figure = ringFigure(plan, clocks.now);
   const standing = standingOf(plan, clocks.now, clocks.clock, clocks.duration);
-  const ink = inkOf(String(plan.account.driver), plan.tone);
-  const used = plan.tone === "out" ? 100 : binding === null ? 0 : 100 - binding.left;
+  const model = modelBindingOf(plan);
   return (
     <div data-stemcells-plans-current="">
-      <span data-stemcells-plans-dial="" data-tone={plan.tone}>
-        <svg viewBox="0 0 28 28" aria-hidden>
-          <circle cx="14" cy="14" r={RADIUS} data-stemcells-plans-dial-track="" />
-          {used > 0 ? (
-            <circle
-              cx="14"
-              cy="14"
-              r={RADIUS}
-              style={{ stroke: ink }}
-              strokeDasharray={`${(CIRCLE * used) / 100} ${CIRCLE}`}
-              transform="rotate(-90 14 14)"
-            />
-          ) : null}
-          <PaceNotch plan={plan} />
-        </svg>
+      <span data-stemcells-plans-dial="" data-tone={plan.tone} data-model={model ? "" : undefined}>
+        <DialSvg plan={plan} />
         <b>{figure === null ? "–" : plan.tone === "out" ? figure : `${figure}%`}</b>
       </span>
       <div>

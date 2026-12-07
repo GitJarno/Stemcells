@@ -1,31 +1,28 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import Svg, { Circle, Line } from "react-native-svg";
+import Svg, { Line, Path } from "react-native-svg";
 import { useResolveClassNames } from "uniwind";
 
 import { ERROR, NEEDS_YOU, TONES } from "../tokens";
 import { AppText } from "../upstream/cells";
 import { providerNameOf, useNowMinuteMs } from "../upstream/limits";
 import {
-  activePlans,
   bindingOf,
   brandTokenOf,
+  DIAL_BANDS,
+  DIAL_BOX,
+  dialSectors,
   modelBindingOf,
-  notchAt,
   paceMark,
   type PlanReading,
   type PlanTone,
   ringFigure,
+  ringSectorPath,
 } from "./kit";
 import { showPlans } from "./sheet";
 import { usePlans } from "./usePlans";
 
 const SIZE = 30;
-const RADIUS = 11.5;
-const CIRCLE = 2 * Math.PI * RADIUS;
-/** The inner arc: thinner, between the ring and its figure. */
-const INNER_RADIUS = 8.75;
-const INNER_CIRCLE = 2 * Math.PI * INNER_RADIUS;
 const NUMBERS = { fontVariant: ["tabular-nums" as const] };
 
 /** A plan's ink: its provider's colour while there is room, amber when short, red when out. */
@@ -42,80 +39,83 @@ export function useInkOf(): (driver: string, tone: PlanTone) => string {
 interface Inner {
   readonly used: number;
   readonly ink: string;
+  readonly tone: PlanTone;
 }
 
-/** The inner arc of a plan with a model's own limit: what that window has used, in its ink. */
+/** The inner lane of a plan with a model's own limit: what that window has used, in its ink. */
 export function useInnerOf(): (plan: PlanReading) => Inner | null {
   const inkOf = useInkOf();
   return (plan) => {
     const model = modelBindingOf(plan);
     return model === null
       ? null
-      : { used: 100 - model.left, ink: inkOf(String(plan.account.driver), model.tone) };
-  };
-}
-
-/** One plan's gauge and spoken summary, shared by the single chat ring and the home's active row. */
-function planGauge(
-  plan: PlanReading,
-  now: number,
-  inkOf: (driver: string, tone: PlanTone) => string,
-  innerOf: (plan: PlanReading) => Inner | null,
-) {
-  const binding = bindingOf(plan);
-  if (binding === null) return null;
-  const used = plan.tone === "out" ? 100 : 100 - binding.left;
-  const figure = ringFigure(plan, now);
-  const ink = inkOf(String(plan.account.driver), plan.tone);
-  const provider = providerNameOf(String(plan.account.driver));
-  const label =
-    plan.tone === "out"
-      ? `${provider} · ${plan.name}: limited, frees in ${figure}`
-      : `${provider} · ${plan.name}: ${used}% used`;
-  return {
-    key: plan.account.key,
-    tone: plan.tone,
-    used,
-    figure,
-    ink,
-    label,
-    mark: paceMark(plan),
-    inner: innerOf(plan),
+      : {
+          used: 100 - model.left,
+          ink: inkOf(String(plan.account.driver), model.tone),
+          tone: model.tone,
+        };
   };
 }
 
 /**
- * The plan you're on, as the Mac's ring (`apps/web/src/stemcells/rail/PlanRing.tsx`): its binding
- * window's use, a notch at an even pace, the percent inside, and an inner arc for a model's own
- * window. A tap opens every plan in a sheet, a chat's ring on its Cell first.
+ * One plan's tappable Swiss Precision Disc button, used both for a single chat's bar (`PlanRing`)
+ * and for each active plan inside the home header's scrollable capsule (`scope.tsx`).
  */
-export function PlanRing(props: { readonly threadId?: string }) {
-  const now = useNowMinuteMs();
-  const { ring } = usePlans(now, props.threadId ?? null);
+export function PlanDisc(props: {
+  readonly plan: PlanReading;
+  readonly now: number;
+  readonly threadId?: string | null;
+  readonly slotWidth?: number;
+}) {
+  const { plan, now, threadId = null, slotWidth = 36 } = props;
   const inkOf = useInkOf();
   const innerOf = useInnerOf();
-  const gauge = ring === null ? null : planGauge(ring, now, inkOf, innerOf);
-  if (gauge === null) return null;
+  const binding = bindingOf(plan);
+  if (binding === null) return null;
 
+  const driver = String(plan.account.driver);
+  const used = plan.tone === "out" ? 100 : 100 - binding.left;
+  const figure = ringFigure(plan, now);
+  const brandInk = inkOf(driver, "fine");
+  const toneInk = inkOf(driver, plan.tone);
+  const inner = innerOf(plan);
+  const provider = providerNameOf(driver);
+  const label =
+    plan.tone === "out"
+      ? `${provider} · ${plan.name}: limited, frees in ${figure}`
+      : `${provider} · ${plan.name}: ${used}% used`;
   return (
     <Pressable
-      onPress={() => showPlans(props.threadId ?? null)}
+      onPress={() => showPlans(threadId, threadId === null ? plan.account.key : null)}
       accessibilityRole="button"
-      accessibilityLabel={gauge.label}
+      accessibilityLabel={label}
       accessibilityHint="Shows every plan's limits"
-      className="size-9 items-center justify-center"
+      className="h-9 items-center justify-center"
+      style={{ width: slotWidth }}
     >
-      <Dial size={SIZE} used={gauge.used} ink={gauge.ink} mark={gauge.mark} inner={gauge.inner}>
+      <Dial
+        size={SIZE}
+        used={used}
+        brandInk={brandInk}
+        toneInk={toneInk}
+        tone={plan.tone}
+        mark={paceMark(plan)}
+        inner={inner}
+      >
         <AppText
           className="font-t3-bold"
           style={[
             NUMBERS,
-            { fontSize: 9, lineHeight: 11, letterSpacing: -0.3 },
-            gauge.tone === "fine" ? null : { color: gauge.ink },
+            {
+              fontSize: inner !== null || (figure?.length ?? 0) > 2 ? 8.2 : 9,
+              lineHeight: 11,
+              letterSpacing: -0.3,
+            },
+            plan.tone === "fine" ? null : { color: toneInk },
           ]}
           allowFontScaling={false}
         >
-          {gauge.figure}
+          {figure}
         </AppText>
       </Dial>
     </Pressable>
@@ -123,133 +123,78 @@ export function PlanRing(props: { readonly threadId?: string }) {
 }
 
 /**
- * Every active plan's ring in the home's status capsule, side by side so the fleet's busy plans
- * stay visible together without crowding the wordmark. One tap opens every plan in the sheet.
+ * The plan you're on, as the Mac's Swiss Precision Disc (`apps/web/src/stemcells/rail/PlanRing.tsx`).
+ * A tap opens every plan in a sheet, a chat's disc on its Cell first.
  */
-export function ActivePlanRings(props: { readonly limit?: number }) {
+export function PlanRing(props: { readonly threadId?: string }) {
   const now = useNowMinuteMs();
-  const { plans, ring } = usePlans(now, null);
-  const inkOf = useInkOf();
-  const innerOf = useInnerOf();
-  const shown = activePlans(plans, ring, props.limit ?? 3)
-    .map((plan) => planGauge(plan, now, inkOf, innerOf))
-    .filter((gauge) => gauge !== null);
-  if (shown.length === 0) return null;
-
-  const size = shown.length === 1 ? SIZE : shown.length === 2 ? 28 : 25;
-  const fontSize = shown.length === 1 ? 9 : shown.length === 2 ? 8.5 : 7.5;
-  const lineHeight = shown.length === 1 ? 11 : shown.length === 2 ? 10 : 9;
-  const gap = shown.length === 2 ? 4 : 2;
-
-  return (
-    <Pressable
-      onPress={() => showPlans(null)}
-      accessibilityRole="button"
-      accessibilityLabel={shown.map((gauge) => gauge.label).join("; ")}
-      accessibilityHint="Shows every plan's limits"
-      className={
-        shown.length === 1
-          ? "size-9 items-center justify-center"
-          : "h-9 flex-row items-center justify-center px-0.5"
-      }
-      style={shown.length === 1 ? undefined : { gap }}
-    >
-      {shown.map((gauge) => (
-        <Dial
-          key={gauge.key}
-          size={size}
-          used={gauge.used}
-          ink={gauge.ink}
-          mark={gauge.mark}
-          inner={gauge.inner}
-        >
-          <AppText
-            className="font-t3-bold"
-            style={[
-              NUMBERS,
-              { fontSize, lineHeight, letterSpacing: -0.3 },
-              gauge.tone === "fine" ? null : { color: gauge.ink },
-            ]}
-            allowFontScaling={false}
-          >
-            {gauge.figure}
-          </AppText>
-        </Dial>
-      ))}
-    </Pressable>
-  );
+  const { ring } = usePlans(now, props.threadId ?? null);
+  if (ring === null) return null;
+  return <PlanDisc plan={ring} now={now} threadId={props.threadId ?? null} />;
 }
 
 /**
- * A ring filled to `used` percent in `ink` over a faint track, a notch at `mark` (an even pace),
- * `children` in its middle, and inside the ring an `inner` arc of its own, when there is one.
+ * A borderless Swiss Precision Disc: recessed outer band sweeping clockwise, a transparent carved
+ * negative-space cut with amber overspend once past an even pace (or a quiet tick before), a
+ * machined inner lane when a model carries its own limit, and `children` in the transparent hub.
  */
 export function Dial(props: {
   readonly size: number;
   readonly used: number;
-  readonly ink: string;
+  readonly brandInk: string;
+  readonly toneInk: string;
+  readonly tone: PlanTone;
   readonly mark: number | null;
   readonly inner?: Inner | null;
   readonly children: ReactNode;
 }) {
-  const track = useResolveClassNames("text-foreground").color;
-  const { size, used, inner = null } = props;
+  const track = String(useResolveClassNames("text-foreground").color ?? "#ffffff");
+  const { size, used, brandInk, toneInk, tone, mark, inner = null } = props;
+  const hasModel = inner !== null;
+  const sectors = dialSectors(used, mark, hasModel);
+  const baseFill =
+    tone === "out" ? toneInk : tone === "short" && !sectors.crossed ? toneInk : brandInk;
+  const overFill = tone === "short" ? toneInk : brandInk;
+  const innerWell = hasModel
+    ? ringSectorPath(DIAL_BANDS.dual.innerIn, DIAL_BANDS.dual.innerOut, 0, 100)
+    : "";
+  const innerSweep =
+    hasModel && inner.used > 0
+      ? ringSectorPath(DIAL_BANDS.dual.innerIn, DIAL_BANDS.dual.innerOut, 0, inner.used)
+      : "";
   return (
     <View style={{ width: size, height: size }} className="items-center justify-center">
-      <Svg width={size} height={size} viewBox="0 0 28 28" style={StyleSheet.absoluteFill}>
-        <Circle
-          cx={14}
-          cy={14}
-          r={RADIUS}
-          fill="none"
-          stroke={track}
-          strokeOpacity={0.24}
-          strokeWidth={2.25}
-        />
-        {used > 0 ? (
-          <Circle
-            cx={14}
-            cy={14}
-            r={RADIUS}
-            fill="none"
-            stroke={props.ink}
-            strokeWidth={2.25}
-            strokeLinecap="round"
-            strokeDasharray={`${(CIRCLE * used) / 100} ${CIRCLE}`}
-            transform="rotate(-90 14 14)"
+      <Svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${DIAL_BOX} ${DIAL_BOX}`}
+        style={StyleSheet.absoluteFill}
+      >
+        <Path d={sectors.well} fill={track} fillOpacity={0.1} fillRule="evenodd" />
+        {sectors.base !== "" ? (
+          <Path d={sectors.base} fill={baseFill} fillOpacity={0.92} fillRule="evenodd" />
+        ) : null}
+        {sectors.over !== "" ? (
+          <Path d={sectors.over} fill={overFill} fillOpacity={1} fillRule="evenodd" />
+        ) : null}
+        {hasModel ? (
+          <Path d={innerWell} fill={track} fillOpacity={0.08} fillRule="evenodd" />
+        ) : null}
+        {innerSweep !== "" && inner !== null ? (
+          <Path
+            d={innerSweep}
+            fill={inner.ink}
+            fillOpacity={tone === "out" ? 0.38 : inner.tone === "fine" ? 0.68 : 0.9}
+            fillRule="evenodd"
           />
         ) : null}
-        {props.mark === null ? null : (
+        {sectors.notch !== null && !sectors.crossed ? (
           <Line
-            {...notchAt(props.mark)}
+            {...sectors.notch}
             stroke={track}
-            strokeOpacity={0.8}
-            strokeWidth={1.5}
+            strokeOpacity={0.62}
+            strokeWidth={1.3}
             strokeLinecap="round"
-          />
-        )}
-        {inner === null ? null : (
-          <Circle
-            cx={14}
-            cy={14}
-            r={INNER_RADIUS}
-            fill="none"
-            stroke={track}
-            strokeOpacity={0.14}
-            strokeWidth={1.25}
-          />
-        )}
-        {inner !== null && inner.used > 0 ? (
-          <Circle
-            cx={14}
-            cy={14}
-            r={INNER_RADIUS}
-            fill="none"
-            stroke={inner.ink}
-            strokeWidth={1.25}
-            strokeLinecap="round"
-            strokeDasharray={`${(INNER_CIRCLE * inner.used) / 100} ${INNER_CIRCLE}`}
-            transform="rotate(-90 14 14)"
           />
         ) : null}
       </Svg>
