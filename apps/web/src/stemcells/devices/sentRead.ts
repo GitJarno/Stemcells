@@ -56,7 +56,11 @@ export function readSent(days: number): Promise<void> {
   latest += 1;
   const ticket = latest;
   hold({ days, reading: true, failed: false });
-  return getFromPrimary(PATH, { days: String(days), tz: timeZone() })
+  const params: Record<string, string> =
+    days === 1
+      ? { days: "1", tz: timeZone(), resolution: "hour" }
+      : { days: String(days), tz: timeZone() };
+  return getFromPrimary(PATH, params)
     .then(async (response) => {
       if (!response.ok) throw new Error(`Devices answered ${response.status}`);
       return (await response.json()) as DevicesSummary;

@@ -12,8 +12,9 @@ export {
 } from "@t3tools/shared/usageFormat";
 
 export { SegmentedControl, type SegmentedControlProps } from "../../components/ui/SegmentedControl";
+export { useAppearancePreferences } from "../../features/settings/appearance/AppearancePreferencesProvider";
 export { useFormattingLocale } from "../../i18n/formattingLocale";
 export type { UsageDailyChartProps } from "../../features/usage/UsageDailyChart";
-export { usageAxisDayLabel } from "../../features/usage/usageAxisLabels";
+export { usageAxisDayLabel, usageAxisHourLabel } from "../../features/usage/usageAxisLabels";
 export type { UsageChartMetric } from "../../features/usage/usageChartData";
 export { useProviderColors } from "../../features/usage/usageProviders";

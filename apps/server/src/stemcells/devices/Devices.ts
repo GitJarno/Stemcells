@@ -12,6 +12,7 @@ import {
   namerOf,
   summarize,
   type DeviceKind,
+  type DevicesResolution,
   type DevicesSummary,
 } from "../../../../../stemcells/devices/devices.ts";
 import * as UpstreamSent from "../upstream/sent.ts";
@@ -35,10 +36,11 @@ export class DevicesReadError extends Schema.TaggedError<DevicesReadError>()("De
 export class Devices extends Context.Service<
   Devices,
   {
-    /** The last `days` days in `timeZone`, today among them. */
+    /** The last `days` days in `timeZone`, today among them (or 24 whole hours when hourly). */
     readonly summary: (query: {
       readonly days: number;
       readonly timeZone: string;
+      readonly resolution?: DevicesResolution;
     }) => Effect.Effect<DevicesSummary, DevicesReadError>;
   }
 >()("t3/stemcells/devices/Devices") {}
@@ -145,10 +147,15 @@ export const make = Effect.fn("Devices.make")(function* (source: UpstreamSent.De
   yield* Effect.forkScoped(earlierUntilDone());
 
   const summary = Effect.fn("Devices.summary")(
-    function* (query: { readonly days: number; readonly timeZone: string }) {
+    function* (query: {
+      readonly days: number;
+      readonly timeZone: string;
+      readonly resolution?: DevicesResolution;
+    }) {
       const now = yield* Clock.currentTimeMillis;
       // A day's margin either side of the window: its first day starts in the asker's zone.
-      const from = DateTime.formatIso(DateTime.makeUnsafe(now - (query.days + 1) * 86_400_000));
+      const spanMs = query.resolution === "hour" ? 25 * 3_600_000 : (query.days + 1) * 86_400_000;
+      const from = DateTime.formatIso(DateTime.makeUnsafe(now - spanMs));
       const rows = yield* store.since(from);
       const { devices, firstAt } = yield* store.overview();
       const heardByKind = new Map<DeviceKind, Set<string>>();
@@ -161,6 +168,7 @@ export const make = Effect.fn("Devices.make")(function* (source: UpstreamSent.De
         rows,
         name: namerOf(heardByKind, yield* source.earlierDevices),
         days: query.days,
+        ...(query.resolution === undefined ? {} : { resolution: query.resolution }),
         now,
         timeZone: query.timeZone,
         heardSince: before,
