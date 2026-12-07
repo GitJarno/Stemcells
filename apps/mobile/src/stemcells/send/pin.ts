@@ -28,6 +28,26 @@ export interface PinStand {
 
 /** A message taller than this share of the feed under its bar shows its end: the reply keeps the rest. */
 const MESSAGE_SHARE = 0.5;
+/**
+ * Extra top room (pt) added to a user message whose immediate predecessor carries only a tight
+ * intra-turn margin (`mb-1`, 4 pt): together they match a finished turn's `mb-5` (20 pt), so
+ * a steered or mid-turn message never crowds the text above it and tucks it cleanly behind the
+ * top glass pills when pinned.
+ */
+export const PIN_TURN_GAP = 16;
+
+/**
+ * Breathing room (pt) below `barInset` (`scrollIndicatorInsets.top`) where a pinned message's
+ * bubble stands. On iOS, UIKit's `safeArea.top` already extends below the translucent glass pills
+ * (~12 pt on unfolded Duo, ~8–10 pt on folded Duo, ~6–8 pt on iPhone/iPad), so adding web's 16 pt
+ * offset left a wide unblurred gap below the pills where the previous message hung in view.
+ */
+export function pinBarOffset(device: string, os: string, fallback: number): number {
+  if (os !== "ios") return fallback;
+  if (device === "duo-unfolded") return 0;
+  if (device === "duo-folded") return 2;
+  return 6;
+}
 /** A send that has brought no message this long after (ms) pins none: queued, refused, lost. */
 const EXPECTED_FOR = 8000;
 /**
@@ -60,15 +80,21 @@ export function holdStep(
 }
 
 /**
- * The room a list `viewport` tall keeps under the row `index`, `top` under the list's own top:
- * none for a chat's first row, which stands at the top already.
+ * The room a list `viewport` tall keeps under the row `index`, standing its bubble `top` under
+ * the list's own top (`lead` is any top padding inside the row itself): none for a chat's first
+ * row, which stands at the top already.
  */
-export function pinSpacer(index: number, viewport: number, top: number): PinSpacer | null {
+export function pinSpacer(
+  index: number,
+  viewport: number,
+  top: number,
+  lead = 0,
+): PinSpacer | null {
   if (index <= 0 || viewport <= 0) return null;
   return {
     anchorIndex: index,
-    anchorOffset: top,
-    anchorMaxSize: Math.round(Math.max(0, viewport - top) * MESSAGE_SHARE),
+    anchorOffset: Math.max(0, top - lead),
+    anchorMaxSize: Math.round(Math.max(0, viewport - top) * MESSAGE_SHARE) + lead,
   };
 }
 

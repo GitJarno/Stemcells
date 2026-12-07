@@ -7,6 +7,7 @@ import { ERROR, NEEDS_YOU, TONES } from "../tokens";
 import { AppText } from "../upstream/cells";
 import { providerNameOf, useNowMinuteMs } from "../upstream/limits";
 import {
+  activePlans,
   bindingOf,
   brandTokenOf,
   modelBindingOf,
@@ -54,6 +55,35 @@ export function useInnerOf(): (plan: PlanReading) => Inner | null {
   };
 }
 
+/** One plan's gauge and spoken summary, shared by the single chat ring and the home's active row. */
+function planGauge(
+  plan: PlanReading,
+  now: number,
+  inkOf: (driver: string, tone: PlanTone) => string,
+  innerOf: (plan: PlanReading) => Inner | null,
+) {
+  const binding = bindingOf(plan);
+  if (binding === null) return null;
+  const used = plan.tone === "out" ? 100 : 100 - binding.left;
+  const figure = ringFigure(plan, now);
+  const ink = inkOf(String(plan.account.driver), plan.tone);
+  const provider = providerNameOf(String(plan.account.driver));
+  const label =
+    plan.tone === "out"
+      ? `${provider} · ${plan.name}: limited, frees in ${figure}`
+      : `${provider} · ${plan.name}: ${used}% used`;
+  return {
+    key: plan.account.key,
+    tone: plan.tone,
+    used,
+    figure,
+    ink,
+    label,
+    mark: paceMark(plan),
+    inner: innerOf(plan),
+  };
+}
+
 /**
  * The plan you're on, as the Mac's ring (`apps/web/src/stemcells/rail/PlanRing.tsx`): its binding
  * window's use, a notch at an even pace, the percent inside, and an inner arc for a model's own
@@ -64,38 +94,88 @@ export function PlanRing(props: { readonly threadId?: string }) {
   const { ring } = usePlans(now, props.threadId ?? null);
   const inkOf = useInkOf();
   const innerOf = useInnerOf();
-  const binding = ring === null ? null : bindingOf(ring);
-  if (ring === null || binding === null) return null;
+  const gauge = ring === null ? null : planGauge(ring, now, inkOf, innerOf);
+  if (gauge === null) return null;
 
-  const used = ring.tone === "out" ? 100 : 100 - binding.left;
-  const figure = ringFigure(ring, now);
-  const ink = inkOf(String(ring.account.driver), ring.tone);
-  const provider = providerNameOf(String(ring.account.driver));
-  const label =
-    ring.tone === "out"
-      ? `${provider} · ${ring.name}: limited, frees in ${figure}`
-      : `${provider} · ${ring.name}: ${used}% used`;
   return (
     <Pressable
       onPress={() => showPlans(props.threadId ?? null)}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={gauge.label}
       accessibilityHint="Shows every plan's limits"
       className="size-9 items-center justify-center"
     >
-      <Dial size={SIZE} used={used} ink={ink} mark={paceMark(ring)} inner={innerOf(ring)}>
+      <Dial size={SIZE} used={gauge.used} ink={gauge.ink} mark={gauge.mark} inner={gauge.inner}>
         <AppText
           className="font-t3-bold"
           style={[
             NUMBERS,
             { fontSize: 9, lineHeight: 11, letterSpacing: -0.3 },
-            ring.tone === "fine" ? null : { color: ink },
+            gauge.tone === "fine" ? null : { color: gauge.ink },
           ]}
           allowFontScaling={false}
         >
-          {figure}
+          {gauge.figure}
         </AppText>
       </Dial>
+    </Pressable>
+  );
+}
+
+/**
+ * Every active plan's ring in the home's status capsule, side by side so the fleet's busy plans
+ * stay visible together without crowding the wordmark. One tap opens every plan in the sheet.
+ */
+export function ActivePlanRings(props: { readonly limit?: number }) {
+  const now = useNowMinuteMs();
+  const { plans, ring } = usePlans(now, null);
+  const inkOf = useInkOf();
+  const innerOf = useInnerOf();
+  const shown = activePlans(plans, ring, props.limit ?? 3)
+    .map((plan) => planGauge(plan, now, inkOf, innerOf))
+    .filter((gauge) => gauge !== null);
+  if (shown.length === 0) return null;
+
+  const size = shown.length === 1 ? SIZE : shown.length === 2 ? 28 : 25;
+  const fontSize = shown.length === 1 ? 9 : shown.length === 2 ? 8.5 : 7.5;
+  const lineHeight = shown.length === 1 ? 11 : shown.length === 2 ? 10 : 9;
+  const gap = shown.length === 2 ? 4 : 2;
+
+  return (
+    <Pressable
+      onPress={() => showPlans(null)}
+      accessibilityRole="button"
+      accessibilityLabel={shown.map((gauge) => gauge.label).join("; ")}
+      accessibilityHint="Shows every plan's limits"
+      className={
+        shown.length === 1
+          ? "size-9 items-center justify-center"
+          : "h-9 flex-row items-center justify-center px-0.5"
+      }
+      style={shown.length === 1 ? undefined : { gap }}
+    >
+      {shown.map((gauge) => (
+        <Dial
+          key={gauge.key}
+          size={size}
+          used={gauge.used}
+          ink={gauge.ink}
+          mark={gauge.mark}
+          inner={gauge.inner}
+        >
+          <AppText
+            className="font-t3-bold"
+            style={[
+              NUMBERS,
+              { fontSize, lineHeight, letterSpacing: -0.3 },
+              gauge.tone === "fine" ? null : { color: gauge.ink },
+            ]}
+            allowFontScaling={false}
+          >
+            {gauge.figure}
+          </AppText>
+        </Dial>
+      ))}
     </Pressable>
   );
 }

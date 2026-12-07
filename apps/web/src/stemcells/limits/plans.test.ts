@@ -2,6 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 
 import type { LimitAccount, LimitWindow } from "../upstream/limitAccounts";
 import {
+  activePlans,
   boardOrder,
   maskedEmail,
   modelBindingOf,
@@ -218,6 +219,36 @@ describe("the ring's plan", () => {
     expect(plansWith({ fine: 1 }).map((plan) => plan.account.key)).toEqual([
       "fine",
       "short",
+      "idle",
+    ]);
+  });
+
+  it("shows every active plan (working or in use), drops untouched 0% plans, and falls back when all are idle", () => {
+    const busy = plansWith({ fine: 1, short: 1 });
+    // Both working plans show, ordered by severity then usage; untouched 0% idle stays out.
+    expect(activePlans(busy, ringPlan(busy, null), 3).map((plan) => plan.account.key)).toEqual([
+      "short",
+      "fine",
+    ]);
+    // Order stays calm when a turn finishes so rings do not swap places.
+    const calmed = plansWith({ fine: 1 });
+    expect(activePlans(calmed, ringPlan(calmed, null), 3).map((plan) => plan.account.key)).toEqual([
+      "short",
+      "fine",
+    ]);
+    // Capping prioritizes working plans when more than `limit` are active.
+    expect(activePlans(calmed, ringPlan(calmed, null), 1).map((plan) => plan.account.key)).toEqual([
+      "fine",
+    ]);
+    // When every plan is fresh at 0% and idle, falls back to the primary ring.
+    const fresh = readPlans(
+      [idle],
+      () => idle,
+      { working: new Map(), lastWritten: null },
+      () => "Claude",
+      NOW,
+    );
+    expect(activePlans(fresh, ringPlan(fresh, null), 3).map((plan) => plan.account.key)).toEqual([
       "idle",
     ]);
   });

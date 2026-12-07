@@ -20,6 +20,17 @@ vi.mock("@legendapp/list/keyboard", () => ({
   useKeyboardScrollToEnd: () => null,
 }));
 
+const platform = { OS: "ios" };
+let deviceType = "phone";
+vi.mock("react-native", () => ({
+  Platform: platform,
+  View: (props: { readonly children?: unknown; readonly style?: unknown }) =>
+    props.children ?? null,
+}));
+vi.mock("../../../native/native-layout-metrics", () => ({
+  useDeviceType: () => deviceType,
+}));
+
 // The keyboard's native side can't load in Node either: it is down unless a case raises it.
 const keyboard = { height: 0 };
 const keyboardHeard = new Map<string, () => void>();
@@ -33,7 +44,7 @@ vi.mock("react-native-keyboard-controller", () => ({
 const { KeyboardAwareLegendList } = await import("./legendapp-list-keyboard");
 const { feedDrawn } = await import("../../send/feedScrollRef");
 const { endLaunch, launch } = await import("../../send/launch");
-const { cancelPin, expectPin, heldPin, pinFree, pinOf, sayPinSpace } =
+const { cancelPin, expectPin, heldPin, PIN_TURN_GAP, pinBarOffset, pinFree, pinOf, sayPinSpace } =
   await import("../../send/pin");
 const { isDipped } = await import("../../send/farSend");
 const { CHAT_LIST_ANCHOR_OFFSET } = await import("@t3tools/shared/chatList");
@@ -80,6 +91,8 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   handed.length = 0;
   keyboard.height = 0;
+  platform.OS = "ios";
+  deviceType = "phone";
 });
 afterEach(() => {
   act(() => roots.splice(0).forEach((root) => root.unmount()));
@@ -231,8 +244,20 @@ const sent = (text: string) =>
     pictures: [],
   });
 
+const assistant = (id: string, extra: Record<string, unknown> = {}) => ({
+  type: "message",
+  id,
+  message: {
+    id,
+    role: "assistant",
+    text: "Done.",
+    createdAt: "2020-01-01T00:00:00.000Z",
+    ...extra,
+  },
+});
+
 it("stands the message just sent at the top, under the bar, with the reply's room below it", () => {
-  const rows = [said("m1", "Earlier", "2020-01-01T00:00:00.000Z"), reply("r1")];
+  const rows = [said("m1", "Earlier", "2020-01-01T00:00:00.000Z"), assistant("a1")];
   const list = shown({ ...feed, data: rows });
   list.measure(600, 2000);
   let id = 0;
@@ -243,13 +268,51 @@ it("stands the message just sent at the top, under the bar, with the reply's roo
   // The earlier message is no send of this one: nothing is pinned until the new row comes.
   expect(last().anchoredEndSpace).toBe(SPACER);
   list.render({ data: [...rows, said("m2", "Hello"), reply("r2")] });
-  const top = 60 + CHAT_LIST_ANCHOR_OFFSET;
+  const top = 60 + pinBarOffset("phone", "ios", CHAT_LIST_ANCHOR_OFFSET);
   expect(last().anchoredEndSpace).toMatchObject({
     anchorIndex: 2,
     anchorOffset: top,
     anchorMaxSize: Math.round((600 - top) / 2),
   });
   act(() => endLaunch(id));
+});
+
+it("tucks a tight mid-turn predecessor behind the Duo pills while keeping the bubble below them", () => {
+  deviceType = "duo-unfolded";
+  const rows = [
+    said("m1", "Earlier", "2020-01-01T00:00:00.000Z"),
+    assistant("a1", { streaming: true }),
+  ];
+  const list = shown({
+    ...feed,
+    dataKey: "env-1:thread-duo",
+    data: rows,
+    scrollIndicatorInsets: { top: 86 },
+    renderItem: () => <span />,
+  });
+  list.measure(700, 2000);
+  act(() => expectPin("env-1:thread-duo"));
+  const steer = {
+    ...said("m2", "Steer"),
+    message: { ...said("m2", "Steer").message, inputIntent: "steer" },
+  };
+  list.render({ data: [...rows, steer, reply("r2")] });
+  const top = 86 + pinBarOffset("duo-unfolded", "ios", CHAT_LIST_ANCHOR_OFFSET);
+  expect(last().anchoredEndSpace).toMatchObject({
+    anchorIndex: 2,
+    anchorOffset: top - PIN_TURN_GAP,
+    anchorMaxSize: Math.round((700 - top) / 2) + PIN_TURN_GAP,
+  });
+  // The tight-preceded steer row receives top turn spacing, while the finished first row does not.
+  const renderItem = last().renderItem as (info: { item: unknown; index: number }) => unknown;
+  const wrapped = renderItem({ item: steer, index: 2 }) as {
+    props?: { style?: { paddingTop?: number } };
+  };
+  expect(wrapped?.props?.style?.paddingTop).toBe(PIN_TURN_GAP);
+  const first = renderItem({ item: rows[0], index: 0 }) as {
+    props?: { style?: { paddingTop?: number } };
+  };
+  expect(first?.props?.style?.paddingTop).toBeUndefined();
 });
 
 it("pins a message sent from further up, whose row the list never drew", async () => {

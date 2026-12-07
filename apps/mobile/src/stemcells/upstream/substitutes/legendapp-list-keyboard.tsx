@@ -14,17 +14,21 @@ import {
 import { KeyboardAwareLegendList as PackageList } from "@legendapp/list/keyboard";
 import type { LegendListRef } from "@legendapp/list/react-native";
 import { CHAT_LIST_ANCHOR_OFFSET } from "@t3tools/shared/chatList";
+import { Platform, View } from "react-native";
 import { KeyboardController, KeyboardEvents } from "react-native-keyboard-controller";
 
+import { useDeviceType } from "../../../native/native-layout-metrics";
 import { FAR_SEND, isDipped, isFar, subscribeDips, useFarSend } from "../../send/farSend";
 import { feedReady, feedScrollRef } from "../../send/feedScrollRef";
 import { launchesNow, type SentMessage, subscribeLaunch, takeLaunch } from "../../send/launch";
-import { sentMessageOf } from "../sentRows";
+import { needsTurnGap, sentMessageOf } from "../sentRows";
 import {
   expectedPin,
   freePin,
   keyboardSettled,
   movedPin,
+  PIN_TURN_GAP,
+  pinBarOffset,
   pinFree,
   pinHeld,
   pinOf,
@@ -274,14 +278,19 @@ function ChatList<ItemT>({
     },
     drawn: drawn && pinnedId !== pinnedBefore,
   });
-  const top = (props.scrollIndicatorInsets?.top ?? 0) + CHAT_LIST_ANCHOR_OFFSET;
+  const device = useDeviceType();
+  const top =
+    (props.scrollIndicatorInsets?.top ?? 0) +
+    pinBarOffset(device, Platform.OS, CHAT_LIST_ANCHOR_OFFSET);
   let pinIndex = -1;
   if (pinnedId !== null && keyExtractor !== undefined && data !== undefined) {
     // The newest message is at the end, or near it.
     pinIndex = data.length - 1;
     while (pinIndex >= 0 && keyExtractor(data[pinIndex]!, pinIndex) !== pinnedId) pinIndex -= 1;
   }
-  const spacer = pinSpacer(pinIndex, viewport, top);
+  const lead =
+    pinIndex > 0 && data !== undefined && needsTurnGap(data, pinIndex, ownType) ? PIN_TURN_GAP : 0;
+  const spacer = pinSpacer(pinIndex, viewport, top, lead);
   const pin = spacer && {
     ...spacer,
     onSizeChanged: (space: number) => {
@@ -348,9 +357,21 @@ function ChatList<ItemT>({
   }, [dataKey, following, list, pinned, pinnedId, arrived, free, follow, sending]);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A chat left pins nothing when it is opened again: it shows its end.
   useEffect(() => () => unpin(dataKey), [dataKey]);
+  const ownRenderItem = props.renderItem;
+  const renderItem =
+    ownRenderItem === undefined
+      ? undefined
+      : (info: Parameters<NonNullable<typeof ownRenderItem>>[0]) => {
+          const rendered = ownRenderItem(info);
+          if (rendered == null || data === undefined || !needsTurnGap(data, info.index, ownType)) {
+            return rendered;
+          }
+          return <View style={{ paddingTop: PIN_TURN_GAP }}>{rendered}</View>;
+        };
   return (
     <PackageList
       {...props}
+      {...(renderItem === undefined ? {} : { renderItem })}
       ref={attach}
       {...(ownType === undefined
         ? {}
