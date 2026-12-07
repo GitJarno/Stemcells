@@ -9,6 +9,8 @@ import {
   holdStep,
   keyboardSettled,
   onPinStir,
+  PIN_TURN_GAP,
+  pinBarOffset,
   pinFree,
   pinHeld,
   pinOf,
@@ -26,6 +28,20 @@ it("keeps room under any message but a chat's first, which stands at the top alr
   expect(pinSpacer(0, 600, 70)).toBeNull();
   expect(pinSpacer(-1, 600, 70)).toBeNull();
   expect(pinSpacer(4, 600, 70)).toEqual({ anchorIndex: 4, anchorOffset: 70, anchorMaxSize: 265 });
+  // A row with top padding places its bubble at `top` while pulling the tight row above behind the bar.
+  expect(pinSpacer(4, 600, 86, PIN_TURN_GAP)).toEqual({
+    anchorIndex: 4,
+    anchorOffset: 70,
+    anchorMaxSize: Math.round((600 - 86) / 2) + PIN_TURN_GAP,
+  });
+});
+
+it("places a pinned bubble cleanly below the glass pills on each iOS posture, and keeps fallback on Android", () => {
+  expect(pinBarOffset("duo-unfolded", "ios", 16)).toBe(0);
+  expect(pinBarOffset("duo-folded", "ios", 16)).toBe(2);
+  expect(pinBarOffset("phone", "ios", 16)).toBe(6);
+  expect(pinBarOffset("pad", "ios", 16)).toBe(6);
+  expect(pinBarOffset("phone", "android", 16)).toBe(16);
 });
 
 it("shows at most half the feed under its bar of a long message, so the reply keeps the rest", () => {

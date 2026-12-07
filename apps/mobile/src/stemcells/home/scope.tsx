@@ -5,7 +5,7 @@
 import { type ReactElement } from "react";
 import { View } from "react-native";
 
-import { PlanRing } from "../limits/PlanRing";
+import { ActivePlanRings } from "../limits/PlanRing";
 import { useKnownMachines } from "../machines/known";
 import { MachinesFace } from "../machines/MachinesFace";
 import { ProjectMark } from "../project/ProjectMark";
@@ -16,6 +16,7 @@ import {
   SymbolView,
   Toolbar,
   useHomeListOptions,
+  useHomeSidebar,
   useProjects,
   useUprightPhone,
 } from "../upstream/home";
@@ -29,7 +30,7 @@ const ALL = "all";
  * Between the faces. A glyph leaves air in its 36 points and a battery or a ring nearly fills
  * its own, so this is what keeps a battery off the folder.
  */
-const BETWEEN = 8;
+const BETWEEN = 6;
 /**
  * On an upright iPhone UIKit sets its search button in the same glass, a wide step after ours:
  * taken back, the button stands as far from our last face as our faces stand from each other.
@@ -37,8 +38,9 @@ const BETWEEN = 8;
 const BEFORE_SEARCH = -8;
 
 export function useHomeScopeItems(): ReactElement[] {
-  // The ring stays when a chat stands beside the home: the capsule is the fleet's.
+  // The rings stay when a chat stands beside the home: the capsule is the fleet's.
   const hasLimits = useHasLimits();
+  const sidebar = useHomeSidebar();
   const searchFollows = useUprightPhone() === "phone";
   const projects = useProjects();
   const machines = useKnownMachines();
@@ -107,7 +109,7 @@ export function useHomeScopeItems(): ReactElement[] {
           <View
             ref={holdSkyAnchor}
             onLayout={movedSkyAnchor}
-            className="size-9 items-center justify-center"
+            className="h-9 w-8 items-center justify-center"
           >
             {chosen.length === 0 ? (
               <SymbolView name="folder" size={18} tintColorClassName="accent-icon" />
@@ -126,7 +128,7 @@ export function useHomeScopeItems(): ReactElement[] {
           </View>
         </Menu>
         {machines.length > 0 ? <MachinesFace /> : null}
-        {hasLimits ? <PlanRing /> : null}
+        {hasLimits ? <ActivePlanRings limit={sidebar ? 3 : 4} /> : null}
       </View>
     </Toolbar.Custom>,
   ];

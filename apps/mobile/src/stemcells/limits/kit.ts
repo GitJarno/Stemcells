@@ -3,6 +3,7 @@
 // card itself (`PlanRing.tsx`, `PlanSheet.tsx`).
 
 export {
+  activePlans,
   bindingOf,
   boardOrder,
   modelBindingOf,

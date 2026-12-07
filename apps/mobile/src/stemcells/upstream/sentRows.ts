@@ -11,3 +11,27 @@ export function sentMessageOf(row: unknown): SentMessage | null {
   if (type !== "message" || message?.role !== "user") return null;
   return { id: message.id, text: message.text, createdAt: message.createdAt };
 }
+
+/**
+ * Whether the user message at `index` immediately follows a tight intra-turn row (`mb-1`, 4 pt)
+ * rather than a finished assistant turn (`mb-5`, 20 pt) or a grouped user message: a mid-turn
+ * steer, a streaming/progress assistant reply, or a work/fold row.
+ */
+export function needsTurnGap<ItemT>(
+  data: ReadonlyArray<ItemT>,
+  index: number,
+  itemType?: (item: ItemT, index: number) => string | undefined,
+): boolean {
+  if (index <= 0 || index >= data.length) return false;
+  const row = data[index] as Partial<MessageRow> | undefined;
+  if (row?.type !== "message" || row.message?.role !== "user") return false;
+  if (row.userMessageGrouping?.groupedWithPrevious === true) return false;
+  const previous = data[index - 1] as Partial<GroupedThreadFeedRow> | undefined;
+  if (previous === undefined) return false;
+  if (previous.type !== "message") return true;
+  if (previous.message?.role !== "assistant") return false;
+  if (itemType?.(data[index - 1]!, index - 1) === "message:assistant-progress") return true;
+  if (previous.message.streaming === true) return true;
+  if (row.message.inputIntent === "steer") return true;
+  return row.message.runId !== undefined && previous.message.runId === row.message.runId;
+}

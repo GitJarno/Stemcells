@@ -480,6 +480,46 @@ export function ringPlan(
 }
 
 /**
+ * Every active plan for the home header: plans with Cells working now or active usage in their
+ * current window, falling back to the primary ring when all plans are fresh and idle. Capped to
+ * `limit` by urgency (working first, then severity, then least room left), and ordered calmly by
+ * severity and usage so rings stay put as turns finish.
+ */
+export function activePlans(
+  plans: ReadonlyArray<PlanReading>,
+  fallback: PlanReading | null,
+  limit = Infinity,
+): ReadonlyArray<PlanReading> {
+  if (limit <= 0) return [];
+  const leftOf = (plan: PlanReading) => bindingOf(plan)?.left ?? 100;
+  const active = plans.filter((plan) => {
+    const binding = bindingOf(plan);
+    return binding !== null && (plan.working > 0 || binding.left < 100);
+  });
+  if (active.length === 0) {
+    return fallback !== null && bindingOf(fallback) !== null ? [fallback] : [];
+  }
+  const chosen =
+    active.length <= limit
+      ? [...active]
+      : [...active]
+          .sort(
+            (left, right) =>
+              Number(right.working > 0) - Number(left.working > 0) ||
+              SEVERITY[right.tone] - SEVERITY[left.tone] ||
+              leftOf(left) - leftOf(right) ||
+              left.name.localeCompare(right.name),
+          )
+          .slice(0, limit);
+  return chosen.sort(
+    (left, right) =>
+      SEVERITY[right.tone] - SEVERITY[left.tone] ||
+      leftOf(left) - leftOf(right) ||
+      left.name.localeCompare(right.name),
+  );
+}
+
+/**
  * Where the plan you're on stands: the line to read, and under it only what the rows don't say,
  * how long a run out leaves it waiting.
  */
