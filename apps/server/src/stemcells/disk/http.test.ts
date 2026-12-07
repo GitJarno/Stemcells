@@ -14,6 +14,7 @@ import {
   configLayerTest,
   scopedAuth as auth,
 } from "../upstream/server.fixture.ts";
+import { autoPrepareFile, readAutoPrepare } from "./autoPrepare.ts";
 import { choicesLayer, drivesLayer } from "./http.ts";
 import * as StemcellsDrives from "./StemcellsDrives.ts";
 import { readHiddenAt, writeHiddenAt } from "./notice.ts";
@@ -65,6 +66,30 @@ it.layer(NodeServices.layer)("the disk notice's route", (it) => {
       assert.strictEqual(yield* readHiddenAt(file), 8e9);
       assert.strictEqual(yield* status(hide({ hiddenAt: null })), 200);
       assert.isNull(yield* readHiddenAt(file));
+
+      const prepare = (body: unknown, scopes: string | null = AuthOrchestrationOperateScope) =>
+        new Request("http://127.0.0.1/api/stemcells/disk/auto-prepare", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            ...(scopes === null ? {} : { "x-test-scopes": scopes }),
+          },
+          body: JSON.stringify(body),
+        });
+      const stateDir = yield* UpstreamDiskWarn.diskStateDir.pipe(Effect.provide(config));
+      const prepFile = autoPrepareFile(stateDir);
+      assert.strictEqual(yield* status(prepare({ enabled: true }, null)), 401);
+      assert.strictEqual(
+        yield* status(prepare({ enabled: true }, AuthOrchestrationReadScope)),
+        403,
+      );
+      assert.strictEqual(yield* status(prepare({ enabled: "yes" })), 400);
+      const onAnswer = yield* send(prepare({ enabled: true }));
+      assert.strictEqual(onAnswer.status, 200);
+      assert.deepStrictEqual(yield* Effect.promise(() => onAnswer.json()), { enabled: true });
+      assert.strictEqual((yield* readAutoPrepare(prepFile)).enabled, true);
+      assert.strictEqual(yield* status(prepare({ enabled: false })), 200);
+      assert.strictEqual((yield* readAutoPrepare(prepFile)).enabled, false);
     }).pipe(Effect.scoped),
   );
 

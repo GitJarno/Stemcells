@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import {
   CLEANUP_PROMISE,
+  DISK_AUTO_PREPARE,
   DISK_NOTICE,
   DISK_WARN,
   diskBytes,
@@ -15,10 +16,12 @@ import {
   SettingsRow,
   SettingsScreen,
   SettingsSection,
+  SettingsSwitchRow,
   useMachineConnection,
   useMachineDisk,
   useMachines,
 } from "../upstream/disk";
+import { chooseAutoPrepare, useAutoPrepare } from "./autoPrepare";
 import { DrivePanel } from "./DrivePanel";
 import { setNoticeHidden, useHiddenAt } from "./notice";
 import { STARTUP_DRIVE } from "./kit";
@@ -82,6 +85,7 @@ export function DiskScreen() {
                   <>
                     <ConnectedMachineRow machine={machine} />
                     <WarnRow machine={machine} />
+                    <AutoPrepareRow machine={machine} />
                     <NoticeRow machine={machine} />
                   </>
                 ) : (
@@ -108,11 +112,32 @@ function WarnRow({ machine }: { readonly machine: Machine }) {
   const warnBelow = useWarnBelow(machine.environmentId, disk?.warnBelow);
   return (
     <View className="border-t border-border">
-      <WarnMenu environmentId={machine.environmentId} warnBelow={warnBelow}>
+      <WarnMenu environmentId={machine.environmentId} warnBelow={warnBelow} showAutoPrepare={false}>
         <View>
           <SettingsRow icon="bell.badge" label={DISK_WARN.title} value={diskBytes(warnBelow)} />
         </View>
       </WarnMenu>
+    </View>
+  );
+}
+
+/** Opt-in automatic cleanup Cell preparation under this machine's warn threshold. */
+function AutoPrepareRow({ machine }: { readonly machine: Machine }) {
+  const connection = useMachineConnection(machine.environmentId);
+  const enabled = useAutoPrepare(machine.environmentId, connection);
+  if (connection === null) return null;
+  return (
+    <View className="border-t border-border">
+      <SettingsSwitchRow
+        label={DISK_AUTO_PREPARE.title}
+        subtitle={DISK_AUTO_PREPARE.note}
+        value={enabled}
+        onValueChange={(next) => {
+          void chooseAutoPrepare(machine.environmentId, connection, next).then((taken) => {
+            if (!taken) Dialog.alert(DISK_AUTO_PREPARE.failed, "Try again in a moment.");
+          });
+        }}
+      />
     </View>
   );
 }
