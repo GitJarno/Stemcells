@@ -1,62 +1,40 @@
 // A new chat's stage: the scene from the screen's top edge, the headline on its lower shore
-// (`ascii/stage.ts`, the Mac's rule too). The keyboard moves the stage, never its layout: all of
-// it rises as one on the composer's frames. Only where the headline and options can't stand
-// between the bar and the composer do they step aside for upstream's composer row.
+// (`ascii/stage.ts`, the Mac's rule too). Typing hands the stage to the pond on the keyboard's own
+// frames (`stageMotion.ts`): the question fades, the chips settle on the composer, and the scene
+// holds still. Only a screen with no room even for the chips gives its pickers to the composer.
 
 import { type ReactNode, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useWindowDimensions, View } from "react-native";
-import { useKeyboardState, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
-import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
+import {
+  KeyboardController,
+  useKeyboardState,
+  useReanimatedKeyboardAnimation,
+} from "react-native-keyboard-controller";
+import Animated, { useAnimatedStyle, withDelay, withTiming } from "react-native-reanimated";
 
 import { stageLayout } from "../../../../web/src/stemcells/ascii/stage.ts";
 import { AskiStanding } from "../aski/AskiStanding";
 import { useChatInView } from "../chat/inView";
 import { ENTER, LEAVE } from "../home/listMotion";
 import { launchesNow, subscribeLaunch } from "../send/launch";
-import { NativeScrollEdgeEffectsContext, ScreenScrollView } from "../upstream/draft";
+import {
+  NativeScrollEdgeEffectsContext,
+  ScreenScrollView,
+  useComposerBottomInset,
+} from "../upstream/draft";
+import { StagePartsContext } from "./stageParts";
+import { chipsFit, chipsShift, composerTop, FOOT, sceneRise, type StageFrame } from "./stageMotion";
 
-/** Air under the options, so the last one never meets the composer. */
-const FOOT = 16;
 const NO_EDGES = { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" } as const;
-
-/**
- * How far the stage rises so the options' foot stays `FOOT` above a room `inset` short of the
- * screen's `whole` height, never past the headline's own height. Nothing measured yet, no rise.
- */
-export function stageRise(stage: {
-  readonly headline: number;
-  readonly hero: number;
-  readonly whole: number;
-  readonly inset: number;
-}): number {
-  "worklet";
-  if (stage.whole === 0 || stage.hero === 0) return 0;
-  const room = stage.whole - stage.inset;
-  return Math.min(stage.headline, Math.max(0, stage.headline + stage.hero + FOOT - room));
-}
-
-/**
- * Whether the headline and options stand between the bar (`top`) and a composer `inset` above
- * the screen's foot. Only with the keyboard up: at rest the stage always stands, so the composer
- * row the short screen adds never keeps itself there.
- */
-export function stageFits(stage: {
-  readonly hero: number;
-  readonly whole: number;
-  readonly top: number;
-  readonly inset: number;
-  readonly keyboard: number;
-}): boolean {
-  if (stage.keyboard === 0 || stage.whole === 0 || stage.hero === 0) return true;
-  return stage.hero + FOOT <= stage.whole - stage.top - stage.inset;
-}
+/** The casual chat's line stands this far under the chips: its margin and the row's gap. */
+const CASUAL_AIR = 14;
 
 export function DraftStage(props: {
   /** What the bar takes from the screen's top. */
   readonly headerInset: number;
-  /** What the composer and keyboard take from the screen's foot. */
+  /** What the composer and keyboard take from the screen's foot, as upstream measures it. */
   readonly bottomInset: number;
-  /** Hears when the headline and options can't stand, for upstream's composer row to show. */
+  /** Hears when even the chips can't stand, for upstream's composer row to show. */
   readonly onShort: (short: boolean) => void;
   readonly children: ReactNode;
 }) {
@@ -71,54 +49,91 @@ export function DraftStage(props: {
     () => ({ opacity: withTiming(sent ? 0 : 1, sent ? LEAVE : ENTER) }),
     [sent],
   );
-  // The screen's whole height, which the keyboard doesn't change.
+  // The screen's whole height, which the keyboard doesn't change, and the parts' measures.
   const [whole, setWhole] = useState(0);
   const [hero, setHero] = useState(0);
+  const [row, setRow] = useState({ at: 0, height: 0 });
+  const [casualAt, setCasualAt] = useState<number | null>(null);
+  const [project, setProject] = useState(0);
+  const chips =
+    casualAt !== null && casualAt > 0 && casualAt < row.height ? casualAt - CASUAL_AIR : row.height;
   // React hears the keyboard's height as it starts up and once it is down, never between, so the
-  // keyboard's part of the inset comes from the frames the composer rides (`KeyboardStickyView`).
+  // keyboard's own frames come from the values the composer rides (`KeyboardStickyView`).
   const heard = useKeyboardState((state) => state.height);
-  const resting = props.bottomInset - heard;
-  const short = !stageFits({
-    hero,
+  const giveBack = useComposerBottomInset();
+  const still: Omit<StageFrame, "keyboard" | "share"> = {
     whole,
-    top: props.headerInset,
-    inset: props.bottomInset,
-    keyboard: heard,
-  });
+    headline: layout.headline,
+    hero,
+    chipsAt: row.at,
+    chips,
+    project,
+    rest: props.bottomInset - heard,
+    giveBack,
+    heard,
+  };
+  const short = !chipsFit({ ...still, keyboard: heard, share: 1 }, props.headerInset);
   const { onShort } = props;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Upstream's composer draws its row from the screen's state; the fit is measured here, and told before paint so the row and the stage change in one frame.
   useLayoutEffect(() => {
     onShort(short);
   }, [onShort, short]);
-  const { height: keyboard } = useReanimatedKeyboardAnimation();
-  const foot = useAnimatedStyle(() => ({ bottom: resting - keyboard.value }), [resting]);
-  const rise = useAnimatedStyle(
-    () => ({
-      transform: [
-        {
-          translateY: short
-            ? 0
-            : -stageRise({
-                headline: layout.headline,
-                hero,
-                whole,
-                inset: resting - keyboard.value,
-              }),
-        },
-      ],
-    }),
-    [layout.headline, hero, whole, resting, short],
-  );
+  // The keyboard's own frames and progress, on the UI thread: React hears of it a few frames late.
+  const { height: keyboard, progress } = useReanimatedKeyboardAnimation();
+  const unmeasured = props.bottomInset;
+  // Each style reads the keyboard's values itself: Reanimated runs a style again only for the
+  // shared values its own closure holds, not those a helper it calls reads.
+  const at = (height: number, share: number): StageFrame => {
+    "worklet";
+    return { ...still, keyboard: -height, share };
+  };
+  // The stage ends at the composer's top, so nothing of it stands under the pill.
+  const foot = useAnimatedStyle(() => {
+    const now = at(keyboard.value, progress.value);
+    return { bottom: now.whole === 0 ? unmeasured : now.whole - composerTop(now) };
+  });
+  // Standing aside, the scene stays where it is.
+  const rise = useAnimatedStyle(() => ({
+    transform: [{ translateY: short ? 0 : -sceneRise(at(keyboard.value, progress.value)) }],
+  }));
+  // The keyboard's values may jump to where it is going as it starts, with UIKit carrying the
+  // change on its curve, so what fades keeps its own time: one part leaves, then the other comes.
+  const headline = useAnimatedStyle(() => ({
+    opacity:
+      keyboard.value < -1 ? withTiming(0, LEAVE) : withDelay(LEAVE.duration, withTiming(1, ENTER)),
+  }));
+  const projectLine = useAnimatedStyle(() => ({
+    opacity:
+      keyboard.value < -1 ? withDelay(LEAVE.duration, withTiming(1, ENTER)) : withTiming(0, LEAVE),
+  }));
+  const chipsMove = useAnimatedStyle(() => ({
+    transform: [{ translateY: chipsShift(at(keyboard.value, progress.value)) }],
+  }));
   const standing = useAnimatedStyle(
     () => ({ opacity: withTiming(short ? 0 : 1, short ? LEAVE : ENTER) }),
     [short],
   );
+  const parts = {
+    headline,
+    chips: chipsMove,
+    casual: headline,
+    project: projectLine,
+    typing: heard > 0 && !short,
+    placeChips: (at: number, height: number) => setRow({ at, height }),
+    placeCasual: setCasualAt,
+    placeProject: setProject,
+  };
 
   return (
     <NativeScrollEdgeEffectsContext value={NO_EDGES}>
       <View
         collapsable={false}
         onLayout={(event) => setWhole(event.nativeEvent.layout.height)}
+        // A touch on the stage puts the keyboard away. The composer is a native editor React
+        // Native's ScrollView doesn't know is focused, so its own tap-away never fires.
+        onTouchEnd={
+          heard > 0 ? () => void KeyboardController.dismiss({ animated: true }) : undefined
+        }
         pointerEvents="box-none"
         style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}
       >
@@ -155,7 +170,7 @@ export function DraftStage(props: {
                 standing,
               ]}
             >
-              {props.children}
+              <StagePartsContext value={parts}>{props.children}</StagePartsContext>
             </Animated.View>
           </ScreenScrollView>
         </Animated.View>

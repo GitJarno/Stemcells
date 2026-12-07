@@ -5,6 +5,7 @@ import { DraftStage } from "../../stemcells/draft/DraftStage";
 import { useWordsPlace } from "../../stemcells/words/useWordsPlace";
 import { CasualOffer } from "../../stemcells/casual/CasualOffer";
 import { DraftOptions, withDraftWorkspace } from "../../stemcells/draft/DraftOptions";
+import { DraftHeadline } from "../../stemcells/draft/stageParts";
 import { DraftThreadHeader } from "./DraftThreadHeader";
 import { useComposerAttachmentActions } from "../../state/use-composer-attachment-actions";
 import { useWorkspaceBackNavigation } from "../layout/workspace/useAndroidWorkspaceNavigation";
@@ -798,9 +799,11 @@ export function NewTaskDraftScreen(props: {
   const headingLead = headingBreak < 0 ? "" : headingBefore.slice(headingBreak + 1);
   const hero = flow.isScratchDraft ? (
     <View className="items-center gap-2 px-6" testID="new-task-hero">
-      <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
-        <T>What should we work on?</T>
-      </Text>
+      <DraftHeadline>
+        <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
+          <T>What should we work on?</T>
+        </Text>
+      </DraftHeadline>
       <DraftOptions environment={null}>
         <ComposerInlineControl
           accessibilityHint={gt`Opens the project picker`}
@@ -817,7 +820,7 @@ export function NewTaskDraftScreen(props: {
     </View>
   ) : (
     <View className="items-center gap-6 px-6" testID="new-task-hero">
-      <View className="w-full items-center gap-1.5">
+      <DraftHeadline className="w-full items-center gap-1.5">
         <Text className="text-center text-2xl font-t3-medium tracking-tight text-foreground">
           {headingFirstLine}
         </Text>
@@ -844,9 +847,23 @@ export function NewTaskDraftScreen(props: {
             {headingAfter}
           </Text>
         </View>
-      </View>
+      </DraftHeadline>
 
-      <DraftOptions environment={environmentControl} workspace>
+      <DraftOptions
+        environment={environmentControl}
+        workspace
+        project={
+          <ComposerInlineControl
+            accessibilityHint={gt`Opens the project picker`}
+            accessibilityLabel={selectedProjectLabel ?? selectedProject.title}
+            chevronDirection="right"
+            disabled={isComposerInteractionLocked}
+            icon="folder"
+            label={selectedProjectLabel ?? selectedProject.title}
+            onPress={chooseProject}
+          />
+        }
+      >
         <CasualOffer
           disabled={isComposerInteractionLocked}
           incomingShareId={props.incomingShareId}

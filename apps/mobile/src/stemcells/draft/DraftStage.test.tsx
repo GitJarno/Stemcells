@@ -2,16 +2,29 @@ import { act, type CSSProperties, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 
-type Layout = (event: { nativeEvent: { layout: { height: number } } }) => void;
+type Layout = (event: { nativeEvent: { layout: { y: number; height: number } } }) => void;
 type Style = CSSProperties & { transform?: ReadonlyArray<{ translateY?: number }> };
-type Box = { children?: ReactNode; style?: Style | ReadonlyArray<Style>; onLayout?: Layout };
+type Box = {
+  children?: ReactNode;
+  /** A style, a list of them, or an animated style (the mock's useAnimatedStyle hands a plain one). */
+  style?: unknown;
+  onLayout?: Layout;
+  onTouchEnd?: () => void;
+  testID?: string;
+};
 
-// The folded Duo's window: no bar up top (its bar is the rail).
-const FOLDED = { width: 466, height: 678 };
-const WINDOW = { ...FOLDED };
+// An iPhone's window, and the composer's inset at rest as upstream hands it over.
+const IPHONE = { width: 402, height: 874 };
+const WINDOW = { ...IPHONE };
+const COMPOSER = 127;
+const KEYBOARD = 329;
+/** What the composer gives back of its bottom inset once the keyboard is up (the home bar's). */
+const GIVE_BACK = { value: 34 };
+// The headline and options, the chips' top in them and their height, and the project's line.
 const HERO = 200;
-const COMPOSER = 134;
-const KEYBOARD = 290;
+const CHIPS_AT = 105;
+const CHIPS = 36;
+const PROJECT = 40;
 
 // Each view's onLayout, by its element: a test lays the stage out as UIKit would, after a commit.
 const layouts = new Map<Element, Layout>();
@@ -20,12 +33,15 @@ const layouts = new Map<Element, Layout>();
  * the composer rides on the UI thread; `heard` is what React last heard of it.
  */
 const keyboard = { frame: 0, heard: 0 };
+const dismissed = vi.fn();
 
-const flat = (style: Box["style"]): Style =>
+const flat = (style: unknown): Style =>
   Array.isArray(style) ? Object.assign({}, ...style) : ((style as Style | undefined) ?? {});
-const Box = ({ children, style, onLayout }: Box) => (
+const Box = ({ children, style, onLayout, onTouchEnd, testID }: Box) => (
   <div
     data-style={JSON.stringify(flat(style))}
+    data-testid={testID}
+    onClick={onTouchEnd}
     ref={(element) => {
       if (element && onLayout) layouts.set(element, onLayout);
     }}
@@ -48,16 +64,22 @@ vi.mock("react-native-reanimated", () => ({
     sin: (through: number) => through,
   },
   useAnimatedStyle: (style: () => Style) => style(),
+  withDelay: (_delay: number, value: number) => value,
   withTiming: (to: number) => to,
 }));
 vi.mock("react-native-keyboard-controller", () => ({
-  useReanimatedKeyboardAnimation: () => ({ height: { value: -keyboard.frame } }),
+  KeyboardController: { dismiss: () => dismissed() },
+  useReanimatedKeyboardAnimation: () => ({
+    height: { value: -keyboard.frame },
+    progress: { value: keyboard.frame / Math.max(keyboard.heard, keyboard.frame, 1) },
+  }),
   useKeyboardState: <T,>(select: (state: { height: number }) => T) =>
     select({ height: keyboard.heard }),
 }));
 vi.mock("../upstream/draft", () => ({
   NativeScrollEdgeEffectsContext: ({ children }: { children?: ReactNode }) => children,
   ScreenScrollView: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+  useComposerBottomInset: () => GIVE_BACK.value,
 }));
 // The sends flying now, as the composer launches them.
 const sends = {
@@ -80,8 +102,34 @@ vi.mock("../aski/AskiStanding", () => ({
   AskiStanding: (props: { height: number }) => <div data-scene="" data-height={props.height} />,
 }));
 
-const { DraftStage, stageRise } = await import("./DraftStage");
+const { DraftStage } = await import("./DraftStage");
+const { useStageParts } = await import("./stageParts");
+const { SHORE_AIR, TYPING_GAP } = await import("./stageMotion");
 const { ChatInView } = await import("../chat/inView");
+
+/** The headline and options as the screen hands them over, telling the stage their places. */
+function Hero() {
+  const parts = useStageParts();
+  return (
+    <>
+      <Box style={[{ height: CHIPS_AT }, parts?.headline]} testID="headline" />
+      <Box
+        onLayout={(event) =>
+          parts?.placeChips(event.nativeEvent.layout.y, event.nativeEvent.layout.height)
+        }
+        style={parts?.chips}
+        testID="chips"
+      >
+        <Box
+          onLayout={(event) => parts?.placeProject(event.nativeEvent.layout.height)}
+          style={[{ position: "absolute", top: -PROJECT }, parts?.project]}
+          testID="project"
+        />
+        <Box style={{ height: CHIPS }} />
+      </Box>
+    </>
+  );
+}
 
 const styleOf = (element: Element): Style & Record<string, unknown> =>
   JSON.parse((element as HTMLElement).dataset.style ?? "{}");
@@ -124,39 +172,62 @@ function staged() {
             bottomInset={bottomInset}
             onShort={(short) => (told.short = short)}
           >
-            <span data-hero="" />
+            <Hero />
           </DraftStage>
         </ChatInView>,
       ),
     );
-  const hero = () => host.querySelector("[data-hero]")?.parentElement ?? null;
-  let laid = HERO;
-  /** UIKit's layout pass: the hero is its height, an absolute view the screen less its insets. */
-  const layOut = (heroHeight = HERO) =>
+  const part = (name: string) => host.querySelector(`[data-testid="${name}"]`)!;
+  const hero = () => part("headline").parentElement!;
+  /** UIKit's layout pass: each part its measure, an absolute view the screen less its insets. */
+  const layOut = () =>
     act(() => {
-      laid = heroHeight;
       for (const [element, layout] of layouts) {
         if (!element.isConnected) continue;
         const style = styleOf(element);
-        const height =
+        const measured =
           element === hero()
-            ? heroHeight
-            : WINDOW.height - Number(style.top ?? 0) - Number(style.bottom ?? 0);
-        layout({ nativeEvent: { layout: { height } } });
+            ? { y: 0, height: HERO }
+            : element === part("chips")
+              ? { y: CHIPS_AT, height: CHIPS }
+              : element === part("project")
+                ? { y: -PROJECT, height: PROJECT }
+                : {
+                    y: 0,
+                    height: WINDOW.height - Number(style.top ?? 0) - Number(style.bottom ?? 0),
+                  };
+        layout({ nativeEvent: { layout: measured } });
       }
     });
   const scene = () => topOf(host.querySelector("[data-scene]")!, host);
-  const headline = () => topOf(hero()!, host);
-  const optionsFoot = () => headline() + laid;
-  /** Whether the headline and options show, or stand aside for the composer's row. */
-  const standing = () => Number(styleOf(hero()!).opacity ?? 1);
-  /** How much of the stage shows: the scene's frame and the headline in it. */
-  const shown = () => {
-    let frame = host.querySelector("[data-scene]")!;
-    while (styleOf(frame).overflow !== "hidden") frame = frame.parentElement!;
-    return Number(styleOf(frame).opacity ?? 1);
+  /** The scene's frame, which ends at the composer's top. */
+  const frame = () => {
+    let node = host.querySelector("[data-scene]")!;
+    while (styleOf(node).overflow !== "hidden") node = node.parentElement!;
+    return node;
   };
-  return { show, layOut, scene, headline, optionsFoot, standing, shown, told };
+  const composer = () => WINDOW.height - Number(styleOf(frame()).bottom);
+  /** Where the headline stands: on the scene's shore. */
+  const shore = () => topOf(hero(), host);
+  const chipsTop = () => topOf(part("chips"), host);
+  const opacity = (element: Element) => Number(styleOf(element).opacity ?? 1);
+  return {
+    show,
+    layOut,
+    scene,
+    composer,
+    shore,
+    chipsTop,
+    chipsFoot: () => chipsTop() + CHIPS,
+    question: () => opacity(part("headline")),
+    projectLine: () => opacity(part("project")),
+    /** Whether the headline and options show, or stand aside for the composer's row. */
+    standing: () => opacity(hero()),
+    /** How much of the stage shows. */
+    shown: () => opacity(frame()),
+    tap: () => act(() => (frame().parentElement as HTMLElement).click()),
+    told,
+  };
 }
 
 /** The keyboard standing `frame` high, and React having heard `heard`. */
@@ -166,56 +237,73 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   keyboardAt(0);
   sends.now = [];
+  dismissed.mockClear();
 });
 afterEach(() => {
   layouts.clear();
   document.body.replaceChildren();
-  Object.assign(WINDOW, FOLDED);
+  Object.assign(WINDOW, IPHONE);
+  GIVE_BACK.value = 34;
 });
 
-it("rides as one as the keyboard comes and goes: the headline stays on the scene's shore", () => {
+it("hands the stage to the pond as the keyboard comes: the question goes, the chips settle on the composer, the pond holds still", () => {
   const stage = staged();
-  // stageLayout(678): the headline stands 275 pt below the scene's top, over its foot.
-  const shore = 275;
   stage.show(COMPOSER);
   stage.layOut();
-  for (const frame of [0, 90, 180, KEYBOARD, 180, 0]) {
+  const rest = stage.chipsTop();
+  expect(rest).toBe(stage.shore() + CHIPS_AT);
+  expect(stage.question()).toBe(1);
+  expect(stage.projectLine()).toBe(0);
+
+  // Going up, React hears the keyboard's whole height as it starts.
+  for (const frame of [0, 90, 200, KEYBOARD]) {
     keyboardAt(frame, KEYBOARD);
     stage.show(COMPOSER + KEYBOARD);
-    // The frame between a change and UIKit's layout of it, too: nothing moves apart.
-    expect(stage.headline() - stage.scene()).toBe(shore);
-    stage.layOut();
-    expect(stage.headline() - stage.scene()).toBe(shore);
-    expect(stage.optionsFoot()).toBeLessThanOrEqual(WINDOW.height - COMPOSER - frame);
-    expect(stage.standing()).toBe(1);
+    expect(stage.scene()).toBe(0);
+    expect(stage.chipsFoot()).toBeLessThanOrEqual(stage.composer() - TYPING_GAP);
     expect(stage.told.short).toBe(false);
   }
+  expect(stage.chipsFoot()).toBe(stage.composer() - TYPING_GAP);
+  expect(stage.question()).toBe(0);
+  expect(stage.projectLine()).toBe(1);
+  expect(stage.standing()).toBe(1);
+
+  // A tap on the stage puts the keyboard away; at rest a tap there does nothing.
+  stage.tap();
+  expect(dismissed).toHaveBeenCalledTimes(1);
   keyboardAt(0);
   stage.show(COMPOSER);
-  expect(stage.scene()).toBe(0);
+  expect(stage.chipsTop()).toBe(rest);
+  expect(stage.question()).toBe(1);
+  expect(stage.projectLine()).toBe(0);
+  stage.tap();
+  expect(dismissed).toHaveBeenCalledTimes(1);
 });
 
-it("keeps the stage on the open Duo with its keyboard up, where upstream's 380 pt rule hid it", () => {
+it("keeps the stage on the open Duo with its keyboard up, where upstream's 380 pt rule swapped it for the composer's row", () => {
   // The open Duo with its bar and split keyboard: 669 - 75 - 241 = 353 pt, under upstream's 380.
   Object.assign(WINDOW, { width: 951, height: 669 });
+  GIVE_BACK.value = 20;
+  const [bar, keyboardUp] = [75, 241];
   const stage = staged();
-  const [bar, keyboardUp, hero] = [75, 241, 160];
   stage.show(COMPOSER, bar);
-  stage.layOut(hero);
+  stage.layOut();
   keyboardAt(keyboardUp);
   stage.show(COMPOSER + keyboardUp, bar);
-  stage.layOut(hero);
   expect(stage.told.short).toBe(false);
   expect(stage.standing()).toBe(1);
-  expect(stage.headline()).toBeGreaterThanOrEqual(bar);
-  expect(stage.headline() + hero).toBeLessThanOrEqual(WINDOW.height - COMPOSER - keyboardUp);
+  expect(stage.chipsFoot()).toBe(stage.composer() - TYPING_GAP);
+  expect(stage.chipsTop() - PROJECT).toBeGreaterThanOrEqual(bar);
+  // The pond rises just enough that its shore stays clear of the project's line.
+  expect(stage.shore() + SHORE_AIR).toBeLessThanOrEqual(stage.chipsTop() - PROJECT);
 });
 
-it("stands aside for the composer's row only while the keyboard leaves no room, and comes back", () => {
+it("gives its pickers to the composer's row only while even the chips can't stand, and takes them back", () => {
   // A phone on its side: 393 pt tall, a short bar, the keyboard most of the rest.
   Object.assign(WINDOW, { width: 852, height: 393 });
-  const stage = staged();
+  GIVE_BACK.value = 0;
   const [bar, keyboardUp] = [32, 200];
+  const stage = staged();
   stage.show(COMPOSER, bar);
   stage.layOut();
   expect(stage.told.short).toBe(false);
@@ -224,48 +312,13 @@ it("stands aside for the composer's row only while the keyboard leaves no room, 
   expect(stage.told.short).toBe(true);
   expect(stage.standing()).toBe(0);
   expect(stage.scene()).toBe(0);
-  // The row makes the composer taller; the keyboard going still gives the stage back.
+  // The row makes the composer taller; the keyboard going gives the stage back.
   stage.show(COMPOSER + 70 + keyboardUp, bar);
   expect(stage.told.short).toBe(true);
   keyboardAt(0);
   stage.show(COMPOSER + 70, bar);
   expect(stage.told.short).toBe(false);
   expect(stage.standing()).toBe(1);
-});
-
-it("moves the options on the keyboard's own frames, never ahead of it or after it", () => {
-  const stage = staged();
-  const frames = [0, 60, 150, 240, KEYBOARD];
-  stage.show(COMPOSER);
-  stage.layOut();
-  // Where the options stand with the keyboard at each frame and at rest there.
-  const settled = frames.map((frame) => {
-    keyboardAt(frame);
-    stage.show(COMPOSER + frame);
-    return stage.optionsFoot();
-  });
-  expect(settled[0]).toBeGreaterThan(settled.at(-1)!);
-
-  // Going up, React hears the keyboard's whole height as it starts.
-  for (const [index, frame] of frames.entries()) {
-    keyboardAt(frame, KEYBOARD);
-    stage.show(COMPOSER + KEYBOARD);
-    expect(stage.optionsFoot()).toBe(settled[index]);
-  }
-  // Going down, React hears it only once it is gone.
-  for (const [index, frame] of [...frames.entries()].reverse()) {
-    keyboardAt(frame, KEYBOARD);
-    stage.show(COMPOSER + KEYBOARD);
-    expect(stage.optionsFoot()).toBe(settled[index]);
-  }
-});
-
-it("rises only as far as the room asks, and never past the headline's own height", () => {
-  const stage = { headline: 275, hero: HERO, whole: WINDOW.height };
-  expect(stageRise({ ...stage, inset: COMPOSER })).toBe(0);
-  expect(stageRise({ ...stage, inset: COMPOSER + KEYBOARD })).toBe(237);
-  expect(stageRise({ ...stage, inset: WINDOW.height })).toBe(275);
-  expect(stageRise({ ...stage, whole: 0, inset: COMPOSER + KEYBOARD })).toBe(0);
 });
 
 it("goes as its chat's send leaves the composer, and comes back for a send that went nowhere", () => {
