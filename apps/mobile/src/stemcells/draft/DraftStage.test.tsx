@@ -6,9 +6,9 @@ type Layout = (event: { nativeEvent: { layout: { height: number } } }) => void;
 type Style = CSSProperties & { transform?: ReadonlyArray<{ translateY?: number }> };
 type Box = { children?: ReactNode; style?: Style | ReadonlyArray<Style>; onLayout?: Layout };
 
-// The folded Duo's window: no bar up top (its bar is the rail), so upstream's too-short rule stays
-// off with the keyboard up.
-const WINDOW = { width: 466, height: 678 };
+// The folded Duo's window: no bar up top (its bar is the rail).
+const FOLDED = { width: 466, height: 678 };
+const WINDOW = { ...FOLDED };
 const HERO = 200;
 const COMPOSER = 134;
 const KEYBOARD = 290;
@@ -80,11 +80,18 @@ vi.mock("../aski/AskiStanding", () => ({
   AskiStanding: (props: { height: number }) => <div data-scene="" data-height={props.height} />,
 }));
 
-const { DraftStage, heroRise } = await import("./DraftStage");
+const { DraftStage, stageRise } = await import("./DraftStage");
 const { ChatInView } = await import("../chat/inView");
 
 const styleOf = (element: Element): Style & Record<string, unknown> =>
   JSON.parse((element as HTMLElement).dataset.style ?? "{}");
+
+/** A view's height in flow: its own, else what it holds. */
+const heightOf = (element: Element): number => {
+  const own = (element as HTMLElement).dataset.height ?? styleOf(element).height;
+  if (own !== undefined) return Number(own);
+  return element.firstElementChild ? heightOf(element.firstElementChild) : 0;
+};
 
 /** Where an element's top stands on the screen: views in flow stack, absolute ones sit at their top, a translation moves what it holds. */
 function topOf(element: Element, host: Element): number {
@@ -94,8 +101,7 @@ function topOf(element: Element, host: Element): number {
     if (style.position === "absolute") y += Number(style.top ?? 0);
     else {
       for (let before = node.previousElementSibling; before; before = before.previousElementSibling)
-        if (styleOf(before).position !== "absolute")
-          y += Number((before as HTMLElement).dataset.height ?? styleOf(before).height ?? 0);
+        if (styleOf(before).position !== "absolute") y += heightOf(before);
       y += Number(style.marginTop ?? 0);
     }
     y += Number(style.transform?.[0]?.translateY ?? 0);
@@ -107,39 +113,50 @@ function staged() {
   const host = document.createElement("div");
   document.body.append(host);
   const root = createRoot(host);
-  const show = (bottomInset: number, short = false) =>
+  /** What the stage last told the screen: whether upstream's composer row shows. */
+  const told = { short: false };
+  const show = (bottomInset: number, headerInset = 0) =>
     act(() =>
       root.render(
         <ChatInView value={{ environmentId: "env-1", threadId: "chat-new" }}>
-          <DraftStage bottomInset={bottomInset} short={short}>
+          <DraftStage
+            headerInset={headerInset}
+            bottomInset={bottomInset}
+            onShort={(short) => (told.short = short)}
+          >
             <span data-hero="" />
           </DraftStage>
         </ChatInView>,
       ),
     );
   const hero = () => host.querySelector("[data-hero]")?.parentElement ?? null;
+  let laid = HERO;
   /** UIKit's layout pass: the hero is its height, an absolute view the screen less its insets. */
-  const layOut = () =>
+  const layOut = (heroHeight = HERO) =>
     act(() => {
+      laid = heroHeight;
       for (const [element, layout] of layouts) {
         if (!element.isConnected) continue;
         const style = styleOf(element);
         const height =
           element === hero()
-            ? HERO
+            ? heroHeight
             : WINDOW.height - Number(style.top ?? 0) - Number(style.bottom ?? 0);
         layout({ nativeEvent: { layout: { height } } });
       }
     });
   const scene = () => topOf(host.querySelector("[data-scene]")!, host);
-  const optionsFoot = () => {
-    const box = hero();
-    return box === null ? null : topOf(box, host) + HERO;
-  };
+  const headline = () => topOf(hero()!, host);
+  const optionsFoot = () => headline() + laid;
+  /** Whether the headline and options show, or stand aside for the composer's row. */
+  const standing = () => Number(styleOf(hero()!).opacity ?? 1);
   /** How much of the stage shows: the scene's frame and the headline in it. */
-  const shown = () =>
-    Number(styleOf(host.querySelector("[data-scene]")!.parentElement!.parentElement!).opacity ?? 1);
-  return { show, layOut, scene, optionsFoot, shown };
+  const shown = () => {
+    let frame = host.querySelector("[data-scene]")!;
+    while (styleOf(frame).overflow !== "hidden") frame = frame.parentElement!;
+    return Number(styleOf(frame).opacity ?? 1);
+  };
+  return { show, layOut, scene, headline, optionsFoot, standing, shown, told };
 }
 
 /** The keyboard standing `frame` high, and React having heard `heard`. */
@@ -153,29 +170,67 @@ beforeEach(() => {
 afterEach(() => {
   layouts.clear();
   document.body.replaceChildren();
+  Object.assign(WINDOW, FOLDED);
 });
 
-it("holds the scene where it stands as the keyboard comes and goes, the options riding over it", () => {
+it("rides as one as the keyboard comes and goes: the headline stays on the scene's shore", () => {
   const stage = staged();
-  const steps = [
-    { composer: COMPOSER, keyboard: 0, short: false },
-    { composer: COMPOSER, keyboard: KEYBOARD, short: false },
-    { composer: COMPOSER + 60, keyboard: KEYBOARD, short: true },
-    { composer: COMPOSER, keyboard: 0, short: false },
-  ];
+  // stageLayout(678): the headline stands 275 pt below the scene's top, over its foot.
+  const shore = 275;
   stage.show(COMPOSER);
   stage.layOut();
-  for (const step of steps) {
-    keyboardAt(step.keyboard);
-    stage.show(step.composer + step.keyboard, step.short);
-    // The frame between a change and UIKit's layout of it, too: the scene never leaves.
-    expect(stage.scene()).toBe(0);
+  for (const frame of [0, 90, 180, KEYBOARD, 180, 0]) {
+    keyboardAt(frame, KEYBOARD);
+    stage.show(COMPOSER + KEYBOARD);
+    // The frame between a change and UIKit's layout of it, too: nothing moves apart.
+    expect(stage.headline() - stage.scene()).toBe(shore);
     stage.layOut();
-    expect(stage.scene()).toBe(0);
-    const foot = stage.optionsFoot();
-    if (foot !== null)
-      expect(foot).toBeLessThanOrEqual(WINDOW.height - step.composer - step.keyboard);
+    expect(stage.headline() - stage.scene()).toBe(shore);
+    expect(stage.optionsFoot()).toBeLessThanOrEqual(WINDOW.height - COMPOSER - frame);
+    expect(stage.standing()).toBe(1);
+    expect(stage.told.short).toBe(false);
   }
+  keyboardAt(0);
+  stage.show(COMPOSER);
+  expect(stage.scene()).toBe(0);
+});
+
+it("keeps the stage on the open Duo with its keyboard up, where upstream's 380 pt rule hid it", () => {
+  // The open Duo with its bar and split keyboard: 669 - 75 - 241 = 353 pt, under upstream's 380.
+  Object.assign(WINDOW, { width: 951, height: 669 });
+  const stage = staged();
+  const [bar, keyboardUp, hero] = [75, 241, 160];
+  stage.show(COMPOSER, bar);
+  stage.layOut(hero);
+  keyboardAt(keyboardUp);
+  stage.show(COMPOSER + keyboardUp, bar);
+  stage.layOut(hero);
+  expect(stage.told.short).toBe(false);
+  expect(stage.standing()).toBe(1);
+  expect(stage.headline()).toBeGreaterThanOrEqual(bar);
+  expect(stage.headline() + hero).toBeLessThanOrEqual(WINDOW.height - COMPOSER - keyboardUp);
+});
+
+it("stands aside for the composer's row only while the keyboard leaves no room, and comes back", () => {
+  // A phone on its side: 393 pt tall, a short bar, the keyboard most of the rest.
+  Object.assign(WINDOW, { width: 852, height: 393 });
+  const stage = staged();
+  const [bar, keyboardUp] = [32, 200];
+  stage.show(COMPOSER, bar);
+  stage.layOut();
+  expect(stage.told.short).toBe(false);
+  keyboardAt(keyboardUp);
+  stage.show(COMPOSER + keyboardUp, bar);
+  expect(stage.told.short).toBe(true);
+  expect(stage.standing()).toBe(0);
+  expect(stage.scene()).toBe(0);
+  // The row makes the composer taller; the keyboard going still gives the stage back.
+  stage.show(COMPOSER + 70 + keyboardUp, bar);
+  expect(stage.told.short).toBe(true);
+  keyboardAt(0);
+  stage.show(COMPOSER + 70, bar);
+  expect(stage.told.short).toBe(false);
+  expect(stage.standing()).toBe(1);
 });
 
 it("moves the options on the keyboard's own frames, never ahead of it or after it", () => {
@@ -205,12 +260,12 @@ it("moves the options on the keyboard's own frames, never ahead of it or after i
   }
 });
 
-it("rises only as far as the room asks, and never past the scene's top", () => {
+it("rises only as far as the room asks, and never past the headline's own height", () => {
   const stage = { headline: 275, hero: HERO, whole: WINDOW.height };
-  expect(heroRise({ ...stage, inset: COMPOSER })).toBe(0);
-  expect(heroRise({ ...stage, inset: COMPOSER + KEYBOARD })).toBe(237);
-  expect(heroRise({ ...stage, inset: WINDOW.height })).toBe(275);
-  expect(heroRise({ ...stage, whole: 0, inset: COMPOSER + KEYBOARD })).toBe(0);
+  expect(stageRise({ ...stage, inset: COMPOSER })).toBe(0);
+  expect(stageRise({ ...stage, inset: COMPOSER + KEYBOARD })).toBe(237);
+  expect(stageRise({ ...stage, inset: WINDOW.height })).toBe(275);
+  expect(stageRise({ ...stage, whole: 0, inset: COMPOSER + KEYBOARD })).toBe(0);
 });
 
 it("goes as its chat's send leaves the composer, and comes back for a send that went nowhere", () => {

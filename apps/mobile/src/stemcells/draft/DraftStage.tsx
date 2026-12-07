@@ -1,9 +1,9 @@
-// A new chat's stage: the scene from the screen's top edge and the headline on its lower shore
-// (`ascii/stage.ts`, the Mac's rule too). The scene holds its place, its foot covered; while the
-// keyboard leaves too little room, the headline and options rise over it on the frames the
-// composer rides. On a screen too short for the headline the scene stays alone.
+// A new chat's stage: the scene from the screen's top edge, the headline on its lower shore
+// (`ascii/stage.ts`, the Mac's rule too). The keyboard moves the stage, never its layout: all of
+// it rises as one on the composer's frames. Only where the headline and options can't stand
+// between the bar and the composer do they step aside for upstream's composer row.
 
-import { type ReactNode, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { useWindowDimensions, View } from "react-native";
 import { useKeyboardState, useReanimatedKeyboardAnimation } from "react-native-keyboard-controller";
 import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
@@ -20,10 +20,10 @@ const FOOT = 16;
 const NO_EDGES = { top: "hidden", bottom: "hidden", left: "hidden", right: "hidden" } as const;
 
 /**
- * How far the headline and options rise so their foot stays `FOOT` above a room `inset` short of
- * the screen's `whole` height, never past the scene's top. Nothing measured yet, nothing rises.
+ * How far the stage rises so the options' foot stays `FOOT` above a room `inset` short of the
+ * screen's `whole` height, never past the headline's own height. Nothing measured yet, no rise.
  */
-export function heroRise(stage: {
+export function stageRise(stage: {
   readonly headline: number;
   readonly hero: number;
   readonly whole: number;
@@ -35,11 +35,29 @@ export function heroRise(stage: {
   return Math.min(stage.headline, Math.max(0, stage.headline + stage.hero + FOOT - room));
 }
 
+/**
+ * Whether the headline and options stand between the bar (`top`) and a composer `inset` above
+ * the screen's foot. Only with the keyboard up: at rest the stage always stands, so the composer
+ * row the short screen adds never keeps itself there.
+ */
+export function stageFits(stage: {
+  readonly hero: number;
+  readonly whole: number;
+  readonly top: number;
+  readonly inset: number;
+  readonly keyboard: number;
+}): boolean {
+  if (stage.keyboard === 0 || stage.whole === 0 || stage.hero === 0) return true;
+  return stage.hero + FOOT <= stage.whole - stage.top - stage.inset;
+}
+
 export function DraftStage(props: {
+  /** What the bar takes from the screen's top. */
+  readonly headerInset: number;
   /** What the composer and keyboard take from the screen's foot. */
   readonly bottomInset: number;
-  /** Too short for the headline: upstream's rule, which also moves its controls to the composer. */
-  readonly short: boolean;
+  /** Hears when the headline and options can't stand, for upstream's composer row to show. */
+  readonly onShort: (short: boolean) => void;
   readonly children: ReactNode;
 }) {
   const layout = stageLayout(useWindowDimensions().height);
@@ -60,22 +78,40 @@ export function DraftStage(props: {
   // keyboard's part of the inset comes from the frames the composer rides (`KeyboardStickyView`).
   const heard = useKeyboardState((state) => state.height);
   const resting = props.bottomInset - heard;
+  const short = !stageFits({
+    hero,
+    whole,
+    top: props.headerInset,
+    inset: props.bottomInset,
+    keyboard: heard,
+  });
+  const { onShort } = props;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Upstream's composer draws its row from the screen's state; the fit is measured here, and told before paint so the row and the stage change in one frame.
+  useLayoutEffect(() => {
+    onShort(short);
+  }, [onShort, short]);
   const { height: keyboard } = useReanimatedKeyboardAnimation();
   const foot = useAnimatedStyle(() => ({ bottom: resting - keyboard.value }), [resting]);
-  const lift = useAnimatedStyle(
+  const rise = useAnimatedStyle(
     () => ({
       transform: [
         {
-          translateY: -heroRise({
-            headline: layout.headline,
-            hero,
-            whole,
-            inset: resting - keyboard.value,
-          }),
+          translateY: short
+            ? 0
+            : -stageRise({
+                headline: layout.headline,
+                hero,
+                whole,
+                inset: resting - keyboard.value,
+              }),
         },
       ],
     }),
-    [layout.headline, hero, whole, resting],
+    [layout.headline, hero, whole, resting, short],
+  );
+  const standing = useAnimatedStyle(
+    () => ({ opacity: withTiming(short ? 0 : 1, short ? LEAVE : ENTER) }),
+    [short],
   );
 
   return (
@@ -103,16 +139,24 @@ export function DraftStage(props: {
             style={{ flex: 1 }}
             testID="new-task-hero-scroll"
           >
-            <AskiStanding height={layout.scene} />
-            {props.short ? null : (
-              <Animated.View
-                className="items-center"
-                onLayout={(event) => setHero(event.nativeEvent.layout.height)}
-                style={[{ marginTop: layout.headline - layout.scene, paddingBottom: FOOT }, lift]}
-              >
-                {props.children}
-              </Animated.View>
-            )}
+            <Animated.View style={rise}>
+              <AskiStanding height={layout.scene} />
+            </Animated.View>
+            {/* Kept while it steps aside, so its height is known when the keyboard comes again. */}
+            <Animated.View
+              accessibilityElementsHidden={short}
+              className="items-center"
+              importantForAccessibility={short ? "no-hide-descendants" : "auto"}
+              onLayout={(event) => setHero(event.nativeEvent.layout.height)}
+              pointerEvents={short ? "none" : "auto"}
+              style={[
+                { marginTop: layout.headline - layout.scene, paddingBottom: FOOT },
+                rise,
+                standing,
+              ]}
+            >
+              {props.children}
+            </Animated.View>
           </ScreenScrollView>
         </Animated.View>
       </View>

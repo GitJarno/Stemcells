@@ -109,9 +109,6 @@ import { mobilePreferencesAtom } from "../../state/preferences";
 
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 
-// Below this (keyboard up on iPad, phone landscape) the hero cannot fit above the composer,
-// so the project and environment pickers move into the composer controls instead.
-const SHORT_DRAFT_VIEWPORT_HEIGHT = 380;
 const HEADING_PROJECT_SLOT = "\uE000";
 
 function NewTaskWorkspaceIcon(props: {
@@ -287,6 +284,7 @@ export function NewTaskDraftScreen(props: {
   const promptInputRef = useRef<ComposerEditorHandle>(null);
   const loadedBranchesProjectKeyRef = useRef<string | null>(null);
   const [isReturningToProjectPicker, setIsReturningToProjectPicker] = useState(false);
+  const [stageShort, setStageShort] = useState(false);
   const incomingShare = props.incomingShareId ? getShare(props.incomingShareId) : null;
   const requestedInitialProjectAvailable = Boolean(
     props.initialProjectRef?.environmentId &&
@@ -857,8 +855,8 @@ export function NewTaskDraftScreen(props: {
       {shareUnavailableNotice}
     </View>
   );
-  const heroViewport = (_headerInset: number, bottomInset: number, viewportHeight: number) => (
-    <DraftStage bottomInset={bottomInset} short={viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT}>
+  const heroViewport = (headerInset: number, bottomInset: number) => (
+    <DraftStage headerInset={headerInset} bottomInset={bottomInset} onShort={setStageShort}>
       {hero}
     </DraftStage>
   );
@@ -979,7 +977,7 @@ export function NewTaskDraftScreen(props: {
     </View>
   );
 
-  const draftControls = (viewportHeight: number) => (
+  const draftControls = () => (
     <View className="pb-1">
       {projectClone && projectClone.phase !== "done" && selectedProject ? (
         <View className="px-1 pb-2">
@@ -1005,10 +1003,8 @@ export function NewTaskDraftScreen(props: {
           />
         </View>
       ) : null}
-      {viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT ? contextControls : null}
-      {flow.canChooseWorkspace && viewportHeight < SHORT_DRAFT_VIEWPORT_HEIGHT
-        ? workspaceControls
-        : null}
+      {stageShort ? contextControls : null}
+      {flow.canChooseWorkspace && stageShort ? workspaceControls : null}
     </View>
   );
 
