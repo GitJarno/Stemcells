@@ -9,7 +9,7 @@ import { ActivityIndicator, Pressable, View } from "react-native";
 import { readsNextPage } from "../line/line";
 import { AppText } from "../upstream/cells";
 import { SearchEnd, useSearchWords } from "./SearchEnd";
-import { HomeStageContext } from "./state";
+import { HomeStageContext, StagePageContext } from "./state";
 
 /** A screen ahead of the end, so the next page is mostly in before the person gets there. */
 const SCREENS_AHEAD = 1;
@@ -26,8 +26,11 @@ export function useSettledPages(input: {
   readonly showMore: () => void;
 }) {
   const words = useSearchWords();
-  if (use(HomeStageContext) === null)
+  const stage = use(HomeStageContext);
+  const page = use(StagePageContext);
+  if (stage === null)
     return words === "" ? {} : { ListFooterComponent: <SearchEnd words={words} /> };
+  const active = page === null ? true : page.active;
   const { hidden, shelf } = input;
   return {
     ListFooterComponent:
@@ -37,7 +40,9 @@ export function useSettledPages(input: {
         <TryAgain onPress={shelf.retry} />
       ) : null,
     onEndReached: () => {
-      if (readsNextPage({ hidden, loading: shelf.loading, failed: shelf.failed })) input.showMore();
+      if (active && readsNextPage({ hidden, loading: shelf.loading, failed: shelf.failed })) {
+        input.showMore();
+      }
     },
     onEndReachedThreshold: SCREENS_AHEAD,
   };

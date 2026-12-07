@@ -96,3 +96,32 @@ it("still lists a chat a tag filter hides", () => {
     registry.dispose();
   }
 });
+
+it("avoids mounting per-thread quiet atoms while holding references through streaming and opens", () => {
+  const { registry, set, list } = harness(null);
+  let perThreadCalls = 0;
+  const wrapped = quietShellsOf({
+    threadShellsAtom: list,
+    quietThreadShellAtom: () => {
+      perThreadCalls += 1;
+      throw new Error("should not subscribe to per-thread atoms");
+    },
+  });
+  set({ ...running, itemCount: 0, visibleItemCount: 0 }, 1);
+  const dispose = registry.mount(wrapped);
+  try {
+    const first = registry.get(wrapped);
+    expect(perThreadCalls).toBe(0);
+    // Crossing from 0 to 1 items must publish (the run started producing output).
+    set({ ...running, itemCount: 1, visibleItemCount: 1 }, 2);
+    const started = registry.get(wrapped);
+    expect(started).not.toBe(first);
+    // Further streaming increments keep the quiet reference.
+    set({ ...running, itemCount: 8, visibleItemCount: 6 }, 3);
+    expect(registry.get(wrapped)).toBe(started);
+    expect(perThreadCalls).toBe(0);
+  } finally {
+    dispose();
+    registry.dispose();
+  }
+});
