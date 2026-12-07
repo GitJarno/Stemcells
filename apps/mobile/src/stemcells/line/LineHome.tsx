@@ -3,7 +3,7 @@
 // is answered in its Cell's chat (`ChatAsk.tsx`), and Input's loop opens the next
 // (`inbox/useInbox.ts`); the app icon counts every ask, whatever the picks show.
 
-import { useEffect, useSyncExternalStore, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useSyncExternalStore, useState, type ReactNode } from "react";
 import { useWindowDimensions, View } from "react-native";
 
 import { takeAskedStage, useAskedStage } from "../aski/turn";
@@ -89,7 +89,10 @@ export function LineHome(props: {
   ) => ReactNode;
 }) {
   const { answered } = useSyncExternalStore(answering.subscribe, answering.read);
-  const line = lineOf(props.cells, props.readings, props.now, answered, byRecord(props.now));
+  const line = useMemo(
+    () => lineOf(props.cells, props.readings, props.now, answered, byRecord(props.now)),
+    [props.cells, props.readings, props.now, answered],
+  );
   const states = useSteadyStates(line.states);
   const onPhone = countsOf(line, props.inView);
   const counts = useLineMotion(

@@ -5,25 +5,16 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import {
+  Animated as RNAnimated,
   AppState,
+  Easing as RNEasing,
   StyleSheet,
   useWindowDimensions,
   View,
   type ViewInstance,
   type ViewStyle,
 } from "react-native";
-import Animated, {
-  cancelAnimation,
-  Easing,
-  FadeOut,
-  useAnimatedStyle,
-  useReducedMotion,
-  useSharedValue,
-  withDelay,
-  withRepeat,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { FadeOut, useReducedMotion } from "react-native-reanimated";
 import Svg, { Defs, LinearGradient, Rect, Stop } from "react-native-svg";
 
 import { GLOW } from "../tokens";
@@ -43,7 +34,7 @@ import {
   washEnds,
 } from "./kit";
 
-const BEAT_EASING = Easing.bezier(...BEAT_POINTS);
+const BEAT_EASING = RNEasing.bezier(...BEAT_POINTS);
 /**
  * A flying row's field, as the Mac's (`apps/web/src/stemcells/rail/cells.css`, `[data-cells-light]`):
  * the row's own shape, evenly in the provider's tone. Where it lies keeps lit rows apart.
@@ -126,7 +117,9 @@ function Crossing(props: {
   const screen = useWindowDimensions().width;
   const reduced = useReducedMotion();
   const awake = useAwake();
-  const x = useSharedValue(0);
+  // Use RN's native-driver Animated rather than Reanimated `withRepeat`: with Reanimated commit
+  // pausing disabled on iOS, continuous Reanimated frames starve React's JS commits beside heavy chats.
+  const [x] = useState(() => new RNAnimated.Value(0));
   const band = bandWidth(props.size);
   const path = props.row
     ? rowCrossing(props.size.width, band)
@@ -139,22 +132,26 @@ function Crossing(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Run the band on the wall clock's beat while the light can be seen; hold it off otherwise.
   useEffect(() => {
     if (from === null || to === null) return;
-    x.set(from);
+    x.setValue(from);
     if (!runs) return;
     const period = GLOW.pass + GLOW.rest;
-    const pass = withTiming(to, { duration: GLOW.pass, easing: BEAT_EASING });
-    const back = withDelay(GLOW.rest, withTiming(from, { duration: 0 }));
-    x.set(
-      withDelay(
-        (period - (Date.now() % period)) % period,
-        withRepeat(withSequence(pass, back), -1),
-      ),
-    );
-    return () => cancelAnimation(x);
+    const pass = RNAnimated.timing(x, {
+      toValue: to,
+      duration: GLOW.pass,
+      easing: BEAT_EASING,
+      useNativeDriver: true,
+    });
+    const back = RNAnimated.sequence([
+      RNAnimated.delay(GLOW.rest),
+      RNAnimated.timing(x, { toValue: from, duration: 0, useNativeDriver: true }),
+    ]);
+    const animation = RNAnimated.sequence([
+      RNAnimated.delay((period - (Date.now() % period)) % period),
+      RNAnimated.loop(RNAnimated.sequence([pass, back])),
+    ]);
+    animation.start();
+    return () => animation.stop();
   }, [runs, from, to, x]);
-  const moving = useAnimatedStyle(() => ({
-    transform: [{ translateX: x.get() }, { skewX: `${-BAND_LEAN}rad` }],
-  }));
   return (
     <Animated.View pointerEvents="none" style={StyleSheet.absoluteFill} exiting={BAND_ENDS}>
       <View
@@ -166,11 +163,15 @@ function Crossing(props: {
           })
         }
       />
-      <Animated.View
-        style={[
-          { position: "absolute", top: 0, left: 0, width: band, height: props.size.height },
-          moving,
-        ]}
+      <RNAnimated.View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          width: band,
+          height: props.size.height,
+          transform: [{ translateX: x }, { skewX: `${-BAND_LEAN}rad` }],
+        }}
       >
         <Band
           id={props.id}
@@ -183,7 +184,7 @@ function Crossing(props: {
           width={band}
           height={props.size.height}
         />
-      </Animated.View>
+      </RNAnimated.View>
     </Animated.View>
   );
 }

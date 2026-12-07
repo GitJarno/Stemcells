@@ -34,8 +34,24 @@ function signatureIn(shells: ReadonlyArray<EnvironmentThreadShell>, chat: ChatRe
   const self = shells.find(
     (shell) => shell.id === chat.threadId && shell.environmentId === chat.environmentId,
   );
-  const signature =
-    self === undefined ? "" : signatureOf(namesFor(mentionOf(self), shells.map(mentionOf)));
+  let signature = "";
+  if (self !== undefined) {
+    const selfMention = mentionOf(self);
+    const peers: MentionChat[] = [];
+    for (const shell of shells) {
+      if (shell.environmentId !== self.environmentId || shell.id === self.id) continue;
+      if (!selfMention.aski && shell.projectId !== self.projectId) continue;
+      if (
+        shell.lineage.relationshipToParent === "subagent" ||
+        shell.archivedAt !== null ||
+        shell.deletedAt !== null ||
+        aski.has(shell.id)
+      )
+        continue;
+      peers.push(mentionOf(shell));
+    }
+    signature = signatureOf(namesFor(selfMention, peers));
+  }
   cache.set(key, signature);
   return signature;
 }

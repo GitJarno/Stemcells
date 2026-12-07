@@ -10,18 +10,28 @@ import { mapProse } from "./prose.ts";
 export const NAMES: readonly string[] = data.names;
 
 const MASK = (1n << 64n) - 1n;
+const ENCODER = new TextEncoder();
+const NAME_CACHE_MAX = 4_096;
+const nameCache = new Map<string, string>();
 
 /** FNV-1a over the words' UTF-8, in 64 bits. */
 export function fnv1a(words: string): bigint {
   let hash = 0xcbf29ce484222325n;
-  for (const byte of new TextEncoder().encode(words))
-    hash = ((hash ^ BigInt(byte)) * 0x100000001b3n) & MASK;
+  for (const byte of ENCODER.encode(words)) hash = ((hash ^ BigInt(byte)) * 0x100000001b3n) & MASK;
   return hash;
 }
 
 /** The name of the Cell whose chat has this thread id. */
 export function cellNameOf(threadId: string): string {
-  return NAMES[Number(fnv1a(threadId) % BigInt(NAMES.length))]!;
+  const cached = nameCache.get(threadId);
+  if (cached !== undefined) return cached;
+  const name = NAMES[Number(fnv1a(threadId) % BigInt(NAMES.length))]!;
+  if (nameCache.size >= NAME_CACHE_MAX) {
+    const oldest = nameCache.keys().next().value;
+    if (oldest !== undefined) nameCache.delete(oldest);
+  }
+  nameCache.set(threadId, name);
+  return name;
 }
 
 /** A chat as the names read it. */
