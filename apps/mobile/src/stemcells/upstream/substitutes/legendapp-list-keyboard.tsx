@@ -358,17 +358,16 @@ function ChatList<ItemT>({
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- A chat left pins nothing when it is opened again: it shows its end.
   useEffect(() => () => unpin(dataKey), [dataKey]);
   const ownRenderItem = props.renderItem;
-  const wrappedRenderItem = useCallback(
-    (info: Parameters<NonNullable<typeof ownRenderItem>>[0]) => {
-      const rendered = ownRenderItem?.(info);
-      if (rendered == null || data === undefined || !needsTurnGap(data, info.index, ownType)) {
-        return rendered;
-      }
-      return <View style={{ paddingTop: PIN_TURN_GAP }}>{rendered}</View>;
-    },
-    [ownRenderItem, data, ownType],
-  );
-  const renderItem = ownRenderItem === undefined ? undefined : wrappedRenderItem;
+  const renderItem =
+    ownRenderItem === undefined
+      ? undefined
+      : (info: Parameters<NonNullable<typeof ownRenderItem>>[0]) => {
+          const rendered = ownRenderItem(info);
+          if (rendered == null || data === undefined || !needsTurnGap(data, info.index, ownType)) {
+            return rendered;
+          }
+          return <View style={{ paddingTop: PIN_TURN_GAP }}>{rendered}</View>;
+        };
   return (
     <PackageList
       {...props}

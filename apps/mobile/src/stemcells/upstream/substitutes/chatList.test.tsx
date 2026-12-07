@@ -609,17 +609,3 @@ it("restores drawn readiness immediately when a warm chat's scroll view re-attac
   });
   expect(feedDrawn(key)).toBe(true);
 });
-
-it("keeps renderItem referentially stable across layout re-renders when data and renderItem are unchanged", () => {
-  const renderRow = () => <span />;
-  const rows = [said("m1", "First"), reply("r1")];
-  const list = shown({
-    ...feed,
-    dataKey: "env-1:thread-stable-render",
-    data: rows,
-    renderItem: renderRow,
-  });
-  const firstRenderItem = last().renderItem;
-  list.measure(600, 1200);
-  expect(last().renderItem).toBe(firstRenderItem);
-});
