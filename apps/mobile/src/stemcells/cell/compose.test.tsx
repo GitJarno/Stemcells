@@ -39,3 +39,17 @@ it("draws each Cell once its look is composed, one rendered just before it finis
   act(() => root.unmount());
   vi.useRealTimers();
 });
+
+it("treats a null key as ready immediately without running compose", async () => {
+  const compose = vi.fn();
+  const seen = new Map<string, boolean>();
+  function Empty() {
+    seen.set("empty", useComposed(null, compose));
+    return null;
+  }
+  const root = createRoot(document.createElement("div"));
+  await act(async () => root.render(<Empty />));
+  expect(seen.get("empty")).toBe(true);
+  expect(compose).not.toHaveBeenCalled();
+  act(() => root.unmount());
+});

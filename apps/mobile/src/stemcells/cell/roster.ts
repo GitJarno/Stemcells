@@ -42,7 +42,8 @@ function dealt(crew: string, day: string): ReadonlyMap<string, Look> {
   const names = crew === "" ? [] : crew.split(",");
   const present = new Set(names);
   const kept = last.seats.filter((name) => present.has(name));
-  const seats = [...kept, ...names.filter((name) => !kept.includes(name))];
+  const keptSet = new Set(kept);
+  const seats = [...kept, ...names.filter((name) => !keptSet.has(name))];
   last = { key, seats, looks: looksOf(seats, day, last.looks) };
   return last.looks;
 }

@@ -1,14 +1,14 @@
 // Where the opening stands (`Opening.tsx` draws it): the word stands at the middle while the
-// first screen is still being made, then the app blooms out of it as it flies into the header's
-// wordmark (or fades in place with none shown; under Reduce Motion all of it fades), and is gone.
+// first screen is still being made, then dives down a center pipe as the ground parts and the
+// header's wordmark rises out of its own pipe in place (under Reduce Motion all of it fades).
 // What the first screen waits for holds it, by name, so a lab can read what it waited on.
 import { useSyncExternalStore } from "react";
 
 export type OpeningPhase = "standing" | "flying" | "fading" | "gone";
 
-/** A wordmark the word can land on: where it stands in the window, or null while it isn't shown. */
+/** A wordmark the opening's header rise can land in, while mounted. */
 export interface Landing {
-  readonly measure: () => Promise<Rect | null>;
+  readonly measure?: () => Promise<Rect | null>;
 }
 
 export interface Rect {
@@ -55,7 +55,7 @@ export function createOpening() {
     /**
      * Something the first screen still waits for, by `name`; with `within`, for at most that long
      * from the first frame. The returned release is safe to call twice; a hold taken once the word
-     * has flown holds nothing.
+     * has left holds nothing.
      */
     hold: (name: string, within?: number) => {
       if (phase !== "standing") return () => {};
@@ -86,12 +86,12 @@ export function createOpening() {
         landings.delete(landing);
       };
     },
-    /** A wordmark is mounted for the word to land on. */
+    /** A wordmark is mounted in the header. */
     landed: () => landings.size > 0,
-    /** Where the word lands: the first wordmark in the window, or null with none shown. */
+    /** Where the first visible wordmark stands in the window, or null with none shown. */
     async target(window: { readonly width: number; readonly height: number }) {
       for (const landing of landings) {
-        const rect = await landing.measure();
+        const rect = (await landing.measure?.()) ?? null;
         if (rect === null || rect.width <= 0 || rect.height <= 0) continue;
         if (rect.x + rect.width <= 0 || rect.y + rect.height <= 0) continue;
         if (rect.x >= window.width || rect.y >= window.height) continue;
@@ -125,8 +125,7 @@ export function useOpeningPhase(): OpeningPhase {
   return useSyncExternalStore(opening.subscribe, opening.phase);
 }
 
-/** Whether the header's wordmark shows: not while the opening's word stands for it or flies to it. */
+/** Whether the header's wordmark is visible: hidden only while the opening stands over the screen. */
 export function useWordmarkShown(): boolean {
-  const phase = useOpeningPhase();
-  return phase === "fading" || phase === "gone";
+  return useOpeningPhase() !== "standing";
 }

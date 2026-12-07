@@ -8,6 +8,7 @@ import { View } from "react-native";
 import { useReducedMotion } from "react-native-reanimated";
 import Svg, { Path } from "react-native-svg";
 
+import { useOpeningPhase } from "../opening/state";
 import { now, onBeat } from "./clock";
 import { type Drawing, drawingOfSprite } from "./figure";
 import { type Notch, Notched } from "./notch";
@@ -105,7 +106,9 @@ export function CellModelFigure(props: {
   const act = actOf(props.mood, props.activity);
   const body = bodyOf(props.provider);
   const look = (props.look ?? []).join("+");
-  const still = useReducedMotion() || props.held === true;
+  const reduced = useReducedMotion();
+  const openingStanding = useOpeningPhase() === "standing";
+  const still = reduced || props.held === true || openingStanding;
   /** The body playing, kept while it is the same Cell, and the act it was last given. */
   const playing = useRef<{
     readonly of: string;

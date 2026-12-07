@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import {
   type EnvironmentThreadShell,
   resolveThreadListV2Status,
-  useEnvironmentProviders,
+  useEnvironmentProvidersSelected,
   useThemeAppearance,
 } from "../upstream/cells";
 import { CellFigure } from "./CellFigure";
@@ -23,9 +23,11 @@ export function instanceOf(thread: EnvironmentThreadShell): string {
 
 /** The driver of the provider a chat runs on (`claudeAgent`, `codex`, …), as its machine names it. */
 export function useDriverOf(thread: EnvironmentThreadShell): string | null {
-  const providers = useEnvironmentProviders().get(thread.environmentId);
   const instanceId = instanceOf(thread);
-  return providers?.find((provider) => provider.instanceId === instanceId)?.driver ?? null;
+  return useEnvironmentProvidersSelected((byEnvironment) => {
+    const providers = byEnvironment.get(thread.environmentId);
+    return providers?.find((provider) => provider.instanceId === instanceId)?.driver ?? null;
+  });
 }
 
 export function ThreadCell(props: {

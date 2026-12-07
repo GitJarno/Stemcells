@@ -8,52 +8,81 @@ import { WORDMARK_VIEW_BOX } from "../../../../../stemcells/brand/mark.ts";
 import {
   BLOOM_SEAM,
   BLOOM_SOFT,
-  BLOOM_WIDE,
   BLOOM_THIN,
-  BLOOM_WORD_GONE,
+  BLOOM_WIDE,
   OPENING_BOX,
-  OPENING_EDGE,
   OPENING_HEIGHT,
   OPENING_MOTION,
   OPENING_TUCK,
-  WORD_GROUND,
-  WORDMARK_CELLS,
+  pipeDiveAt,
+  pipeRiseAt,
+  REVEAL_LETTER_SPAN,
+  REVEAL_LETTER_STAGGER,
+  WORDMARK_CELLS_LETTERS,
   WORDMARK_STEM,
 } from "../../../../../stemcells/brand/opening.ts";
-import { type OpeningConfig, runOpening } from "./driver.ts";
+import { type OpeningConfig, type OpeningKeyframe, runOpening } from "./driver.ts";
 
 const SCALE = OPENING_HEIGHT / OPENING_BOX.height;
 const px = (value: number) => `${Number(value.toFixed(2))}px`;
+const num = (value: number) => Number(value.toFixed(3));
 const WIDTH = OPENING_BOX.width * SCALE;
-const EDGE = (OPENING_EDGE - OPENING_BOX.x) * SCALE;
 const TUCK = OPENING_TUCK * SCALE;
 const curve = (points: readonly number[]) => `cubic-bezier(${points.join(", ")})`;
 
+function samplePipe(
+  duration: number,
+  steps: number,
+  at: (ms: number) => {
+    readonly scale: number;
+    readonly translateY: number;
+    readonly opacity: number;
+  },
+): readonly OpeningKeyframe[] {
+  return Array.from({ length: steps + 1 }, (_, index) => {
+    const offset = index / steps;
+    const pose = at(offset * duration);
+    return {
+      offset: num(offset),
+      opacity: num(pose.opacity),
+      transform: `translateY(${px(pose.translateY)}) scale(${num(pose.scale)})`,
+    };
+  });
+}
+
 const CONFIG: OpeningConfig = {
-  height: OPENING_HEIGHT,
   tuck: TUCK,
   reveal: OPENING_MOTION.reveal,
   revealCurve: curve(OPENING_MOTION.revealCurve),
+  letterStagger: REVEAL_LETTER_STAGGER,
+  letterSpan: REVEAL_LETTER_SPAN,
   cap: OPENING_MOTION.cap,
-  bloom: OPENING_MOTION.bloom,
-  bloomCurve: curve(OPENING_MOTION.bloomCurve),
+  dive: OPENING_MOTION.dive,
+  curtainDelay: OPENING_MOTION.curtainDelay,
+  curtain: OPENING_MOTION.curtain,
+  riseDelay: OPENING_MOTION.riseDelay,
+  rise: OPENING_MOTION.rise,
+  diveFrames: samplePipe(OPENING_MOTION.dive, 20, pipeDiveAt),
+  riseFrames: samplePipe(OPENING_MOTION.rise, 24, pipeRiseAt),
   soft: BLOOM_SOFT,
   wide: BLOOM_WIDE,
-  wordGone: BLOOM_WORD_GONE,
   seam: BLOOM_SEAM,
   thinFrom: BLOOM_THIN.from,
   thinTo: BLOOM_THIN.to,
-  ownLands: WORD_GROUND.lands,
-  ownFades: WORD_GROUND.fades,
   fade: OPENING_MOTION.fade,
   fadeCurve: curve(OPENING_MOTION.fadeCurve),
 };
 
-const half = (path: string, left: number) =>
-  `<svg viewBox="${WORDMARK_VIEW_BOX}" width="${px(WIDTH)}" height="${px(OPENING_HEIGHT)}" style="left:${px(left)}"><path fill="currentColor" d="${path}"/></svg>`;
+const glyph = (path: string) =>
+  `<svg viewBox="${WORDMARK_VIEW_BOX}" width="${px(WIDTH)}" height="${px(OPENING_HEIGHT)}"><path fill="currentColor" d="${path}"/></svg>`;
 
-// The ground and ink are the boot shell's, per theme, so nothing changes where they meet. The
-// bloom's disc and sheets wear the same ground (`driver.ts` opens them), and so does the word's own.
+const cellLetters = WORDMARK_CELLS_LETTERS.map((letter) => {
+  const ox = px((letter.centerX - OPENING_BOX.x) * SCALE);
+  const oy = px((letter.centerY - OPENING_BOX.y) * SCALE);
+  return `<div data-letter style="transform-origin:${ox} ${oy}">${glyph(letter.path)}</div>`;
+}).join("");
+
+// The ground and ink are the boot shell's, per theme, so nothing changes where they meet.
 const STYLE = `<style>
 #stemcells-opening{--opening-ground:#ffffff;position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;color:#262626;-webkit-app-region:drag;-webkit-user-select:none;user-select:none}
 html.dark #stemcells-opening{--opening-ground:#000000;color:#f5f5f5}
@@ -63,21 +92,19 @@ html[data-theme-selected="true"] #stemcells-opening{--opening-ground:var(--boot-
 #stemcells-opening [data-bloom]>*{position:absolute;left:0;top:0;width:100vw;height:100vh;background-color:var(--opening-ground);will-change:transform}
 #stemcells-opening [data-bloom]>:first-child{background-color:transparent}
 #stemcells-opening [hidden]{display:none}
-#stemcells-opening [data-word]{position:relative;flex:none;width:${px(WIDTH)};height:${px(OPENING_HEIGHT)};transform:translateX(${px(TUCK / 2)})}
-#stemcells-opening svg{position:absolute;top:0;display:block}
-#stemcells-opening [data-own]{position:absolute;inset:${px(-WORD_GROUND.pad)};border-radius:${px(OPENING_HEIGHT / 2 + WORD_GROUND.pad)};background:var(--opening-ground);box-shadow:0 0 ${px(WORD_GROUND.feather)} var(--opening-ground)}
-#stemcells-opening [data-ink]{position:absolute;inset:0}
-#stemcells-opening [data-under]{position:absolute;top:0;bottom:0;left:${px(EDGE)};width:${px(WIDTH - EDGE)};overflow:hidden}
-#stemcells-opening [data-cells]{position:absolute;inset:0;transform:translateX(${px(-TUCK)})}
+#stemcells-opening [data-word]{position:relative;flex:none;width:${px(WIDTH)};height:${px(OPENING_HEIGHT)};transform:translateX(${px(TUCK / 2)});will-change:transform,opacity}
+#stemcells-opening svg{position:absolute;left:0;top:0;display:block}
+#stemcells-opening [data-letter]{position:absolute;inset:0;opacity:0;transform:translate(-9px,2.5px) scale(0.86);will-change:transform,opacity}
 #boot-shell-logo{visibility:hidden}
 html[data-opening] [data-opening-landing]{opacity:0}
 </style>`;
 
 const MARKUP =
   `<div id="stemcells-opening" aria-hidden="true"><div data-ground></div>` +
-  `<div data-bloom hidden><div></div><div></div><div></div><div></div><div></div></div><div data-word><div data-own></div><div data-ink>` +
-  half(WORDMARK_STEM, 0) +
-  `<div data-under><div data-cells>${half(WORDMARK_CELLS, -EDGE)}</div></div></div></div></div>`;
+  `<div data-bloom hidden><div></div><div></div><div></div><div></div><div></div></div><div data-word>` +
+  glyph(WORDMARK_STEM) +
+  cellLetters +
+  `</div></div>`;
 
 // Classic, so it runs as the page finishes parsing, before upstream's deferred app bundle.
 const DRIVER = `<script>(${runOpening.toString()})(${JSON.stringify(CONFIG)});</script>`;

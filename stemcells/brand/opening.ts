@@ -1,7 +1,6 @@
 /**
- * The opening (phone and Mac): "stem" alone at the middle, "cells" sliding out from under it as
- * the pair re-centres, then the word flying into the header's wordmark. Its halves are the
- * wordmark's own outlines, so the pair ends on its kerning. Node reads this too: imports name files.
+ * The opening (phone and Mac): "stem" alone, each letter of "cells" budding out in reading order,
+ * then a pipe dive as the ground parts and the header wordmark rises in place. Node reads this too.
  */
 import { WORDMARK, WORDMARK_VIEW_BOX } from "./mark.ts";
 
@@ -28,87 +27,211 @@ const [BOX_X, BOX_Y, BOX_WIDTH, BOX_HEIGHT] = WORDMARK_VIEW_BOX.split(" ").map(N
 /** The whole word's box, in the wordmark's units. */
 export const OPENING_BOX = { x: BOX_X, y: BOX_Y, width: BOX_WIDTH, height: BOX_HEIGHT } as const;
 
-/** Where "cells" goes under "stem": the middle of the gap between the m and the c. */
+/** Where "stem" ends and "cells" begins: the middle of the gap between the m and the c. */
 export const OPENING_EDGE = (spanOf(WORDMARK_STEM).right + spanOf(WORDMARK_CELLS).left) / 2;
 
-/** How far left "cells" starts, all of it under "stem", in the wordmark's units. */
+/** How far right "stem" starts so it stands centred alone, in the wordmark's units (half this). */
 export const OPENING_TUCK = BOX_X + BOX_WIDTH - OPENING_EDGE;
 
 /** The word's height while it stands at the middle, in points (CSS pixels on the Mac). */
 export const OPENING_HEIGHT = 34;
 
+/** The x-height midline in wordmark units: letters scale around it so baselines stay aligned. */
+const LETTER_MIDLINE_Y = 76;
+
+export interface WordmarkLetter {
+  readonly path: string;
+  readonly left: number;
+  readonly right: number;
+  readonly centerX: number;
+  readonly centerY: number;
+}
+
+/** The five letters of "cells" (`c`, `e`, `l`, `l`, `s`) in reading order, each with its optical centre. */
+export const WORDMARK_CELLS_LETTERS: readonly WordmarkLetter[] = OUTLINES.slice(STEM_OUTLINES).map(
+  (path) => {
+    const { left, right } = spanOf(path);
+    return {
+      path,
+      left,
+      right,
+      centerX: (left + right) / 2,
+      centerY: LETTER_MIDLINE_Y,
+    };
+  },
+);
+
+/** Share of the reveal between consecutive letters of "cells" starting to bud out. */
+export const REVEAL_LETTER_STAGGER = 0.11;
+/** Share of the reveal each individual letter takes to settle into its kerning. */
+export const REVEAL_LETTER_SPAN = 1 - (WORDMARK_CELLS_LETTERS.length - 1) * REVEAL_LETTER_STAGGER;
+
 /**
- * The reveal at `progress` (0: "stem" alone, centred; 1: the whole word), in the wordmark's
- * units: how far right the word stands, so what shows of it stays centred, and how far left
- * "cells" stands, its part left of `OPENING_EDGE` hidden.
+ * The word's horizontal offset at eased reveal `progress` (0: "stem" centred alone; 1: whole word
+ * centred), in the wordmark's units.
  */
-export function revealAt(progress: number): { readonly word: number; readonly cells: number } {
-  const tucked = (1 - progress) * OPENING_TUCK;
-  return { word: tucked / 2, cells: -tucked };
+export function revealAt(progress: number): { readonly word: number } {
+  "worklet";
+  return { word: ((1 - progress) * OPENING_TUCK) / 2 };
+}
+
+export interface LetterPose {
+  readonly opacity: number;
+  /** Horizontal offset in points at `OPENING_HEIGHT`. */
+  readonly translateX: number;
+  /** Vertical offset in points at `OPENING_HEIGHT`. */
+  readonly translateY: number;
+  readonly scale: number;
 }
 
 /**
- * The choreography, in milliseconds. Every frame moves: "cells" slides out (a Move,
- * `stemcells/docs/motion.md`), and the moment it has and the first screen is ready, the app
- * blooms out of the word's middle while the word flies into the header's wordmark, one gesture
- * on one Move curve that ends as the word lands.
+ * One letter of "cells" (`index` 0..4 for `c`, `e`, `l`, `l`, `s`) at linear reveal `progress`
+ * (0..1): emerges smoothly in reading order without a hard clip edge, never spelling "stemls".
+ */
+export function letterRevealAt(index: number, progress: number): LetterPose {
+  "worklet";
+  const u = Math.min(
+    1,
+    Math.max(0, (progress - index * REVEAL_LETTER_STAGGER) / REVEAL_LETTER_SPAN),
+  );
+  const inv = 1 - u;
+  const eased = 1 - inv * inv * inv;
+  return {
+    opacity: Math.min(1, eased * 1.4),
+    translateX: -9 * (1 - eased),
+    translateY: 2.5 * (1 - eased),
+    scale: 0.86 + 0.14 * eased,
+  };
+}
+
+/**
+ * The choreography, in milliseconds (`stemcells/docs/motion.md`). "cells" buds out letter by
+ * letter as "stem" glides into centre; once ready, the word takes a brief breath toward the camera
+ * and dives down its pipe as the ground parts cleanly from centre and the header's wordmark rises
+ * out of its own pipe in place.
  */
 export const OPENING_MOTION = {
-  /** "cells" slides out and the pair re-centres. */
-  reveal: 300,
-  revealCurve: [0, 0, 0.58, 1],
+  /** "cells" buds out letter by letter and "stem" glides into centre. */
+  reveal: 210,
+  revealCurve: [0.22, 1, 0.36, 1],
   /**
    * From the first frame (on the Mac, from the app's mount): the word goes by then, whatever the
    * first screen still waits for, so a layout that never settles can't keep the app closed.
    */
-  cap: 1500,
+  cap: 1200,
   /**
    * The first screen is the last one kept, so it never waits on the network: only a first launch,
    * with nothing kept, waits for a machine's Cells, at most this long from the first frame.
    */
-  network: 800,
-  /** The bloom and the flight together: the app opens out of the word as it flies. */
-  bloom: 450,
-  bloomCurve: [0, 0, 0.58, 1],
-  /** Reduce Motion: the ground and the word fade out over the first screen (Enter). */
-  fade: 200,
+  network: 700,
+  /** Center wordmark pipe dive: brief zoom toward the camera, then briskly down the pipe. */
+  dive: 180,
+  /** When the ground starts parting after the dive begins (as the word drops into the pipe). */
+  curtainDelay: 125,
+  /** How long the ground takes to part cleanly from centre and dissolve. */
+  curtain: 190,
+  /** When the header wordmark starts rising out of its pipe after the dive begins. */
+  riseDelay: 165,
+  /** How long the header wordmark takes to emerge from its pipe and settle to rest. */
+  rise: 240,
+  /** Reduce Motion: the ground and the word fade out over the first screen. */
+  fade: 160,
   fadeCurve: [0, 0, 0.58, 1],
 } as const;
 
-/** With no wordmark to land on, the word has faded by this share of the bloom's progress. */
-export const BLOOM_WORD_GONE = 0.7;
+/** Total duration the opening overlay stays mounted during exit, in milliseconds. */
+export const OPENING_EXIT_MS = Math.max(
+  OPENING_MOTION.dive,
+  OPENING_MOTION.curtainDelay + OPENING_MOTION.curtain,
+);
+
+export interface PipePose {
+  readonly scale: number;
+  readonly translateY: number;
+  readonly opacity: number;
+}
+
+const DIVE_CREST = 0.36;
+const DIVE_PEAK = { scale: 1.11, translateY: -3 } as const;
+const DIVE_MOUTH = { scale: 0.36, translateY: 11 } as const;
 
 /**
- * The share of the bloom's disc its edge softens over. It grows with the disc, so the ground parts
- * softly from the first frame rather than as a hard-edged hole while the disc is still small.
+ * The center wordmark diving into its pipe, `ms` after exit starts: zooms gently toward the camera
+ * first, then accelerates cleanly back down into the pipe mouth and vanishes.
  */
-export const BLOOM_SOFT = 0.3;
+export function pipeDiveAt(ms: number): PipePose {
+  "worklet";
+  if (ms <= 0) return { scale: 1, translateY: 0, opacity: 1 };
+  const p = Math.min(1, ms / OPENING_MOTION.dive);
+  if (p <= DIVE_CREST) {
+    const u = p / DIVE_CREST;
+    const eased = u * (2 - u);
+    return {
+      scale: 1 + (DIVE_PEAK.scale - 1) * eased,
+      translateY: DIVE_PEAK.translateY * eased,
+      opacity: 1,
+    };
+  }
+  const u = (p - DIVE_CREST) / (1 - DIVE_CREST);
+  const eased = u * u * u;
+  return {
+    scale: DIVE_PEAK.scale + (DIVE_MOUTH.scale - DIVE_PEAK.scale) * eased,
+    translateY: DIVE_PEAK.translateY + (DIVE_MOUTH.translateY - DIVE_PEAK.translateY) * eased,
+    opacity: u < 0.2 ? 1 : Math.max(0, 1 - (u - 0.2) / 0.65),
+  };
+}
+
+const RISE_OUT = 0.42;
+const RISE_MOUTH = { scale: 0.48, translateY: 7 } as const;
+const RISE_CREST = { scale: 1.08, translateY: -1.5 } as const;
+
+/**
+ * The header wordmark emerging from its pipe in place, `ms` after its rise starts: unseen at 0,
+ * rises crisply past rest and settles smoothly without jitter.
+ */
+export function pipeRiseAt(ms: number): PipePose {
+  "worklet";
+  if (ms <= 0) return { scale: RISE_MOUTH.scale, translateY: RISE_MOUTH.translateY, opacity: 0 };
+  const p = Math.min(1, ms / OPENING_MOTION.rise);
+  if (p <= RISE_OUT) {
+    const u = p / RISE_OUT;
+    const inv = 1 - u;
+    const eased = 1 - inv * inv * inv;
+    return {
+      scale: RISE_MOUTH.scale + (RISE_CREST.scale - RISE_MOUTH.scale) * eased,
+      translateY: RISE_MOUTH.translateY + (RISE_CREST.translateY - RISE_MOUTH.translateY) * eased,
+      opacity: Math.min(1, u / 0.35),
+    };
+  }
+  const u = (p - RISE_OUT) / (1 - RISE_OUT);
+  const swing = Math.exp(-5.0 * u) * Math.cos(u * Math.PI * 1.5) * (1 - u);
+  return {
+    scale: 1 + (RISE_CREST.scale - 1) * swing,
+    translateY: RISE_CREST.translateY * swing,
+    opacity: 1,
+  };
+}
+
+/**
+ * The share of the bloom's disc its edge softens over, so the ground parts softly from the first
+ * frame rather than as a hard-edged hole.
+ */
+export const BLOOM_SOFT = 0.35;
 
 /** How far each sheet reaches into the disc's ground, in points, so their edges never part. */
 export const BLOOM_SEAM = 1;
 
 /**
- * Between these shares of the bloom's progress the ground the disc hasn't opened yet thins away,
- * so every part of the first screen, its corners too, has come before the word lands.
+ * Between these shares of the curtain's eased progress the ground the disc hasn't opened yet thins
+ * away, so every corner of the first screen arrives together in one crisp breath.
  */
-export const BLOOM_THIN = { from: 0.3, to: 0.8 } as const;
+export const BLOOM_THIN = { from: 0.25, to: 0.85 } as const;
 
 /**
- * The word's own ground: as far as `pad` past its box, softening over `feather` more, in points at
- * its standing size (it scales with the word). The bloom opens around it, so nothing of the app
- * ever shows under the word. It goes as the word lands, from `lands` of the bloom, or once the word
- * has faded where it stands, from `fades`.
+ * How much wider than tall the curtain starts: matches the wordmark's proportions so the ground
+ * parts smoothly around the diving word and rounds out as it opens.
  */
-export const WORD_GROUND = { pad: 14, feather: 24, lands: 0.92, fades: BLOOM_WORD_GONE } as const;
-
-/**
- * How much wider than tall the bloom starts: as wide as the word's own ground, so the ground parts
- * all around the word at once rather than as a round hole beside it. It rounds out as it opens.
- */
-export const BLOOM_WIDE =
-  ((OPENING_BOX.width * OPENING_HEIGHT) / OPENING_BOX.height +
-    2 * (WORD_GROUND.pad + WORD_GROUND.feather)) /
-  (OPENING_HEIGHT + 2 * (WORD_GROUND.pad + WORD_GROUND.feather));
+export const BLOOM_WIDE = 2.1;
 
 type Point = { readonly x: number; readonly y: number };
 
@@ -118,28 +241,28 @@ function ahead(progress: number, from: number, to: number): number {
   return Math.min(1, Math.max(0, (to - progress) / (to - from)));
 }
 
-/** How much of the ground the disc hasn't opened still shows at `progress`. */
+/** How much of the ground the disc hasn't opened still shows at eased curtain `progress`. */
 export function groundAt(progress: number): number {
   "worklet";
   return ahead(progress, BLOOM_THIN.from, BLOOM_THIN.to);
 }
 
-/** How much of the word's own ground shows at `progress`, as it lands or where it fades. */
-export function wordGroundAt(progress: number, lands: boolean): number {
+/** Eased curtain progress (0..1) `ms` after exit starts. */
+export function curtainProgressAt(ms: number): number {
   "worklet";
-  return ahead(progress, lands ? WORD_GROUND.lands : WORD_GROUND.fades, 1);
+  const p = Math.min(1, Math.max(0, (ms - OPENING_MOTION.curtainDelay) / OPENING_MOTION.curtain));
+  const inv = 1 - p;
+  return 1 - inv * inv * inv;
 }
 
 /**
- * The bloom, out of the word's middle as it flies from `from` to `to`: a disc of ground with a
- * clear, softly edged middle, and four sheets of ground past its sides. The disc is drawn once,
- * `radius` at its drawn size, clear out to `clear` of it; `full` is the scale at which its clear
- * middle passes the farthest corner from `to`.
+ * The curtain's bloom, opening cleanly from `from` (screen centre) to clear every corner: a disc
+ * of ground with a clear, softly edged middle, and four sheets of ground past its sides.
  */
 export function bloomOf(
   window: { readonly width: number; readonly height: number },
   from: Point,
-  to: Point,
+  to: Point = from,
 ) {
   const reach = Math.max(
     Math.hypot(to.x, to.y),
@@ -159,9 +282,8 @@ export function bloomOf(
 }
 
 /**
- * The bloom at `progress`: its middle, on the word's own path; the disc's scale across and down,
- * wide at first and round at the end; and how far past the middle the sheets' inner edges stand
- * across and down, inside the disc's box, so no seam shows. At 0 the sheets meet over the middle.
+ * The curtain bloom at eased `progress` (0..1): wide around the word at first, round as it opens.
+ * At 0 the sheets meet over the middle.
  */
 export function bloomAt(shape: ReturnType<typeof bloomOf>, progress: number) {
   "worklet";

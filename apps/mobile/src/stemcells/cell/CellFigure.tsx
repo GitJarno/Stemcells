@@ -8,6 +8,7 @@ import { useReducedMotion } from "react-native-reanimated";
 import Svg, { ClipPath, Defs, G, Path, Text as SvgText } from "react-native-svg";
 
 import { CODE_FONT } from "../tokens";
+import { useOpeningPhase } from "../opening/state";
 import { never, now, onBeat } from "./clock";
 import { useComposed } from "./compose";
 import { drawFrame, type Drawing, drawingOf } from "./figure";
@@ -142,13 +143,14 @@ export function CellFigure(props: {
   const worn = (props.look ?? []).join("+");
   const plays = props.plays ?? false;
   const reduced = useReducedMotion();
-  const still = reduced || props.held === true;
+  const openingStanding = useOpeningPhase() === "standing";
+  const still = reduced || props.held === true || openingStanding;
   const forms = props.formingFrom !== undefined && !reduced;
   const key = `${worn}|${mood}|${activity ?? ""}|${forms}|${plays ? mannerOf(name).id : ""}`;
   const ready = useComposed(key, () => {
     const look = wornLook(worn === "" ? [] : worn.split("+"));
-    sceneFor(look, mood, activity, 0);
     if (plays) prepare(look, { name, mood, activity });
+    else sceneFor(look, mood, activity, 0);
     if (forms) formedOf(worn);
   });
   // The last look composed stands while the next one composes: a Cell
