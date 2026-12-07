@@ -12,7 +12,8 @@ const WORDS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
       "Your recent photos show in Add to Chat. A photo leaves your phone only when you add it.",
   },
   "expo-camera": {
-    cameraPermission: "To scan pairing codes, and to take the photos you add to a chat.",
+    cameraPermission: "To scan pairing codes, and to take photos and videos you add to a chat.",
+    microphonePermission: "Allow Stemcells to use your microphone when recording videos.",
   },
 };
 

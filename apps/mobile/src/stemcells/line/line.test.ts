@@ -208,6 +208,30 @@ describe("the phone's home on the Cells' line", () => {
     expect(line.awake.map((each) => each.id)).toContain("answered");
   });
 
+  it("keeps a launching Cell on Awake while its machine has not heard of it yet", () => {
+    const readings = new Map([["mac", read([], [standing("busy", "working")])]]);
+    const launching = {
+      ...cell("launching-video"),
+      runtime: { status: "preparing" as const },
+    };
+    const line = lineOf(
+      [cell("busy"), launching, cell("never-ran")],
+      readings,
+      NOW,
+      new Set(),
+      (each) =>
+        each.id === "launching-video"
+          ? { stage: "working", since: NOW }
+          : { stage: "done", since: null },
+    );
+    expect(line.awake.map((each) => each.id)).toEqual(["busy", "launching-video"]);
+    expect(line.states.get("mac:launching-video")).toEqual({
+      stage: "working",
+      since: NOW,
+      asked: null,
+    });
+  });
+
   it("reads Asleep's next page only while Cells are left and none is on its way", () => {
     expect(readsNextPage({ hidden: 408, loading: false, failed: false })).toBe(true);
     expect(readsNextPage({ hidden: 0, loading: false, failed: false })).toBe(false);
