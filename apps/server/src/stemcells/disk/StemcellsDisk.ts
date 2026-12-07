@@ -144,11 +144,7 @@ const make = Effect.gen(function* () {
   const platform = yield* UpstreamDisk.HostPlatform;
   const home = yield* UpstreamDisk.HostHome;
   const fs = yield* Effect.serviceOption(FileSystem.FileSystem);
-  const stateDir = yield* Effect.serviceOption(UpstreamDiskWarn.diskStateDir).pipe(
-    Effect.flatMap((opt) =>
-      Option.isSome(opt) ? Effect.option(opt.value) : Effect.succeed(Option.none<string>()),
-    ),
-  );
+  const stateDir = yield* UpstreamDiskWarn.optionalDiskStateDir;
   const cachePath =
     Option.isSome(fs) && Option.isSome(stateDir) ? diskMapFile(stateDir.value) : null;
 

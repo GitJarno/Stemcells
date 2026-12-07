@@ -538,7 +538,7 @@ export function diskMap(walk: DiskWalk, volume: DiskVolume, options: DiskMapExtr
     .toSorted((left, right) => right.bytes - left.bytes);
 
   const worktreeStatus = options.worktreeStatus;
-  const findings = FINDING_KINDS.flatMap((kind) => {
+  const findings = FINDING_KINDS.flatMap((kind): Array<DiskMap["findings"][number]> => {
     if (kind === "simulatorRuntimes") {
       if (runtimeBytes <= 0 || runtimeBytes < worthALook) return [];
       return [

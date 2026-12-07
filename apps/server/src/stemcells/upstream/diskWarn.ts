@@ -12,6 +12,12 @@ import { warnFile } from "../disk/warn.ts";
 /** Where this server keeps the person's choices about its disk. */
 export const diskStateDir = Effect.map(ServerConfig.ServerConfig, (config) => config.stateDir);
 
+/** Optional state directory for services also used in minimal test layers without ServerConfig. */
+export const optionalDiskStateDir = Effect.map(
+  Effect.serviceOption(ServerConfig.ServerConfig),
+  Option.map((config) => config.stateDir),
+);
+
 /** This server's file. */
 export const diskWarnFile = Effect.map(diskStateDir, warnFile);
 

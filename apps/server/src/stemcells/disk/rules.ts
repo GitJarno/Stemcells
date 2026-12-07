@@ -519,7 +519,7 @@ const KNOWN_DISPLAY_NAMES: Readonly<Record<string, string>> = {
   ".cocoapods": "CocoaPods cache",
   "Library/Application Support/sh.stemcells.app": "Stemcells app data",
   ".stemcells": "Stemcells data",
-  ".t3": "T3 Code data",
+  ".t3": "T3 data",
   "Library/Developer/Xcode/DerivedData": "Xcode DerivedData",
   "Library/Developer/Xcode/Archives": "Xcode archives",
   "Library/Developer/Xcode/UserData/Previews": "SwiftUI previews",
