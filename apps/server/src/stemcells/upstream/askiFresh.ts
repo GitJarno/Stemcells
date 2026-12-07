@@ -235,7 +235,11 @@ export const layer = Layer.effect(
       const { threads: shells } = yield* threads.getShellSnapshot().pipe(Effect.mapError(refused));
       const existingId = askiThreadOf(shells);
       const existing = shells.find((shell) => shell.id === existingId);
-      if (existing !== undefined && existing.settledAt === null && existing.archivedAt === null) {
+      if (
+        existing !== undefined &&
+        existing.archivedAt === null &&
+        (existing.settledAt === null || existing.pinnedAt !== null)
+      ) {
         if (existing.pinnedAt === null) {
           yield* threads
             .dispatch({

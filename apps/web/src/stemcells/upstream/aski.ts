@@ -111,13 +111,15 @@ export function useAskiChat(setsUp = true): AskiChat {
     config.providers.length === 0 ||
     config.providers.some((provider) => provider.installed && provider.enabled);
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Ask the server to create Aski's chat once when none exists yet.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Ask the server to create Aski's chat once when none exists or the active one was settled.
   useEffect(() => {
     if (!setsUp || environmentId === null || failed || stepInFlight !== null) return;
-    if (!needsThread || !chatsLoaded || serverAskiId !== null || adopted !== null) return;
+    if (!needsThread || !chatsLoaded || adopted !== null) return;
+    if (serverAskiId !== null && !putAway && presence.liveness !== "gone") return;
     if (!hasUsableProvider || (!hasProject && !scratch)) return;
-    if (ensuredFor.has(environmentId)) return;
-    ensuredFor.add(environmentId);
+    const ensureKey = `${environmentId}:${serverAskiId ?? "none"}`;
+    if (ensuredFor.has(ensureKey)) return;
+    ensuredFor.add(ensureKey);
     void runStep(
       "ensure",
       async () => {
@@ -143,6 +145,8 @@ export function useAskiChat(setsUp = true): AskiChat {
     needsThread,
     chatsLoaded,
     serverAskiId,
+    putAway,
+    presence.liveness,
     adopted,
     hasUsableProvider,
     hasProject,
@@ -154,7 +158,7 @@ export function useAskiChat(setsUp = true): AskiChat {
   }
   if (!hasUsableProvider) return { status: "unavailable", reason: "no-provider" };
   if (failed) return { status: "unavailable", reason: "failed" };
-  if (serverAskiId !== null) {
+  if (serverAskiId !== null && !putAway && presence.liveness !== "gone") {
     return { status: "ready", cell: { environmentId, threadId: serverAskiId, draftId: null } };
   }
   if (adopted !== null) {

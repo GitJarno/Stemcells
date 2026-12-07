@@ -78,15 +78,17 @@ export function withFreshAskiThread(current: AskiState, nextThreadId: string): A
   return { v: 1, threadId: nextThreadId, past: [...past] };
 }
 
-function rankPinnedFirst(a: AdoptionShell, b: AdoptionShell): number {
+function rankPinnedNewestFirst(a: AdoptionShell, b: AdoptionShell): number {
   const pinnedDiff = (a.pinned ? 0 : 1) - (b.pinned ? 0 : 1);
-  return pinnedDiff !== 0 ? pinnedDiff : a.createdAtMs - b.createdAtMs;
+  return pinnedDiff !== 0 ? pinnedDiff : b.createdAtMs - a.createdAtMs;
 }
 
+const isActive = (shell: AdoptionShell): boolean => !shell.settled || shell.pinned;
+
 /**
- * Resolves Aski's persisted state against current shells: keeps a live persisted thread regardless
- * of provider, else adopts an unsettled legacy `"aski"` or pinned scratch chat, and records older
- * legacy `"aski"` threads in `past`.
+ * Resolves Aski's persisted state against current shells: keeps an active persisted thread
+ * regardless of provider, else adopts an active legacy `"aski"` or pinned scratch chat, and
+ * records settled or older legacy `"aski"` threads in `past` rather than resurrecting them.
  */
 export function adoptAskiState(
   shells: ReadonlyArray<AdoptionShell>,
@@ -98,27 +100,25 @@ export function adoptAskiState(
   );
   const byId = new Map(liveTop.map((shell) => [shell.id, shell]));
 
+  const existingShell = existing.threadId !== null ? byId.get(existing.threadId) : undefined;
   let threadId: string | null =
-    existing.threadId !== null && byId.has(existing.threadId) ? existing.threadId : null;
+    existingShell !== undefined && isActive(existingShell) ? existingShell.id : null;
 
   const legacyAll = liveTop
     .filter((shell) => shell.providerInstanceId === ASKI_INSTANCE_ID)
-    .toSorted(rankPinnedFirst);
+    .toSorted(rankPinnedNewestFirst);
 
   if (threadId === null) {
-    const legacyActive = legacyAll.filter((shell) => !shell.settled);
+    const legacyActive = legacyAll.filter(isActive);
     if (legacyActive.length > 0) {
       threadId = legacyActive[0]!.id;
     } else if (scratchProjectId !== null) {
       const scratchPinned = liveTop
         .filter((shell) => shell.projectId === scratchProjectId && shell.pinned && !shell.settled)
-        .toSorted((a, b) => a.createdAtMs - b.createdAtMs);
+        .toSorted((a, b) => b.createdAtMs - a.createdAtMs);
       if (scratchPinned.length > 0) {
         threadId = scratchPinned[0]!.id;
       }
-    }
-    if (threadId === null && legacyAll.length > 0) {
-      threadId = legacyAll[0]!.id;
     }
   }
 

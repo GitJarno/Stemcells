@@ -71,4 +71,15 @@ describe("Aski's own chat", () => {
     const scratch = new Set(["mac:scratch"]);
     expect([...askiChatsOf([cell, switchedAski], scratch)]).toEqual(["switched"]);
   });
+
+  it("ignores a settled unpinned server-reported Aski thread for active selection while keeping it excluded from Cell lists", () => {
+    const settledAski = chat("settled-aski", {
+      providerInstanceId: "claudeAgent",
+      pinnedAt: null,
+      settledOverride: "settled",
+    });
+    noteServerAski("mac", "settled-aski", ["older-aski"]);
+    expect([...askiChatsOf([settledAski])]).toEqual([]);
+    expect(allAskiChatIds([settledAski])).toEqual(new Set(["settled-aski", "older-aski"]));
+  });
 });
