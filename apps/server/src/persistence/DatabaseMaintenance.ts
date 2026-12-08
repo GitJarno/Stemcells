@@ -1,3 +1,4 @@
+import * as StemcellsDbStaging from "../stemcells/upstream/dbStaging.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
 import * as Context from "effect/Context";
@@ -245,10 +246,18 @@ const make = Effect.gen(function* () {
         const maintenance = yield* ProjectionMaintenance.ProjectionMaintenanceV2;
         yield* onStep("prune-events");
         const summary = yield* maintenance.pruneEventStore();
+        const storage = yield* readStorage;
+        const liveBytes = Math.max(0, storage.databaseBytes - storage.reclaimableBytes);
         yield* onStep("vacuum");
-        // VACUUM is required to enable incremental auto_vacuum on existing databases.
-        yield* sql`PRAGMA auto_vacuum = INCREMENTAL`;
-        yield* sql`VACUUM`;
+        yield* StemcellsDbStaging.withExternalSqliteStaging(
+          databasePath,
+          liveBytes,
+          Effect.gen(function* () {
+            // VACUUM is required to enable incremental auto_vacuum on existing databases.
+            yield* sql`PRAGMA auto_vacuum = INCREMENTAL`;
+            yield* sql`VACUUM`;
+          }),
+        );
         yield* onStep("rebuild-search");
         yield* rebuildMessageSearch(sql);
         yield* onStep("checkpoint");
@@ -411,9 +420,14 @@ export const reclaimSpaceShortfall = Effect.fn("DatabaseMaintenance.reclaimSpace
       fs.stat(tempDirectory).pipe(Effect.map((info) => info.dev)),
     ]);
     if (databaseDevice === tempDevice) {
-      return databaseFree < 2 * copyBytes
-        ? { neededBytes: 2 * copyBytes, freeBytes: databaseFree }
-        : null;
+      if (databaseFree >= 2 * copyBytes) return null;
+      if (
+        databaseFree >= copyBytes &&
+        (yield* StemcellsDbStaging.canStageSqliteExternally(databasePath, copyBytes))
+      ) {
+        return null;
+      }
+      return { neededBytes: 2 * copyBytes, freeBytes: databaseFree };
     }
     if (databaseFree < copyBytes) return { neededBytes: copyBytes, freeBytes: databaseFree };
     return tempFree < copyBytes ? { neededBytes: copyBytes, freeBytes: tempFree } : null;

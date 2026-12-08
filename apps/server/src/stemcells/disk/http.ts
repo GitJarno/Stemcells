@@ -23,6 +23,7 @@ import {
   isMeasuredKind,
   systemBucketTitle,
 } from "./rules.ts";
+import * as StemcellsAttachmentOffload from "./StemcellsAttachmentOffload.ts";
 import * as StemcellsDisk from "./StemcellsDisk.ts";
 import * as StemcellsDrives from "./StemcellsDrives.ts";
 import * as StemcellsMoves from "./StemcellsMoves.ts";
@@ -493,6 +494,80 @@ export const worktreesLayer = HttpRouter.use((router) =>
   }),
 );
 
+const AttachmentOffloadChoice = Schema.Struct({
+  driveId: Schema.String.check(Schema.isMaxLength(64)),
+});
+
+/**
+ * GET .../attachments: local vs offloaded attachments and eligible drives;
+ * POST .../attachments/offload `{ driveId }` starts offloading to a drive (202);
+ * POST .../attachments/back brings offloaded attachments back to this machine (202).
+ */
+export const attachmentsLayer = HttpRouter.use((router) =>
+  Effect.gen(function* () {
+    const attachments = yield* StemcellsAttachmentOffload.StemcellsAttachmentOffload;
+    yield* router.add(
+      "GET",
+      `${DISK_PATH}/attachments`,
+      UpstreamDisk.withReadAccess(
+        Effect.map(attachments.status(), (status) =>
+          HttpServerResponse.jsonUnsafe(status, { headers: NO_STORE }),
+        ),
+      ),
+    );
+    yield* router.add(
+      "POST",
+      `${DISK_PATH}/attachments/offload`,
+      UpstreamDisk.withOperateAccess(
+        Effect.gen(function* () {
+          const body = yield* HttpServerRequest.schemaBodyJson(AttachmentOffloadChoice).pipe(
+            Effect.option,
+          );
+          if (Option.isNone(body)) {
+            return HttpServerResponse.text("Expected { driveId }.", { status: 400 });
+          }
+          return yield* attachments.offload(body.value.driveId).pipe(
+            Effect.andThen(attachments.status()),
+            Effect.map((status) =>
+              HttpServerResponse.jsonUnsafe(status, { status: 202, headers: NO_STORE }),
+            ),
+            Effect.catchTags({
+              AttachmentOffloadError: (error) =>
+                Effect.succeed(
+                  HttpServerResponse.jsonUnsafe(
+                    { reason: error.reason },
+                    { status: 409, headers: NO_STORE },
+                  ),
+                ),
+            }),
+          );
+        }),
+      ),
+    );
+    yield* router.add(
+      "POST",
+      `${DISK_PATH}/attachments/back`,
+      UpstreamDisk.withOperateAccess(
+        attachments.bringBack().pipe(
+          Effect.andThen(attachments.status()),
+          Effect.map((status) =>
+            HttpServerResponse.jsonUnsafe(status, { status: 202, headers: NO_STORE }),
+          ),
+          Effect.catchTags({
+            AttachmentOffloadError: (error) =>
+              Effect.succeed(
+                HttpServerResponse.jsonUnsafe(
+                  { reason: error.reason },
+                  { status: 409, headers: NO_STORE },
+                ),
+              ),
+          }),
+        ),
+      ),
+    );
+  }),
+);
+
 export const layer = Layer.mergeAll(
   readLayer,
   choicesLayer,
@@ -500,5 +575,6 @@ export const layer = Layer.mergeAll(
     drivesLayer,
     movesLayer.pipe(Layer.provide(StemcellsMoves.layer)),
     worktreesLayer.pipe(Layer.provide(StemcellsWorktreeDrive.layer)),
+    attachmentsLayer.pipe(Layer.provide(StemcellsAttachmentOffload.layer)),
   ).pipe(Layer.provide(StemcellsDrives.layer)),
 );

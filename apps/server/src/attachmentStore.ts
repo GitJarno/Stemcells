@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off
+import * as StemcellsOffload from "./stemcells/upstream/attachmentsOffload.ts";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -171,10 +172,16 @@ export function resolveAttachmentPath(input: {
   if (!relativePath) {
     return null;
   }
-  return resolveAttachmentRelativePath({
+  const localPath = resolveAttachmentRelativePath({
     attachmentsDir: input.attachmentsDir,
     relativePath,
   });
+  if (localPath && NodeFS.existsSync(localPath)) {
+    return localPath;
+  }
+  return (
+    StemcellsOffload.resolveOffloadedRelativePath(input.attachmentsDir, relativePath) ?? localPath
+  );
 }
 
 export function resolveAttachmentPathById(input: {
@@ -191,7 +198,15 @@ export function resolveAttachmentPathById(input: {
       attachmentsDir: input.attachmentsDir,
       relativePath: `${normalizedId}.${fileExtension.toLowerCase()}`,
     });
-    return filePath && NodeFS.existsSync(filePath) ? filePath : null;
+    if (filePath && NodeFS.existsSync(filePath)) {
+      return filePath;
+    }
+    return StemcellsOffload.resolveOffloadedPathById(
+      input.attachmentsDir,
+      normalizedId,
+      fileExtension,
+      ATTACHMENT_FILENAME_EXTENSIONS,
+    );
   }
   for (const extension of ATTACHMENT_FILENAME_EXTENSIONS) {
     const maybePath = resolveAttachmentRelativePath({
@@ -202,7 +217,12 @@ export function resolveAttachmentPathById(input: {
       return maybePath;
     }
   }
-  return null;
+  return StemcellsOffload.resolveOffloadedPathById(
+    input.attachmentsDir,
+    normalizedId,
+    null,
+    ATTACHMENT_FILENAME_EXTENSIONS,
+  );
 }
 
 export type AttachmentClaimPlan =

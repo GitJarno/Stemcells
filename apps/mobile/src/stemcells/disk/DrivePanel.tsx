@@ -23,6 +23,8 @@ import { DriveHero } from "./DriveHero";
 import { setLookInside, useDriveReading, useDrives } from "./drives";
 import { useMoves } from "./moves";
 import { MoveButton, MovesSection } from "./MovesPanel";
+import { useAttachmentsOffload } from "./attachmentsOffload";
+import { AttachmentsOffloadSection } from "./AttachmentsOffloadPanel";
 import { useWorktreeDrive } from "./worktreeDrive";
 import { WorktreeDriveButton, WorktreeDriveSection } from "./WorktreeDrivePanel";
 import { shelfGroups, useFieldTheme } from "./fieldPicture";
@@ -380,6 +382,7 @@ export function DrivePanel(props: {
   const lookInsideChoice = useLookInside(environmentId, reached, drive, () => measureAgain(key));
   const moves = useMoves(environmentId);
   const worktreeDrive = useWorktreeDrive(environmentId);
+  const attachmentsOffload = useAttachmentsOffload(environmentId);
   const freeSpace = useFreeSpace(environmentId, "replace");
   const [openingFree, setOpeningFree] = useState(false);
   const [openFinding, setOpenFinding] = useState<string | null>(null);
@@ -749,6 +752,10 @@ export function DrivePanel(props: {
 
       {external ? null : (
         <WorktreeDriveSection environmentId={environmentId} status={worktreeDrive} />
+      )}
+
+      {external ? null : (
+        <AttachmentsOffloadSection environmentId={environmentId} status={attachmentsOffload} />
       )}
 
       {external ? null : <MovesSection environmentId={environmentId} moves={moves} />}

@@ -15,7 +15,8 @@ import {
   scopedAuth as auth,
 } from "../upstream/server.fixture.ts";
 import { autoPrepareFile, readAutoPrepare } from "./autoPrepare.ts";
-import { choicesLayer, drivesLayer } from "./http.ts";
+import { attachmentsLayer, choicesLayer, drivesLayer } from "./http.ts";
+import * as StemcellsAttachmentOffload from "./StemcellsAttachmentOffload.ts";
 import * as StemcellsDrives from "./StemcellsDrives.ts";
 import { readHiddenAt, writeHiddenAt } from "./notice.ts";
 
@@ -193,6 +194,104 @@ it.layer(NodeServices.layer)("the disk notice's route", (it) => {
         404,
       );
       assert.strictEqual(yield* status("drive/look-inside", operate, { id: 7 }), 400);
+    }).pipe(Effect.scoped),
+  );
+});
+
+it.layer(NodeServices.layer)("the attachments offload routes", (it) => {
+  it.effect("enforces read and operate scopes, validates bodies, and surfaces conflicts", () =>
+    Effect.gen(function* () {
+      const offloadCalls: Array<string> = [];
+      let backCalls = 0;
+      const stub = Layer.succeed(
+        StemcellsAttachmentOffload.StemcellsAttachmentOffload,
+        StemcellsAttachmentOffload.StemcellsAttachmentOffload.of({
+          status: () =>
+            Effect.succeed({
+              localBytes: 1024,
+              localCount: 2,
+              offloadedBytes: null,
+              offloadedCount: null,
+              eligibleDrives: [],
+              job: null,
+              last: null,
+            }),
+          offload: (driveId) => {
+            if (driveId === "missing") {
+              return Effect.fail(
+                new StemcellsAttachmentOffload.AttachmentOffloadError({
+                  reason: "That drive isn't connected anymore.",
+                }),
+              );
+            }
+            offloadCalls.push(driveId);
+            return Effect.void;
+          },
+          bringBack: () => {
+            backCalls += 1;
+            return Effect.void;
+          },
+        }),
+      );
+      const web = HttpRouter.toWebHandler(
+        attachmentsLayer.pipe(
+          Layer.provideMerge(stub),
+          Layer.provideMerge(auth),
+          Layer.provideMerge(
+            HttpPlatform.layer.pipe(
+              Layer.provideMerge(NodeServices.layer),
+              Layer.provideMerge(Etag.layerWeak),
+            ),
+          ),
+          Layer.provide(NodeServices.layer),
+        ),
+        { disableLogger: true },
+      );
+      yield* Effect.addFinalizer(() => Effect.promise(() => web.dispose()));
+
+      const send = (path: string, scopes: string | null, body?: unknown) =>
+        Effect.promise(() =>
+          web.handler(
+            new Request(`http://127.0.0.1/api/stemcells/disk/${path}`, {
+              method: body === undefined ? "GET" : "POST",
+              headers: {
+                ...(body === undefined ? {} : { "content-type": "application/json" }),
+                ...(scopes === null ? {} : { "x-test-scopes": scopes }),
+              },
+              ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+            }),
+          ),
+        );
+
+      const read = AuthOrchestrationReadScope;
+      const operate = AuthOrchestrationOperateScope;
+
+      assert.strictEqual((yield* send("attachments", null)).status, 401);
+      const got = yield* send("attachments", read);
+      assert.strictEqual(got.status, 200);
+      const gotBody = (yield* Effect.promise(() => got.json())) as { readonly localCount: number };
+      assert.strictEqual(gotBody.localCount, 2);
+
+      assert.strictEqual((yield* send("attachments/offload", null, { driveId: "d1" })).status, 401);
+      assert.strictEqual((yield* send("attachments/offload", read, { driveId: "d1" })).status, 403);
+      assert.strictEqual(
+        (yield* send("attachments/offload", operate, { driveId: 42 })).status,
+        400,
+      );
+
+      const conflict = yield* send("attachments/offload", operate, { driveId: "missing" });
+      assert.strictEqual(conflict.status, 409);
+      assert.deepStrictEqual(yield* Effect.promise(() => conflict.json()), {
+        reason: "That drive isn't connected anymore.",
+      });
+
+      const started = yield* send("attachments/offload", operate, { driveId: "d1" });
+      assert.strictEqual(started.status, 202);
+      assert.deepStrictEqual(offloadCalls, ["d1"]);
+
+      assert.strictEqual((yield* send("attachments/back", read, {})).status, 403);
+      assert.strictEqual((yield* send("attachments/back", operate, {})).status, 202);
+      assert.strictEqual(backCalls, 1);
     }).pipe(Effect.scoped),
   );
 });

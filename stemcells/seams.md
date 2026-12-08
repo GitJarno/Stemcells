@@ -255,6 +255,17 @@ worktree's own volume; and `ProjectSetupScriptRunner.ts` sets a volume-local
 upstream's Worktree location input, with no upstream web seam.
 `worktreeVolume.contract.test.ts` pins the mount-safety seams.
 
+Two more cold server seams keep the rest of Stemcells' state off a tight
+startup disk: `attachmentStore.ts` falls back to a mounted external offload
+folder (`GET`/`POST /api/stemcells/disk/attachments`, tracked by volume UUID
+in `<state>/stemcells/attachments-offload.json`) while new uploads always
+stay on the startup drive so unplugging never interrupts chats
+(`attachmentsOffload.contract.test.ts`); and `DatabaseMaintenance.ts` stages
+SQLite's `VACUUM` temporary copy onto a connected external volume via
+`SQLITE_TMPDIR` when internal free space is below `2× copyBytes`, breaking
+the low-disk compaction deadlock without giving up SQLite-native rollback
+safety (`dbStaging.contract.test.ts`).
+
 ### Concise model names
 
 Stemcells writes a model's name family first, without the vendor word:

@@ -63,3 +63,12 @@ export {
   type WorktreeDriveAnswer,
   type WorktreeDrivePresentation,
 } from "../../../../web/src/stemcells/disk/worktreeDrive.ts";
+export {
+  ATTACHMENTS_OFFLOAD_EVERY_MS,
+  ATTACHMENTS_OFFLOAD_PATH,
+  attachmentsOffloadEnded,
+  attachmentsOffloadPresentation,
+  isAttachmentsOffloadAnswer,
+  type AttachmentOffloadOutcome,
+  type AttachmentsOffloadAnswer,
+} from "../../../../web/src/stemcells/disk/attachmentsOffload.ts";
