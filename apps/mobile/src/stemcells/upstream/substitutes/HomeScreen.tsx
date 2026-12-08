@@ -23,7 +23,6 @@ import {
   type OlderSettledScope,
   useOlderSettledShelf,
   useWorkspaceTabControls,
-  useWorkspaceTabs,
   WorkspaceTabsContext,
   type WorkspaceTabsState,
 } from "../home";
@@ -36,7 +35,7 @@ type Props = Parameters<typeof Upstream.HomeScreen>[0];
 type Place = { readonly environmentId: string; readonly projectId: string };
 
 export function HomeScreen(props: Props) {
-  const workspace = useWorkspaceTabs();
+  const workspace = useWorkspaceTabControls();
   // T3's own word for its list on screen: a sidebar beside a chat counts (`useHomeRouteVisible`).
   const inFront = props.visible;
   const now = useMinute();

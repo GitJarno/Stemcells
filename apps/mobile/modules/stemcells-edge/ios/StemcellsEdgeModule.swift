@@ -18,5 +18,18 @@ public final class StemcellsEdgeModule: Module {
         view.followsBar = follows
       }
     }
+
+    View(StemcellsTabMotionView.self) {
+      ViewName("TabMotion")
+      Prop("selectedSlot") { (view: StemcellsTabMotionView, slot: String) in
+        view.selectedSlot = slot
+      }
+      Prop("readySlots") { (view: StemcellsTabMotionView, slots: [String]) in
+        view.readySlots = slots
+      }
+      Prop("backdropColor") { (view: StemcellsTabMotionView, color: UIColor?) in
+        view.backdropColor = color
+      }
+    }
   }
 }

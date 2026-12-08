@@ -1,3 +1,4 @@
+import { TabMotion, useRailTabWarmSlots } from "../../../stemcells/rail/workspaceTabs";
 import { useGT, useMessages } from "gt-react-native";
 import {
   WORKSPACE_TAB_LABELS,
@@ -48,6 +49,8 @@ function RetainedWorkspaceTab(props: {
   readonly active: boolean;
   /** Render a slot that hasn't been shown yet: its header, and the page it opens with. */
   readonly prewarm: boolean;
+  /** Mount the slot's full body off-screen so tapping it on a vertical rail moves on frame 0. */
+  readonly fullWarm: boolean;
   readonly setMountedSlots: Dispatch<SetStateAction<ReadonlySet<string>>>;
   readonly setPrewarmRequests: Dispatch<SetStateAction<ReadonlyMap<string, number>>>;
   readonly children: (workspace: SlotWorkspace, headerOnly: boolean) => ReactNode;
@@ -75,16 +78,34 @@ function RetainedWorkspaceTab(props: {
   };
   const [content, setContent] = useState(
     props.active
-      ? { source: workspace, workspace: slotWorkspace, children: props.children, headerOnly: false }
+      ? {
+          source: workspace,
+          workspace: slotWorkspace,
+          children: props.children,
+          headerOnly: false,
+          inactiveWarm: false,
+        }
       : null,
   );
+  const prewarmedFullRef = useRef(false);
+  const [fullWarmCommitted, setFullWarmCommitted] = useState(false);
   const stale = content?.source !== workspace || content?.children !== props.children;
-  if (props.active && (content?.headerOnly !== false || stale))
+  if (props.active && (content?.headerOnly !== false || content.inactiveWarm || stale))
     setContent({
       source: workspace,
       workspace: slotWorkspace,
       children: props.children,
       headerOnly: false,
+      inactiveWarm: false,
+    });
+  // Warm the slot's full body once while inactive, then freeze it until selected so it has zero idle cost.
+  else if (!props.active && props.fullWarm && (content === null || content.headerOnly))
+    setContent({
+      source: workspace,
+      workspace: slotWorkspace,
+      children: props.children,
+      headerOnly: false,
+      inactiveWarm: true,
     });
   // A slot not shown yet follows the workspace, so the page it opens with stays current.
   else if (!props.active && props.prewarm && (content === null || (content.headerOnly && stale)))
@@ -93,11 +114,13 @@ function RetainedWorkspaceTab(props: {
       workspace: slotWorkspace,
       children: props.children,
       headerOnly: true,
+      inactiveWarm: false,
     });
   const activity = {
     active: props.active,
     isActive,
     headerOnly: content?.headerOnly === true,
+    warmHeaders: content?.inactiveWarm === true && !fullWarmCommitted,
   };
   const [optionsByRoute, setOptionsByRoute] = useState<ReadonlyMap<string, object>>(new Map());
   // Stable, so writers and the cleanups that depend on them don't re-run on every write.
@@ -131,6 +154,7 @@ function RetainedWorkspaceTab(props: {
       }),
     [slot, setMountedSlots],
   );
+  const inactiveWarm = content?.inactiveWarm === true;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks UIKit to prewarm a hidden header after each write, since bar items it rebuilds fade in on their own first entry
   useEffect(() => {
     if (!headerOnly || optionsByRoute.size === 0) return;
@@ -139,8 +163,21 @@ function RetainedWorkspaceTab(props: {
     );
     return () => cancelAnimationFrame(frame);
   }, [headerOnly, optionsByRoute, slot, setPrewarmRequests]);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- asks UIKit once to lay out and upload GPU layers for a full-warmed hidden tab
+  useEffect(() => {
+    if (!inactiveWarm || prewarmedFullRef.current || optionsByRoute.size === 0) return;
+    const frame = requestAnimationFrame(() => {
+      if (prewarmedFullRef.current) return;
+      prewarmedFullRef.current = true;
+      setFullWarmCommitted(true);
+      setPrewarmRequests((current) => new Map(current).set(slot, (current.get(slot) ?? 0) + 1));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [inactiveWarm, optionsByRoute.size, slot, setPrewarmRequests]);
   // Built apart from the providers: a header option write re-renders their readers, not the tab.
-  const body = content ? content.children(content.workspace, content.headerOnly) : null;
+  const body = content
+    ? content.children(content.workspace, content.headerOnly || content.inactiveWarm)
+    : null;
   return content ? (
     <NativeWorkspaceTabActivityContext value={activity}>
       <WorkspaceSlotOptionsContext value={slotOptions}>
@@ -211,9 +248,20 @@ export function WorkspaceNativeTabs(props: {
     const handle = requestIdleCallback(() => setPrewarm(true), { timeout: 2_000 });
     return () => cancelIdleCallback(handle);
   }, [prewarmReady, prewarm]);
+  const availableSlots = NATIVE_WORKSPACE_TAB_SLOTS.filter((slot, index) => {
+    const settings = slot === "settings";
+    return Boolean(settings ? (overflow ?? selectedTab) : primaryTabs[index]);
+  });
+  const { enabled: railFullWarm, slots: fullWarmSlots } = useRailTabWarmSlots({
+    availableSlots,
+    activeSlot: selectedScreenKey,
+    mountedSlots,
+  });
+  const readySlots = [...mountedSlots];
   const request = { selectedScreenKey, baseProvenance: provenance };
   return (
     <View style={{ flex: 1 }}>
+      <TabMotion selectedSlot={selectedScreenKey} readySlots={readySlots} />
       <WorkspaceColumnMetricsContext value={sharedColumnMetrics}>
         <Tabs.Host
           navStateRequest={request}
@@ -276,7 +324,8 @@ export function WorkspaceNativeTabs(props: {
                 <RetainedWorkspaceTab
                   slot={slot}
                   tab={tab}
-                  prewarm={prewarm}
+                  prewarm={prewarm && !railFullWarm}
+                  fullWarm={fullWarmSlots.has(slot)}
                   setMountedSlots={setMountedSlots}
                   setPrewarmRequests={setPrewarmRequests}
                   active={settings ? selectedSlot === -1 : selectedSlot === index}
