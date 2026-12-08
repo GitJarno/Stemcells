@@ -41,6 +41,8 @@ import { DriveHero, useFieldTheme } from "./DriveHero";
 import { DriveShelf } from "./DriveShelf";
 import { MoveControl, MovesSection } from "./DiskMoves";
 import { useMoves } from "./movesReading";
+import { AttachmentsOffloadSection } from "./AttachmentsOffloadSection";
+import { useAttachmentsOffload } from "./attachmentsOffloadReading";
 import { WorktreeDriveControl, WorktreeDriveSection } from "./WorktreeDriveSection";
 import { useWorktreeDrive } from "./worktreeDriveReading";
 import type { WorktreeDriveAnswer } from "./worktreeDrive";
@@ -542,6 +544,7 @@ export function DiskSettingsPanel() {
   const nowMs = useNowMinuteMs();
   const moves = useMoves(environmentId);
   const worktreeDrive = useWorktreeDrive(environmentId);
+  const attachmentsOffload = useAttachmentsOffload(environmentId);
   const { colors } = useFieldTheme();
 
   const volume =
@@ -796,6 +799,14 @@ export function DiskSettingsPanel() {
 
       {environmentId !== null && !external ? (
         <WorktreeDriveSection environmentId={environmentId} status={worktreeDrive} />
+      ) : null}
+
+      {environmentId !== null && !external ? (
+        <AttachmentsOffloadSection
+          environmentId={environmentId}
+          status={attachmentsOffload}
+          nowMs={nowMs}
+        />
       ) : null}
 
       {environmentId !== null && !external ? (

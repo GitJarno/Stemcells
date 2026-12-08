@@ -183,3 +183,35 @@ export const DISK_WORKTREES = {
   failed: "Couldn't change where new worktrees go",
   unreachable: "Couldn't reach the machine",
 } as const;
+
+/** Offloading chat attachments to an external drive (`apps/server/src/stemcells/disk/StemcellsAttachmentOffload.ts`). */
+export const DISK_ATTACHMENTS = {
+  section: "Attachments",
+  title: "Chat attachments",
+  offloadTo: (drive: string) => `Offload to ${drive}`,
+  offloadMore: (drive: string) => `Offload new to ${drive}`,
+  offloadMenu: "Offload to…",
+  bringBack: "Bring back",
+  bringBackConfirm: (drive: string) =>
+    `Copies offloaded attachments from ${drive} back to this Mac, then removes the copies on ${drive}.`,
+  localNote: (files: number, size: string) =>
+    `${size} across ${files === 1 ? "1 file" : `${files.toLocaleString("en-US")} files`} on this Mac. Offloading copies them to an external drive, verifies each file, and keeps new uploads working locally even when unplugged.`,
+  offloadedNote: (drive: string, offloadedSize: string, localSize: string | null) =>
+    localSize === null
+      ? `${offloadedSize} kept on ${drive}. Attachments open automatically while ${drive} is connected; new uploads stay on this Mac.`
+      : `${offloadedSize} kept on ${drive}, ${localSize} newer on this Mac. Offload again anytime to move newer files too.`,
+  disconnectedNote: (drive: string, localSize: string | null) =>
+    localSize === null
+      ? `${drive} isn't connected. New uploads save on this Mac; plug ${drive} in to open offloaded attachments or bring them back.`
+      : `${drive} isn't connected (${localSize} newer on this Mac). Plug ${drive} in to open offloaded attachments or move newer ones.`,
+  offloading: (drive: string) => `Offloading attachments to ${drive}`,
+  bringingBack: (drive: string) => `Bringing attachments back from ${drive}`,
+  progress: (doneSize: string, totalSize: string, doneFiles: number, totalFiles: number) =>
+    `${doneSize} of ${totalSize} (${doneFiles.toLocaleString("en-US")} of ${totalFiles.toLocaleString("en-US")} files)`,
+  measuring: "Measuring attachments",
+  finishing: "Finishing up",
+  offloadedDone: (drive: string, size: string) => `Offloaded ${size} of attachments to ${drive}`,
+  broughtBackDone: (size: string) => `Brought ${size} of attachments back to this Mac`,
+  failed: "Couldn't transfer attachments",
+  unreachable: "Couldn't reach the machine",
+} as const;
