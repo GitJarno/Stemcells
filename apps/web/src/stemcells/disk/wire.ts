@@ -72,6 +72,8 @@ export interface Drive {
   readonly detail: string | null;
   readonly lookInside: boolean;
   readonly canLookInside: boolean;
+  /** True when macOS reports a USB 2.0 (480 Mb/s) or slower link. */
+  readonly slowLink?: boolean;
 }
 
 /** A drive's reading: the startup drive's measurement, or a look inside another (`/drive`). */

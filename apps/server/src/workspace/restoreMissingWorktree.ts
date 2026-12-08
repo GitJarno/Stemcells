@@ -1,3 +1,4 @@
+import * as Stemcells from "../stemcells/upstream/worktreeVolume.ts";
 import {
   ThreadId,
   type OrchestrationV2LinkOrigin,
@@ -33,11 +34,15 @@ export class WorktreeRecreateError extends Schema.TaggedError<WorktreeRecreateEr
   {
     worktreePath: Schema.String,
     branch: Schema.String,
+    detail: Schema.optional(Schema.String),
     cause: Schema.Defect(),
   },
 ) {
   override get message(): string {
-    return `Could not recreate the worktree for branch '${this.branch}' at ${this.worktreePath}.`;
+    return (
+      this.detail ??
+      `Could not recreate the worktree for branch '${this.branch}' at ${this.worktreePath}.`
+    );
   }
 }
 
@@ -271,6 +276,15 @@ export const makeRestoreMissingWorktree = Effect.gen(function* () {
     const { worktreePath, branch } = thread;
     if (worktreePath === null) return;
     if (branch === null) return yield* recreateScratchFolder(thread, worktreePath);
+    const disconnected = Stemcells.disconnectedVolumeMessage(worktreePath);
+    if (disconnected !== null) {
+      return yield* new WorktreeRecreateError({
+        worktreePath,
+        branch,
+        detail: disconnected,
+        cause: new Error(disconnected),
+      });
+    }
     // A task folder can miss one repository's worktree while the thread's own folder is there.
     const taskFolder = yield* taskFolders.find(worktreePath).pipe(Effect.orElseSucceed(() => null));
     if (taskFolder !== null) {

@@ -155,3 +155,31 @@ export const DISK_MOVE = {
   unreachable: "Couldn't reach the machine",
   couldNot: "Couldn't move it",
 } as const;
+
+/** Keeping new worktrees on an external drive (`apps/server/src/stemcells/disk/StemcellsWorktreeDrive.ts`). */
+export const DISK_WORKTREES = {
+  section: "Worktree drive",
+  title: "New worktrees",
+  thisMac: "This Mac",
+  onDrive: (drive: string) => `On ${drive}`,
+  pickDrive: (drive: string) => `New worktrees on ${drive}`,
+  pickDriveMenu: "New worktrees on…",
+  backToMac: "Use this Mac",
+  onMacNote:
+    "New worktrees are created on this Mac. Choose a connected APFS drive to keep them off the startup disk.",
+  onDriveNote: (drive: string) =>
+    `New worktrees are created on ${drive} with a co-located checkout cache and pnpm store. Existing worktrees stay where they are.`,
+  disconnectedNote: (drive: string) =>
+    `${drive} isn't connected. New worktrees use this Mac until you plug it in; existing worktrees on it wait for the drive.`,
+  customNote: (path: string) => `New worktrees are created in ${path}.`,
+  customDisconnectedNote:
+    "The external worktree drive isn't connected. New worktrees use this Mac until you plug it in.",
+  slowLinkNote:
+    "Connected at USB 2.0 speed (480 Mb/s). Use a 10 Gbps USB-C or Thunderbolt data cable for fast builds and installs.",
+  spaceInPathNote:
+    "This drive's name has a space in it, which some build tools mishandle. Renaming it without spaces avoids path issues.",
+  switched: (drive: string) => `New worktrees will go on ${drive}`,
+  switchedBack: "New worktrees will go on this Mac",
+  failed: "Couldn't change where new worktrees go",
+  unreachable: "Couldn't reach the machine",
+} as const;

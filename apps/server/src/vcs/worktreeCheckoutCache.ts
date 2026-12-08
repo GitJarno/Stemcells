@@ -1,3 +1,4 @@
+import * as Stemcells from "../stemcells/upstream/worktreeVolume.ts";
 // @effect-diagnostics nodeBuiltinImport:off - Git index stat data needs bigint lstat, which FileSystem lacks.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
@@ -115,6 +116,12 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
   // Bumped by `clear`, so a build that started before it does not publish its result.
   let generation = 0;
   const { cacheDir, execute } = input;
+  const externalCacheDirs = new Set<string>();
+  const cacheDirFor = (worktreePath: string) => {
+    const resolved = Stemcells.checkoutCacheDirForWorktree(worktreePath, cacheDir);
+    if (resolved !== cacheDir) externalCacheDirs.add(resolved);
+    return resolved;
+  };
 
   const git = (
     operation: string,
@@ -148,6 +155,7 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
   const describe = Effect.fn("WorktreeCheckoutCache.describe")(function* (
     cwd: string,
     rev: string,
+    rootCacheDir: string = cacheDir,
   ) {
     const stdout = yield* git("describe", cwd, [
       "rev-parse",
@@ -182,7 +190,7 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
       commit,
       tree,
       indexHook: path.resolve(cwd, indexHook),
-      bucket: path.join(cacheDir, repositoryKey),
+      bucket: path.join(rootCacheDir, repositoryKey),
     };
   });
 
@@ -519,7 +527,8 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
   }) {
     if (!(yield* gitSupported)) return false;
     const worktreePath = path.resolve(input.cwd, input.worktreePath);
-    const requested = yield* describe(input.cwd, input.refName);
+    const targetCacheDir = cacheDirFor(worktreePath);
+    const requested = yield* describe(input.cwd, input.refName, targetCacheDir);
     if (requested === null) return false;
     const entries = yield* listEntries(requested.bucket);
     if (entries.length === 0) return false;
@@ -710,7 +719,8 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
     generationAtStart: number,
   ) {
     if (!(yield* gitSupported)) return;
-    const target = yield* describe(worktreePath, "HEAD");
+    const targetCacheDir = cacheDirFor(worktreePath);
+    const target = yield* describe(worktreePath, "HEAD", targetCacheDir);
     if (target === null) return;
     const entryFingerprint = yield* fingerprint(worktreePath, target.commonDir);
     if (entryFingerprint === null) return;
@@ -802,8 +812,8 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
       { discard: true },
     );
     const now = yield* Clock.currentTimeMillis;
-    for (const name of yield* fileSystem.readDirectory(cacheDir)) {
-      const bucket = path.join(cacheDir, name);
+    for (const name of yield* fileSystem.readDirectory(targetCacheDir)) {
+      const bucket = path.join(targetCacheDir, name);
       if (bucket === target.bucket) continue;
       if (name.includes(".trash-")) {
         yield* removeIfAbandoned(bucket, ABANDONED_TRASH_MS);
@@ -837,15 +847,19 @@ export const makeWorktreeCheckoutCache = Effect.fn("WorktreeCheckoutCache.make")
   /** Deletes every cached checkout in the background; builds already running are dropped. */
   const clear = Effect.suspend(() => {
     generation++;
-    return fileSystem.exists(cacheDir);
-  }).pipe(
-    Effect.flatMap((exists) =>
-      exists
-        ? discard(cacheDir).pipe(builds.withPermits(1), Effect.forkIn(scope), Effect.asVoid)
-        : Effect.void,
-    ),
-    Effect.ignore,
-  );
+    const dirs = [cacheDir, ...externalCacheDirs];
+    externalCacheDirs.clear();
+    return Effect.forEach(dirs, (dir) =>
+      fileSystem.exists(dir).pipe(
+        Effect.flatMap((exists) =>
+          exists
+            ? discard(dir).pipe(builds.withPermits(1), Effect.forkIn(scope), Effect.asVoid)
+            : Effect.void,
+        ),
+        Effect.ignore,
+      ),
+    ).pipe(Effect.asVoid);
+  });
 
   /** Pass to `schedule` from before a checkout starts. */
   const currentGeneration = Effect.sync(() => generation);

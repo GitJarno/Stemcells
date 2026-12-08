@@ -1,3 +1,4 @@
+import * as Stemcells from "../stemcells/upstream/worktreeVolume.ts";
 import { linkOriginIsFenced, ProjectId, type ProjectScript, ThreadId } from "@t3tools/contracts";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
 import {
@@ -550,6 +551,7 @@ export const make = Effect.gen(function* () {
         project: { cwd: project.workspaceRoot },
         worktreePath: input.worktreePath,
       }),
+      ...(trigger === "setup" ? Stemcells.externalWorktreeScriptEnv(input.worktreePath) : {}),
       // Before client attachment, truecolor probes wait for terminal replies nobody can send.
       COLORTERM: "",
       // Project scripts keep the default shell; the preference is for interactive terminals only.

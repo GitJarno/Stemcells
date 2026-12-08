@@ -45,6 +45,7 @@ import * as UpstreamUsageLimitsPooled from "../../../components/usage/UsageLimit
 import * as UpstreamUsageProviders from "../../../components/usage/usageProviders";
 import * as UpstreamThreadDetailsUsage from "../../../components/chat/ThreadDetailsUsage";
 import * as UpstreamSettingsSearch from "../../../components/settings/settingsSearch";
+import * as UpstreamStorageSettings from "../../../components/settings/StorageSettings";
 import * as UpstreamDraftHeroHeadline from "../../../components/chat/DraftHeroHeadline";
 import * as UpstreamCommandPaletteLogic from "../../../components/CommandPalette.logic";
 import * as UpstreamWelcomePageLogic from "../../../onboarding/welcomePage.logic";
@@ -117,6 +118,7 @@ import * as OurUpdateNotice from "./providerUpdateRequiredModels";
 import * as OurRightPanelSheet from "./RightPanelSheet";
 import * as OurRightPanelTabs from "./RightPanelTabs";
 import * as OurSettingsSearch from "./settingsSearch";
+import * as OurStorageSettings from "./StorageSettings";
 import * as OurSubagentDisplay from "./subagentDisplay";
 import * as OurSubagentRuntime from "./subagentRuntime";
 import * as OurThreadExecution from "./threadExecution";
@@ -205,6 +207,20 @@ interface Case {
 }
 
 const CASES: Readonly<Record<string, Case>> = {
+  "apps/web/src/components/settings/StorageSettings.tsx": {
+    upstream: UpstreamStorageSettings,
+    substitute: OurStorageSettings satisfies typeof UpstreamStorageSettings,
+    importers: {
+      "apps/web/src/components/settings/WorktreesSettings.tsx": [
+        "./StorageSettings",
+        ["WorktreeCleanupSection", "WorktreesDirectoryRow"],
+      ],
+      "apps/web/src/components/settings/SettingsPanels.tsx": [
+        "./StorageSettings",
+        ["StorageCleanupSections"],
+      ],
+    },
+  },
   "apps/web/src/components/GitHubStarPrompt.tsx": {
     upstream: UpstreamStarPrompt,
     substitute: OurStarPrompt satisfies typeof UpstreamStarPrompt,

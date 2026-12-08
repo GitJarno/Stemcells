@@ -17,7 +17,9 @@ import {
 import * as ServerConfig from "../../config.ts";
 import * as ProjectStore from "../../orchestration-v2/ProjectStore.ts";
 import * as ProjectionStore from "../../orchestration-v2/ProjectionStore.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import * as Option from "effect/Option";
+import * as Schema from "effect/Schema";
 import type { WorktreeCellStatus } from "../disk/insights.ts";
 
 // What Settings › Disk takes from upstream: its request authentication (the
@@ -112,6 +114,41 @@ export const knownFoldersReader = Effect.gen(function* () {
         ),
     }),
   );
+});
+
+export class WorktreesDirectoryWriteError extends Schema.TaggedError<WorktreesDirectoryWriteError>()(
+  "WorktreesDirectoryWriteError",
+  { cause: Schema.Defect() },
+) {
+  override get message(): string {
+    return "Couldn't update the worktrees directory setting.";
+  }
+}
+
+export interface WorktreesDirectoryStore {
+  readonly get: () => Effect.Effect<string>;
+  readonly set: (directory: string) => Effect.Effect<void, WorktreesDirectoryWriteError>;
+}
+
+/** Reads and writes upstream's `worktreesDirectory` server setting when settings are provided. */
+export const worktreesDirectoryStore = Effect.gen(function* () {
+  const settingsOpt = yield* Effect.serviceOption(ServerSettings.ServerSettingsService);
+  return {
+    get: () =>
+      Option.isNone(settingsOpt)
+        ? Effect.succeed("")
+        : settingsOpt.value.getSettings.pipe(
+            Effect.map((settings) => settings.worktreesDirectory),
+            Effect.orElseSucceed(() => ""),
+          ),
+    set: (worktreesDirectory: string) =>
+      Option.isNone(settingsOpt)
+        ? Effect.void
+        : settingsOpt.value.updateSettings({ worktreesDirectory }).pipe(
+            Effect.asVoid,
+            Effect.mapError((cause) => new WorktreesDirectoryWriteError({ cause })),
+          ),
+  } satisfies WorktreesDirectoryStore;
 });
 
 /**

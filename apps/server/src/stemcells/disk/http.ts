@@ -26,6 +26,7 @@ import {
 import * as StemcellsDisk from "./StemcellsDisk.ts";
 import * as StemcellsDrives from "./StemcellsDrives.ts";
 import * as StemcellsMoves from "./StemcellsMoves.ts";
+import * as StemcellsWorktreeDrive from "./StemcellsWorktreeDrive.ts";
 import { isMovable } from "./moves.ts";
 import type { DiskItem, DiskVolume } from "./walk.ts";
 import { WarnBelow, writeWarnBelow } from "./warn.ts";
@@ -441,10 +442,63 @@ const movesLayer = HttpRouter.use((router) =>
   }),
 );
 
+const WorktreeDriveChoice = Schema.Struct({
+  driveId: Schema.NullOr(Schema.String.check(Schema.isMaxLength(64))),
+});
+
+/**
+ * GET .../worktrees: where new worktrees go and which drives can hold them;
+ * POST .../worktrees `{ driveId: string | null }` switches to a drive or back to the startup drive.
+ */
+export const worktreesLayer = HttpRouter.use((router) =>
+  Effect.gen(function* () {
+    const worktrees = yield* StemcellsWorktreeDrive.StemcellsWorktreeDrive;
+    yield* router.add(
+      "GET",
+      `${DISK_PATH}/worktrees`,
+      UpstreamDisk.withReadAccess(
+        Effect.map(worktrees.status(), (status) =>
+          HttpServerResponse.jsonUnsafe(status, { headers: NO_STORE }),
+        ),
+      ),
+    );
+    yield* router.add(
+      "POST",
+      `${DISK_PATH}/worktrees`,
+      UpstreamDisk.withOperateAccess(
+        Effect.gen(function* () {
+          const body = yield* HttpServerRequest.schemaBodyJson(WorktreeDriveChoice).pipe(
+            Effect.option,
+          );
+          if (Option.isNone(body)) {
+            return HttpServerResponse.text("Expected { driveId: string | null }.", {
+              status: 400,
+            });
+          }
+          return yield* worktrees.choose(body.value.driveId).pipe(
+            Effect.map((status) => HttpServerResponse.jsonUnsafe(status, { headers: NO_STORE })),
+            Effect.catchTags({
+              WorktreeDriveError: (error) =>
+                Effect.succeed(
+                  HttpServerResponse.jsonUnsafe(
+                    { reason: error.reason },
+                    { status: 409, headers: NO_STORE },
+                  ),
+                ),
+            }),
+          );
+        }),
+      ),
+    );
+  }),
+);
+
 export const layer = Layer.mergeAll(
   readLayer,
   choicesLayer,
-  Layer.mergeAll(drivesLayer, movesLayer.pipe(Layer.provide(StemcellsMoves.layer))).pipe(
-    Layer.provide(StemcellsDrives.layer),
-  ),
+  Layer.mergeAll(
+    drivesLayer,
+    movesLayer.pipe(Layer.provide(StemcellsMoves.layer)),
+    worktreesLayer.pipe(Layer.provide(StemcellsWorktreeDrive.layer)),
+  ).pipe(Layer.provide(StemcellsDrives.layer)),
 );

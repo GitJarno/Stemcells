@@ -60,6 +60,8 @@ export interface Drive {
   readonly lookInside: boolean;
   /** False without a UUID to remember the choice by, and for the startup drive, always measured. */
   readonly canLookInside: boolean;
+  /** True when the drive is connected over a USB 2.0 (480 Mb/s) or slower link. */
+  readonly slowLink?: boolean;
 }
 
 export interface DriveLook {
@@ -128,6 +130,7 @@ export interface DrivePlace {
   readonly mount: string;
   readonly filesystem: string | null;
   readonly owners: boolean | null;
+  readonly slowLink?: boolean;
 }
 
 export const drivesFile = (stateDir: string) => `${stateDir}/stemcells/disk-drives.json`;
@@ -252,6 +255,7 @@ export const makeDrives = Effect.fn("StemcellsDrives.make")(function* (
         detail: driveDetail(info),
         lookInside: info.uuid !== null && opened.has(info.uuid),
         canLookInside: info.uuid !== null,
+        ...(info.slowLink ? { slowLink: true } : {}),
       });
     }
     for (const key of infos.keys()) if (!seen.has(key)) infos.delete(key);
@@ -390,6 +394,7 @@ export const makeDrives = Effect.fn("StemcellsDrives.make")(function* (
       mount,
       filesystem: info?.filesystem ?? filesystems.get(id) ?? null,
       owners: info?.owners ?? null,
+      slowLink: info?.slowLink ?? drive.slowLink ?? false,
     } satisfies DrivePlace;
   });
 
