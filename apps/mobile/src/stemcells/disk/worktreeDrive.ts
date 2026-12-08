@@ -3,7 +3,12 @@ import { AppState } from "react-native";
 
 import { useMachineConnection } from "../upstream/disk";
 import { callLine, refreshDrives } from "./drives";
-import { WORKTREE_DRIVE_EVERY_MS, WORKTREE_DRIVE_PATH, type WorktreeDriveAnswer } from "./kit";
+import {
+  isWorktreeDriveAnswer,
+  WORKTREE_DRIVE_EVERY_MS,
+  WORKTREE_DRIVE_PATH,
+  type WorktreeDriveAnswer,
+} from "./kit";
 
 // Where a machine creates new worktrees, read from its own server when reachable directly.
 
@@ -26,7 +31,9 @@ function makeWorktreeDriveStore(environmentId: string) {
     reading = true;
     const answer = await callLine(environmentId, WORKTREE_DRIVE_PATH);
     reading = false;
-    if (answer.ok && answer.status === 200) take(answer.body as WorktreeDriveAnswer);
+    if (answer.ok && answer.status === 200 && isWorktreeDriveAnswer(answer.body)) {
+      take(answer.body);
+    }
     schedule();
   };
   return {
@@ -73,8 +80,8 @@ export async function chooseWorktreeDrive(
 > {
   const answer = await callLine(environmentId, WORKTREE_DRIVE_PATH, { driveId });
   if (!answer.ok) return { ok: false, reason: null };
-  if (answer.status === 200) {
-    const status = answer.body as WorktreeDriveAnswer;
+  if (answer.status === 200 && isWorktreeDriveAnswer(answer.body)) {
+    const status = answer.body;
     storeOf(environmentId).take(status);
     void refreshDrives(environmentId);
     return { ok: true, status };

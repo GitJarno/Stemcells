@@ -31,11 +31,25 @@ export interface WorktreeDriveAnswer {
   readonly eligibleDrives: ReadonlyArray<EligibleWorktreeDrive>;
 }
 
+/** Runtime check so older servers or fallback mocks never hand a wrong shape to the UI. */
+export function isWorktreeDriveAnswer(value: unknown): value is WorktreeDriveAnswer {
+  if (typeof value !== "object" || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return (
+    (candidate.where === "startup" ||
+      candidate.where === "drive" ||
+      candidate.where === "custom") &&
+    Array.isArray(candidate.eligibleDrives) &&
+    typeof candidate.fallbackActive === "boolean" &&
+    typeof candidate.spaceInPath === "boolean"
+  );
+}
+
 /** Eligible drives with at least 2 GB free that are not already selected for new worktrees. */
 export function worktreeDriveOffer(
   status: WorktreeDriveAnswer | null,
 ): ReadonlyArray<EligibleWorktreeDrive> {
-  if (status === null) return [];
+  if (status === null || !Array.isArray(status.eligibleDrives)) return [];
   const activeId = status.where === "drive" ? status.drive?.id : null;
   return status.eligibleDrives.filter(
     (drive) => drive.free >= MIN_WORKTREE_DRIVE_FREE_BYTES && drive.id !== activeId,
@@ -56,7 +70,7 @@ export interface WorktreeDrivePresentation {
 export function worktreeDrivePresentation(
   status: WorktreeDriveAnswer | null,
 ): WorktreeDrivePresentation {
-  if (status === null) {
+  if (status === null || !Array.isArray(status.eligibleDrives)) {
     return {
       visible: false,
       title: DISK_WORKTREES.title,

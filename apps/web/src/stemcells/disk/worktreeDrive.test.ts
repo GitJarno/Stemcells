@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import {
+  isWorktreeDriveAnswer,
   worktreeDriveOffer,
   worktreeDrivePresentation,
   type WorktreeDriveAnswer,
@@ -23,6 +24,22 @@ const SLOW_DRIVE = {
   detail: "USB · APFS",
   slowLink: true,
 } as const;
+
+describe("isWorktreeDriveAnswer", () => {
+  it("accepts valid answers and rejects unrelated payloads", () => {
+    expect(isWorktreeDriveAnswer(null)).toBe(false);
+    expect(isWorktreeDriveAnswer({ volume: { total: 1 }, map: null })).toBe(false);
+    expect(
+      isWorktreeDriveAnswer({
+        where: "startup",
+        path: null,
+        fallbackActive: false,
+        spaceInPath: false,
+        eligibleDrives: [],
+      }),
+    ).toBe(true);
+  });
+});
 
 describe("worktreeDriveOffer", () => {
   it("offers eligible drives with at least 2 GB free that are not already active", () => {

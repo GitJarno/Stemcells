@@ -54,6 +54,7 @@ export {
   type MovesAnswer,
 } from "../../../../web/src/stemcells/disk/moves.ts";
 export {
+  isWorktreeDriveAnswer,
   WORKTREE_DRIVE_EVERY_MS,
   WORKTREE_DRIVE_PATH,
   worktreeDriveOffer,

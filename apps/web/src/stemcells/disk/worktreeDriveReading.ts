@@ -4,6 +4,7 @@ import type { EnvironmentId } from "../upstream/disk";
 import { callMachine } from "../upstream/machines";
 import { refreshDrives } from "./diskReading";
 import {
+  isWorktreeDriveAnswer,
   WORKTREE_DRIVE_EVERY_MS,
   WORKTREE_DRIVE_PATH,
   type WorktreeDriveAnswer,
@@ -30,7 +31,9 @@ function makeWorktreeDriveStore(environmentId: EnvironmentId) {
     reading = true;
     const answer = await callMachine(environmentId, WORKTREE_DRIVE_PATH);
     reading = false;
-    if (answer.ok && answer.status === 200) take(answer.body as WorktreeDriveAnswer);
+    if (answer.ok && answer.status === 200 && isWorktreeDriveAnswer(answer.body)) {
+      take(answer.body);
+    }
     schedule();
   };
   return {
@@ -75,8 +78,8 @@ export async function chooseWorktreeDrive(
 > {
   const answer = await callMachine(environmentId, WORKTREE_DRIVE_PATH, { driveId });
   if (!answer.ok) return { ok: false, reason: null };
-  if (answer.status === 200) {
-    const status = answer.body as WorktreeDriveAnswer;
+  if (answer.status === 200 && isWorktreeDriveAnswer(answer.body)) {
+    const status = answer.body;
     storeOf(environmentId).take(status);
     void refreshDrives(environmentId);
     return { ok: true, status };
