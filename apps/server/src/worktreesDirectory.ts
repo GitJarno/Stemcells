@@ -1,3 +1,4 @@
+import * as Stemcells from "./stemcells/upstream/worktreeVolume.ts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
@@ -8,8 +9,7 @@ import { expandHomePath } from "@t3tools/provider-core/server/pathExpansion";
 import * as ServerConfig from "./config.ts";
 import * as ServerSettings from "./serverSettings.ts";
 
-/** Null for filesystem roots or settings not absolute on this host, including synced foreign-platform paths. */
-export function resolveWorktreesDirectory(
+function resolveConfiguredWorktreesDirectory(
   setting: string,
   defaultDir: string,
   path: Path.Path,
@@ -20,6 +20,17 @@ export function resolveWorktreesDirectory(
   if (!path.isAbsolute(expanded)) return null;
   const resolved = path.resolve(expanded);
   return isFilesystemRoot(resolved, path) ? null : resolved;
+}
+
+/** Null for filesystem roots or settings not absolute on this host, including synced foreign-platform paths. */
+export function resolveWorktreesDirectory(
+  setting: string,
+  defaultDir: string,
+  path: Path.Path,
+  home: string,
+): string | null {
+  const resolved = resolveConfiguredWorktreesDirectory(setting, defaultDir, path, home);
+  return resolved === null ? null : Stemcells.fallbackIfUnmountedVolume(resolved, defaultDir);
 }
 
 /** Callers re-check after resolving symlinks: a link can point at a root. */
@@ -38,7 +49,7 @@ export function managedWorktreesDirectories(
 ): ReadonlyArray<string> {
   const directories = new Set([defaultDir]);
   for (const setting of [settings.worktreesDirectory, ...settings.previousWorktreesDirectories]) {
-    const directory = resolveWorktreesDirectory(setting, defaultDir, path, home);
+    const directory = resolveConfiguredWorktreesDirectory(setting, defaultDir, path, home);
     if (directory !== null) directories.add(directory);
   }
   return [...directories];

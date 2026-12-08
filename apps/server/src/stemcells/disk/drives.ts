@@ -95,6 +95,8 @@ export interface DiskInfo {
   readonly filesystem: string | null;
   /** False on a volume set to ignore file ownership, which simulators can't boot from. */
   readonly owners: boolean | null;
+  /** True when macOS reports a USB 2.0 (High-Speed 480 Mb/s) or slower link on the bus. */
+  readonly slowLink: boolean;
 }
 
 const XML_ENTITIES: Readonly<Record<string, string>> = {
@@ -118,17 +120,23 @@ const plistBool = (plist: string, key: string): boolean | null => {
 
 const UUID = /^[0-9A-Fa-f]{8}(?:-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}$/;
 
+/** USB 2.0 High-Speed (`port-hs@`, EHCI) or Full-Speed (`port-fs@`, OHCI/UHCI) device tree paths. */
+const SLOW_USB_TREE = /(?:port-(?:hs|fs)@|usb-(?:ehci|ohci|uhci))/i;
+
 /** The few keys of `diskutil info -plist <mount>` that say what a volume is. */
 export function parseDiskInfo(plist: string): DiskInfo {
   const uuid = plistString(plist, "VolumeUUID");
+  const bus = plistString(plist, "BusProtocol");
+  const deviceTreePath = plistString(plist, "DeviceTreePath");
   return {
     name: plistString(plist, "VolumeName"),
     uuid: uuid !== null && UUID.test(uuid) ? uuid.toUpperCase() : null,
-    bus: plistString(plist, "BusProtocol"),
+    bus,
     internal: plistBool(plist, "Internal") ?? false,
     solidState: plistBool(plist, "SolidState"),
     filesystem: plistString(plist, "FilesystemType"),
     owners: plistBool(plist, "GlobalPermissionsEnabled"),
+    slowLink: bus === "USB" && deviceTreePath !== null && SLOW_USB_TREE.test(deviceTreePath),
   };
 }
 

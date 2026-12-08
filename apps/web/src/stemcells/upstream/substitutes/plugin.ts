@@ -51,6 +51,8 @@ export const SUBSTITUTES: Readonly<Record<string, string>> = {
   "apps/web/src/components/chat/ChatComposer.tsx": "ChatComposer.tsx",
   // Settings never offers T3's privacy row, and our pages stand in its groups.
   "apps/web/src/components/settings/settingsSearch.ts": "settingsSearch.ts",
+  // Settings › Worktrees offers a drive picker for external volumes beside the manual path.
+  "apps/web/src/components/settings/StorageSettings.tsx": "StorageSettings.tsx",
   // Where a Cell runs: upstream's branch toolbar in the menu under the
   // ledge's "branch ⌄", never under the box; git only once known.
   "apps/web/src/components/BranchToolbar.tsx": "BranchToolbar.tsx",

@@ -53,3 +53,12 @@ export {
   type MoveRow,
   type MovesAnswer,
 } from "../../../../web/src/stemcells/disk/moves.ts";
+export {
+  WORKTREE_DRIVE_EVERY_MS,
+  WORKTREE_DRIVE_PATH,
+  worktreeDriveOffer,
+  worktreeDrivePresentation,
+  type EligibleWorktreeDrive,
+  type WorktreeDriveAnswer,
+  type WorktreeDrivePresentation,
+} from "../../../../web/src/stemcells/disk/worktreeDrive.ts";

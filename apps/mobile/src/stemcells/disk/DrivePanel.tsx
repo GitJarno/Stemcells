@@ -23,6 +23,8 @@ import { DriveHero } from "./DriveHero";
 import { setLookInside, useDriveReading, useDrives } from "./drives";
 import { useMoves } from "./moves";
 import { MoveButton, MovesSection } from "./MovesPanel";
+import { useWorktreeDrive } from "./worktreeDrive";
+import { WorktreeDriveButton, WorktreeDriveSection } from "./WorktreeDrivePanel";
 import { shelfGroups, useFieldTheme } from "./fieldPicture";
 import {
   bandColor,
@@ -377,6 +379,7 @@ export function DrivePanel(props: {
   // Once the machine takes the choice, the drive it was made for is measured, if it still shows.
   const lookInsideChoice = useLookInside(environmentId, reached, drive, () => measureAgain(key));
   const moves = useMoves(environmentId);
+  const worktreeDrive = useWorktreeDrive(environmentId);
   const freeSpace = useFreeSpace(environmentId, "replace");
   const [openingFree, setOpeningFree] = useState(false);
   const [openFinding, setOpenFinding] = useState<string | null>(null);
@@ -662,6 +665,12 @@ export function DrivePanel(props: {
                           drives={known.drives}
                           moves={moves}
                         />
+                        {finding.kind === "worktrees" ? (
+                          <WorktreeDriveButton
+                            environmentId={environmentId}
+                            status={worktreeDrive}
+                          />
+                        ) : null}
                         {freeSpace === null ? null : (
                           <View className="-mb-2 -ml-3 items-start">
                             <Button
@@ -737,6 +746,10 @@ export function DrivePanel(props: {
           })}
         </SettingsSection>
       ) : null}
+
+      {external ? null : (
+        <WorktreeDriveSection environmentId={environmentId} status={worktreeDrive} />
+      )}
 
       {external ? null : <MovesSection environmentId={environmentId} moves={moves} />}
 

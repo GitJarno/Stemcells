@@ -41,6 +41,9 @@ import { DriveHero, useFieldTheme } from "./DriveHero";
 import { DriveShelf } from "./DriveShelf";
 import { MoveControl, MovesSection } from "./DiskMoves";
 import { useMoves } from "./movesReading";
+import { WorktreeDriveControl, WorktreeDriveSection } from "./WorktreeDriveSection";
+import { useWorktreeDrive } from "./worktreeDriveReading";
+import type { WorktreeDriveAnswer } from "./worktreeDrive";
 import { fieldBands, fieldLayout, roundUnit, type FieldFinding, type FieldLayout } from "./field";
 import { bandColor, rgbCss, type FieldColors } from "./fieldColors";
 import type { FieldFocus } from "./fieldMotion";
@@ -292,6 +295,7 @@ function FindingRow(props: {
   readonly environmentId: EnvironmentId | null;
   readonly drives: ReadonlyArray<Drive>;
   readonly moves: ReturnType<typeof useMoves>;
+  readonly worktreeDrive: WorktreeDriveAnswer | null;
   readonly openCell: ReturnType<typeof useOpenDiskCell>;
   readonly onPreview: (preview: ReadonlyArray<FieldFinding> | null) => void;
 }) {
@@ -365,13 +369,18 @@ function FindingRow(props: {
           onKeyDown={(event) => event.stopPropagation()}
         >
           {environmentId === null ? null : (
-            <MoveControl
-              environmentId={environmentId}
-              kind={finding.kind}
-              bytes={finding.bytes}
-              drives={props.drives}
-              moves={props.moves}
-            />
+            <>
+              <MoveControl
+                environmentId={environmentId}
+                kind={finding.kind}
+                bytes={finding.bytes}
+                drives={props.drives}
+                moves={props.moves}
+              />
+              {finding.kind === "worktrees" ? (
+                <WorktreeDriveControl environmentId={environmentId} status={props.worktreeDrive} />
+              ) : null}
+            </>
           )}
           {openCell === null ? null : (
             <Button
@@ -532,6 +541,7 @@ export function DiskSettingsPanel() {
   const openCell = useOpenDiskCell(environmentId);
   const nowMs = useNowMinuteMs();
   const moves = useMoves(environmentId);
+  const worktreeDrive = useWorktreeDrive(environmentId);
   const { colors } = useFieldTheme();
 
   const volume =
@@ -770,6 +780,7 @@ export function DiskSettingsPanel() {
               environmentId={environmentId}
               drives={known.drives}
               moves={moves}
+              worktreeDrive={worktreeDrive}
               openCell={openCell}
               onPreview={setPreview}
             />
@@ -781,6 +792,10 @@ export function DiskSettingsPanel() {
             }
           />
         </SettingsSection>
+      ) : null}
+
+      {environmentId !== null && !external ? (
+        <WorktreeDriveSection environmentId={environmentId} status={worktreeDrive} />
       ) : null}
 
       {environmentId !== null && !external ? (

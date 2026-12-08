@@ -240,6 +240,21 @@ the ask alone and measures with `du`.
 `stemcells/upstream/diskTool.contract.test.ts` pins the tool through
 upstream's MCP server.
 
+New worktrees can also be directed to a connected external APFS/HFS+ drive
+(`GET`/`POST /api/stemcells/disk/worktrees`, remembered by volume UUID in
+`<state>/stemcells/worktree-drive.json` and mirrored into upstream's
+`worktreesDirectory`). Four cold server seams keep external worktrees fast
+and safe across disconnects: `worktreesDirectory.ts` falls back to the
+startup drive for new worktrees when the external volume isn't mounted
+while keeping it in `managedWorktreesDirectories`; `restoreMissingWorktree.ts`
+refuses to prune or recreate a worktree whose volume is unplugged;
+`worktreeCheckoutCache.ts` keeps APFS `clonefile(2)` checkouts on the
+worktree's own volume; and `ProjectSetupScriptRunner.ts` sets a volume-local
+`pnpm_config_store_dir` when the user didn't configure one. On the web, the
+`StorageSettings.tsx` substitute places the same drive picker above
+upstream's Worktree location input, with no upstream web seam.
+`worktreeVolume.contract.test.ts` pins the mount-safety seams.
+
 ### Concise model names
 
 Stemcells writes a model's name family first, without the vendor word:

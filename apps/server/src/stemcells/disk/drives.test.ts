@@ -61,8 +61,32 @@ describe("what diskutil prints", () => {
       solidState: null,
       filesystem: "hfs",
       owners: false,
+      slowLink: false,
     });
     expect(driveDetail(info)).toBe("USB · Mac OS Extended");
+  });
+
+  it("detects a USB 2.0 High-Speed link from DeviceTreePath", () => {
+    const slow = parseDiskInfo(
+      plist(`<key>VolumeName</key><string>External</string>
+<key>VolumeUUID</key><string>00000000-0000-4000-8000-00000000000C</string>
+<key>BusProtocol</key><string>USB</string>
+<key>DeviceTreePath</key><string>IODeviceTree:/arm-io@10F00000/usb-drd2@92280000/usb-drd2-port-hs@02100000</string>
+<key>Internal</key><false/>
+<key>FilesystemType</key><string>apfs</string>
+<key>GlobalPermissionsEnabled</key><true/>`),
+    );
+    const fast = parseDiskInfo(
+      plist(`<key>VolumeName</key><string>External</string>
+<key>VolumeUUID</key><string>00000000-0000-4000-8000-00000000000C</string>
+<key>BusProtocol</key><string>USB</string>
+<key>DeviceTreePath</key><string>IODeviceTree:/arm-io@10F00000/usb-drd2@92280000/usb-drd2-port-ss@02100000</string>
+<key>Internal</key><false/>
+<key>FilesystemType</key><string>apfs</string>
+<key>GlobalPermissionsEnabled</key><true/>`),
+    );
+    expect(slow.slowLink).toBe(true);
+    expect(fast.slowLink).toBe(false);
   });
 
   it("tells a mounted disk image from a drive", () => {
