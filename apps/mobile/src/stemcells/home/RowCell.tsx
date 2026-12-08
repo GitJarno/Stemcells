@@ -48,11 +48,12 @@ import { sendCopy } from "./copies";
 import { useLifted } from "./hops";
 import { RowShell, useTitleMarkLayout } from "./RowShell";
 import {
-  awakeRows,
   CellStates,
   HomeCellsHeld,
   HomeInFront,
+  HomeSearching,
   HomeStageContext,
+  oneLineRows,
   useMinute,
 } from "./state";
 import { isAway } from "./tabs";
@@ -135,7 +136,7 @@ export function CellBesideRow(props: {
   readonly children: ReactNode;
 }) {
   const aski = useIsAskiChat(props.thread.id);
-  const awake = awakeRows(use(HomeStageContext));
+  const awake = oneLineRows(use(HomeStageContext), use(HomeSearching));
   const marked = useDefaultRowLayout();
   if (awake) return <AwakeRow thread={props.thread}>{props.children}</AwakeRow>;
   if (props.sidebar) return props.children;
@@ -231,6 +232,10 @@ function AwakeRow(props: {
   const state = use(CellStates).get(key);
   const rowState = rowStateOf(state?.stage, threadHasUnseenCompletion(thread));
   const status = rowStatusOf(rowState, thread.hasPendingApprovals);
+  const since =
+    state !== undefined
+      ? state.since
+      : (thread.latestRun?.completedAt ?? thread.latestUserMessageAt ?? thread.updatedAt);
   const field = useHomeSidebar() ? SIDEBAR_FIELD : AWAKE_FILL;
   return (
     <RowShell
@@ -240,7 +245,7 @@ function AwakeRow(props: {
         rowState === "flying" ? <RowLight key={key} thread={thread} band fill={field} /> : null
       }
       creature={<Figure thread={thread} points={2} />}
-      trailing={state?.since ? <Since since={state.since} status={status} /> : null}
+      trailing={since ? <Since since={since} status={status} /> : null}
       over={<Arrival thread={thread} fill={field} />}
     >
       {props.children}
@@ -358,7 +363,7 @@ export function useCardLines(props: {
   readonly status: string;
   readonly project: EnvironmentProject | null;
 }) {
-  const awake = awakeRows(use(HomeStageContext));
+  const awake = oneLineRows(use(HomeStageContext), use(HomeSearching));
   const shipped = useDefaultRowLayout();
   const beside = props.card && (awake || (!props.sidebar && shipped));
   const { thread, project } = props;
@@ -452,7 +457,7 @@ export function SlimRowCell(props: {
   readonly thread: EnvironmentThreadShell;
   readonly sidebar: boolean;
 }) {
-  const tabs = use(HomeStageContext) !== null;
+  const tabs = use(HomeStageContext) !== null || use(HomeSearching);
   if (props.sidebar) return null;
   return (
     <View

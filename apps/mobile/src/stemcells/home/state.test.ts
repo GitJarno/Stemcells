@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
-import { enteringX, headLift, headShown, pillBottom } from "./state";
+import { enteringX, headLift, headShown, oneLineRows, pillBottom } from "./state";
 
 describe("enteringX", () => {
   it("brings a hidden list in from the side of travel", () => {
@@ -42,5 +42,15 @@ describe("headLift", () => {
 describe("headShown", () => {
   it("shows the title whole at rest, half halfway up the bar, and none once past it", () => {
     expect([0, 22, 44, 90].map((lift) => headShown(lift, 44))).toEqual([1, 0.5, 0, 0]);
+  });
+});
+
+describe("oneLineRows", () => {
+  it("keeps single-line rows on Awake, Input, and home search, never on Asleep or non-home lists", () => {
+    expect(oneLineRows("awake", false)).toBe(true);
+    expect(oneLineRows("needs", false)).toBe(true);
+    expect(oneLineRows(null, true)).toBe(true);
+    expect(oneLineRows("asleep", false)).toBe(false);
+    expect(oneLineRows(null, false)).toBe(false);
   });
 });

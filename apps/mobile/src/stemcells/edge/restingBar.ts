@@ -19,3 +19,12 @@ export function restingBar(
     return { width: window.width, height: window.height, bar };
   return bar > held.bar ? { ...held, bar } : held;
 }
+
+/**
+ * How deep the screen's own bottom edge is for the bottom veil: never deeper than the window's
+ * bottom safe area, so a column's search toolbar or keyboard inset cannot stretch the bottom
+ * blur across the screen (`ScreenVeils.tsx`).
+ */
+export function bottomVeilSolid(insetsBottom: number, windowBottom: number | undefined): number {
+  return windowBottom === undefined ? insetsBottom : Math.min(insetsBottom, windowBottom);
+}

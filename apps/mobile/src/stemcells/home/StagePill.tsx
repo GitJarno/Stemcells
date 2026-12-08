@@ -25,6 +25,7 @@ import { SearchButton } from "./SearchButton";
 import { StageGlass } from "./StageGlass";
 import {
   HomeInFront,
+  HomeSearching,
   HomeStageContext,
   HomeTabsContext,
   liftNotices,
@@ -145,7 +146,9 @@ export function StagePill(props: { readonly top: number }) {
 /** A stage's list's top: the same room over every stage's first row, the pill's too on top. */
 export function StageTop() {
   const stage = use(HomeStageContext);
+  const searching = use(HomeSearching);
   const room = useStageRoom();
-  if (stage === null) return null;
-  return <View style={{ height: room }} />;
+  if (stage !== null) return <View style={{ height: room }} />;
+  if (searching) return <View style={{ height: STAGE_ROOM }} />;
+  return null;
 }

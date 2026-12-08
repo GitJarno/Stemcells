@@ -61,7 +61,8 @@ export function HomeScreen(props: Props) {
     catalogState.hasConnectingEnvironment &&
     !catalogState.hasLoadedShellSnapshot &&
     catalogState.connectionError === null;
-  const tabbed = ours && (ready || connecting) && props.searchQuery.trim() === "";
+  const searching = props.searchQuery.trim() !== "";
+  const tabbed = ours && (ready || connecting);
   useKeepReading(props.threads, now, inFront && tabbed);
   // The first screen is the Cells as last kept, never the network's: the live list comes in place
   // after it. Only a launch with nothing kept waits for a machine, and the opening's cap bounds it.
@@ -93,11 +94,20 @@ export function HomeScreen(props: Props) {
     <FromTheTop>
       <Upstream.HomeScreen
         {...upstream}
+        searchQuery=""
         threads={threads}
         pendingTasks={pending ? props.pendingTasks : []}
       />
     </FromTheTop>
   );
+  const searchOverlay = searching ? (
+    <AboveSearch>
+      <Upstream.HomeScreen
+        {...upstream}
+        threads={props.threads.filter((thread) => scope.inView(thread))}
+      />
+    </AboveSearch>
+  ) : null;
 
   return (
     <HomeFront inFront={inFront}>
@@ -113,6 +123,7 @@ export function HomeScreen(props: Props) {
         pending={props.pendingTasks.length}
         olderSettled={olderSettled}
         renderList={list}
+        search={searchOverlay}
       />
     </HomeFront>
   );

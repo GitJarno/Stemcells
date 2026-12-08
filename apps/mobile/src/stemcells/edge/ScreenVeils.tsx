@@ -8,9 +8,9 @@ import { useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useResolveClassNames } from "uniwind";
 
-import { useHomeSidebar } from "../upstream/home";
+import { useHomeSidebar, useWindowBottomInset } from "../upstream/home";
 import { useRailBleed } from "./useRailBleed";
-import { type Resting, restingBar } from "./restingBar";
+import { bottomVeilSolid, type Resting, restingBar } from "./restingBar";
 import { Veil } from "./Veil";
 
 /** Past the status bar: the header's bar, and a short reach under it. */
@@ -36,6 +36,7 @@ export function ScreenVeils(props: {
 }) {
   const sidebar = useHomeSidebar();
   const insets = useSafeAreaInsets();
+  const bottomSolid = bottomVeilSolid(insets.bottom, useWindowBottomInset());
   const ground = useResolveClassNames(sidebar ? "bg-drawer" : "bg-screen").backgroundColor;
   const window = useWindowDimensions();
   const sides = useRailBleed();
@@ -60,11 +61,11 @@ export function ScreenVeils(props: {
         <Veil
           edge="bottom"
           color={ground}
-          solid={insets.bottom}
+          solid={bottomSolid}
           fade={
             props.foot === undefined
               ? TAB_BAR_FADE
-              : Math.max(TAB_BAR_FADE, props.foot + PAST_THE_BAR - insets.bottom)
+              : Math.max(TAB_BAR_FADE, props.foot + PAST_THE_BAR - bottomSolid)
           }
           sides={sides}
         />

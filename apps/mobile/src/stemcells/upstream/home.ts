@@ -15,7 +15,11 @@ import { useSelectWorkspaceDetail } from "../../features/layout/workspace/useSel
 import { useThreadRowLayout } from "../../features/threads/thread-row-layout";
 import { isDuoDevice } from "../../lib/device-type";
 import { nativeSidebarColumnWidth } from "../../lib/layout";
-import { useDeviceType, useNativeColumnLayoutMetrics } from "../../native/native-layout-metrics";
+import {
+  useDeviceType,
+  useNativeColumnLayoutMetrics,
+  useNativeLayoutMetrics,
+} from "../../native/native-layout-metrics";
 import { NativePrimaryColumnContext } from "../../native/v5-workspace-context";
 import { threadListEnvironmentsAtom } from "../../state/presentation";
 import { isDefaultRowLayout } from "./rowLayout";
@@ -93,6 +97,11 @@ export function useUprightPhone(): "phone" | "duo-folded" | null {
 export function useDuoBarBottom(): number | undefined {
   const barBottom = useBarInset();
   return isDuoDevice(useDeviceType()) ? barBottom : undefined;
+}
+
+/** The window's own bottom safe area, free of any column's search toolbar or keyboard inset. */
+export function useWindowBottomInset(): number | undefined {
+  return useNativeLayoutMetrics()?.safeArea.bottom;
 }
 
 /** Opens a chat as upstream's home opens a thread (`HomeRouteScreen.tsx`). */
