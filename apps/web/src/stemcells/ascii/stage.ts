@@ -2,10 +2,10 @@
 // from the window's top edge, under the bar's buttons, so the eye lands on water and the koi; the
 // headline stands on the pond's faint lower shore (`pond/shader.ts`).
 
-/** Of the window's height the scene takes: the headline then starts a little above 40% of it. */
-const SHARE = 0.46;
+/** Of the window's height the scene takes: the headline then starts a little above 44% of it. */
+const SHARE = 0.5;
 /** Never a strip, never the whole of a tall window. */
-const BOUNDS = { least: 220, most: 440 } as const;
+const BOUNDS = { least: 220, most: 480 } as const;
 /** The part of the scene the headline stands over: the pond's faint lower shore. */
 const SHORE = 0.12;
 

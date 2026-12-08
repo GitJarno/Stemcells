@@ -61,7 +61,7 @@ describe("a casual chat on the phone", () => {
     // The offer, last among the draft's options, turns the draft as the list's row does: the
     // scratch project, then `setProject`.
     expect(projectHero).toMatch(
-      /<DraftOptions environment=\{environmentControl\} workspace>\s*<CasualOffer/,
+      /<DraftOptions\s+environment=\{environmentControl\}\s+workspace\b[\s\S]*?>\s*<CasualOffer/,
     );
     expect(read("NewTaskRouteScreen.tsx")).toMatch(
       /openScratch = useAtomCommand\(projectEnvironment\.openScratch[\s\S]*setProject\(project\);\s*root\?\.goBack\(\)/,

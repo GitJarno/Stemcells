@@ -4,8 +4,10 @@
 
 import { createContext, type ReactNode, use } from "react";
 import { Pressable, View } from "react-native";
+import Animated from "react-native-reanimated";
 
 import { AppText, SymbolView } from "../upstream/plans";
+import { useStageParts } from "./stageParts";
 
 /** Whether an upstream control is drawn as one of the hero's chips (`DraftOptions.tsx`). */
 const InChips = createContext(false);
@@ -25,6 +27,7 @@ export function Chip(props: {
   readonly accessibilityLabel?: string;
   readonly accessibilityHint?: string;
 }) {
+  const parts = useStageParts();
   const chooses = !props.action && props.onPress !== undefined;
   const chip = (
     <Pressable
@@ -76,8 +79,19 @@ export function Chip(props: {
       ) : null}
     </Pressable>
   );
-  // A line of its own under the choices, wherever it falls among them.
-  return props.action ? <View className="mt-2.5 w-full items-center">{chip}</View> : chip;
+  // A line of its own under the choices, wherever it falls among them; the stage fades it as the
+  // keyboard comes, and measures the chips above it.
+  return props.action ? (
+    <Animated.View
+      className="mt-2.5 w-full items-center"
+      onLayout={(event) => parts?.placeCasual(event.nativeEvent.layout.y)}
+      style={parts?.casual}
+    >
+      {chip}
+    </Animated.View>
+  ) : (
+    chip
+  );
 }
 
 /** The hero's chips, in rows that wrap round the middle. */
