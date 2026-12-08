@@ -34,6 +34,8 @@ export const NativeWorkspaceTabActivityContext = createContext<{
    * the first visit; it writes header options while inactive and loads nothing.
    */
   readonly headerOnly?: boolean;
+  /** Allows one-shot header registration while a full tab body warms off-screen. */
+  readonly warmHeaders?: boolean;
 } | null>(null);
 /**
  * What the shown workspace tab measured per column. UIKit lays out bars and safe areas only for

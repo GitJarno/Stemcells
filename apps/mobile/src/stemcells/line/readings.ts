@@ -12,6 +12,7 @@ import { useSavedRemoteConnections } from "../upstream/push";
 import { forgetServerAski, noteServerAski } from "../aski/chat";
 import { forgetCollectionOf, readCollectionOf } from "../collection/read";
 import { forgetRenewalsOf, readRenewalsOf } from "../limits/renewals";
+import { SETTLE_BEAT_MS } from "../rail/tabPrewarm";
 import { keptText, readingsKept, readNeeds, type Reading } from "./read";
 
 /** After a chat changes: its machine derives the asks from the same change. */
@@ -138,16 +139,28 @@ export function useKeepReading(
     }
   }, [savedConnectionsById, inFront]);
 
-  // Each minute while in front; none behind a chat.
+  // Each minute while in front; none behind a chat. Defer foreground refresh by a short settle
+  // beat once initial readings exist so rapid tab switches never contend with the vertical glide.
   const tick = inFront ? minute : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read every machine on coming to the front, each minute, and on the app's return; remove the AppState listener on change.
   useEffect(() => {
     if (tick === null) return;
-    for (const id of connections.keys()) void readMachine(id);
+    let settleTimer: ReturnType<typeof setTimeout> | undefined;
+    const readAll = () => {
+      for (const id of connections.keys()) void readMachine(id);
+    };
+    if (lastRead.size === 0) {
+      readAll();
+    } else {
+      settleTimer = setTimeout(readAll, SETTLE_BEAT_MS);
+    }
     const subscription = AppState.addEventListener("change", (next) => {
-      if (next === "active") for (const id of connections.keys()) void readMachine(id);
+      if (next === "active") readAll();
     });
-    return () => subscription.remove();
+    return () => {
+      if (settleTimer !== undefined) clearTimeout(settleTimer);
+      subscription.remove();
+    };
   }, [tick]);
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read a machine again once one of its chats changed in T3's live data.
