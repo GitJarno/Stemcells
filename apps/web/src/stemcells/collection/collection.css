@@ -109,16 +109,39 @@
 }
 
 /* Living Colony cards */
+.colony-card {
+  border-color: color-mix(in srgb, var(--colony-hue) 16%, var(--sc-edge));
+}
 .colony-card[data-crowned="true"] {
   border-color: color-mix(in srgb, var(--colony-hue) 48%, var(--sc-edge));
 }
+.colony-card[data-crowned="true"]::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 20px;
+  height: 1.5px;
+  background: var(--colony-hue);
+  opacity: 0.75;
+  z-index: 2;
+  pointer-events: none;
+}
 .colony-crown {
   color: var(--colony-hue);
-  background: color-mix(in srgb, var(--colony-hue) 15%, var(--sc-surface));
-  border: 1px solid color-mix(in srgb, var(--colony-hue) 35%, transparent);
+  background: color-mix(in srgb, var(--colony-hue) 16%, var(--sc-surface));
+  border: 1px solid color-mix(in srgb, var(--colony-hue) 42%, transparent);
 }
 .colony-well {
-  background: color-mix(in srgb, var(--colony-hue) 8%, var(--sc-surface));
+  background: color-mix(in srgb, var(--colony-hue) 6%, var(--sc-surface));
+}
+.colony-medallion {
+  color: var(--colony-hue);
+  background: color-mix(in srgb, var(--colony-hue) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--colony-hue) 34%, transparent);
+}
+.colony-pill {
+  background: color-mix(in srgb, var(--colony-hue) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--colony-hue) 38%, transparent);
 }
 
 /* Not earned yet: the shape of what waits, and no more. */

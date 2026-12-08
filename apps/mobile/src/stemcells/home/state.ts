@@ -35,6 +35,13 @@ export const HomeStageContext = createContext<string | null>(null);
 /** Whether a stage's rows are Awake's: Input's are too, a lens over it. */
 export const awakeRows = (stage: string | null): boolean => stage === "awake" || stage === "needs";
 
+/** Set around the home's own search results so hits keep the home's single-line row craft. */
+export const HomeSearching = createContext(false);
+
+/** Whether a card row uses the home's single-line awake craft: Awake, Input, or home search. */
+export const oneLineRows = (stage: string | null, searching: boolean): boolean =>
+  awakeRows(stage) || searching;
+
 /** Each awake Cell's state on the line, by `environmentId:id`, for its row's light and time. */
 export const CellStates = createContext<ReadonlyMap<string, CellState>>(new Map());
 

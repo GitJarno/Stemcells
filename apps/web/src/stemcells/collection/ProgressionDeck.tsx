@@ -1,7 +1,7 @@
 /* oxlint-disable shadcn/no-unknown-classes -- Stemcells' classes live in collection.css. */
-// Visual-first Progression Deck for Web/Mac: Living Colonies grid, radial Weekly Energy &
-// Autonomy rings, Mac vs. phone command split bar, interactive Model Strain Delta Comparator,
-// Goal-Gradient "In Reach", smooth Mastery Pillars, and quiet Hangar Care.
+// Visual-first Progression Deck for Web/Mac: Living Colonies with architectural specimen habitats
+// and official provider logos, unified Weekly Cycle observatory, interactive Model Strain delta
+// comparator, Goal-Gradient "In Reach", and smooth Mastery Pillars.
 
 import { HardDriveIcon } from "lucide-react";
 import { useState } from "react";
@@ -28,6 +28,7 @@ import {
   usdWords,
 } from "../../../../../stemcells/words/progression.ts";
 import { brandTokenOf } from "../tokens/providers";
+import { ProviderLogo } from "../upstream/providers";
 import { SettingsSection } from "../upstream/settings";
 import { ColonyArt } from "./ColonyArt";
 import "./collection.css";
@@ -44,7 +45,25 @@ const tintOf = (driver: string | null, fallback = "var(--sc-rarity-rare)"): stri
   return token === null ? fallback : `var(${token})`;
 };
 
-function MiniGauge(props: {
+function ProviderMedallion(props: {
+  readonly driver: string;
+  readonly tint: string;
+  readonly size?: "sm" | "md";
+}) {
+  const boxClass = props.size === "sm" ? "size-5.5 rounded-md" : "size-7.5 rounded-lg";
+  const iconClass = props.size === "sm" ? "size-3" : "size-4";
+  return (
+    <span
+      className={`colony-medallion inline-grid shrink-0 place-items-center ${boxClass}`}
+      style={{ "--colony-hue": props.tint } as React.CSSProperties}
+      aria-hidden="true"
+    >
+      <ProviderLogo driver={props.driver} className={iconClass} />
+    </span>
+  );
+}
+
+function CycleGauge(props: {
   readonly part: number;
   readonly value: string;
   readonly label: string;
@@ -54,9 +73,10 @@ function MiniGauge(props: {
 }) {
   const r = 25;
   const c = 2 * Math.PI * r;
+  const clamped = Math.min(1, Math.max(0, props.part));
   return (
-    <div className="flex flex-col items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-3.5">
-      <div className="relative grid size-[68px] place-items-center">
+    <div className="flex flex-col items-center gap-1.5 px-3 py-4">
+      <div className="relative grid size-[64px] place-items-center">
         <svg className="size-full -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
           <circle
             cx={32}
@@ -64,19 +84,21 @@ function MiniGauge(props: {
             r={r}
             fill="none"
             stroke="currentColor"
-            strokeOpacity={0.12}
-            strokeWidth={5}
+            strokeOpacity={0.1}
+            strokeWidth={4.5}
           />
-          <circle
-            cx={32}
-            cy={32}
-            r={r}
-            fill="none"
-            stroke={props.tint}
-            strokeWidth={5}
-            strokeLinecap="round"
-            strokeDasharray={`${c * Math.min(1, Math.max(0.02, props.part))} ${c}`}
-          />
+          {clamped > 0 ? (
+            <circle
+              cx={32}
+              cy={32}
+              r={r}
+              fill="none"
+              stroke={props.tint}
+              strokeWidth={4.5}
+              strokeLinecap="round"
+              strokeDasharray={`${c * Math.max(0.03, clamped)} ${c}`}
+            />
+          ) : null}
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center leading-tight">
           <span className="text-sm font-semibold text-foreground tabular-nums">{props.value}</span>
@@ -99,62 +121,84 @@ function ColonyCard(props: { readonly colony: Colony }) {
   const tint = tintOf(colony.driver);
   const topStrain = strainLabel(colony.topModel);
   const autoRate = colony.settled > 0 ? colony.oneShotSettled / colony.settled : null;
+  const energyText =
+    colony.tokens > 0
+      ? tokenWords(colony.tokens)
+      : colony.costUsd > 0
+        ? usdWords(colony.costUsd)
+        : "-";
+  const yieldCount = colony.settled > 0 ? colony.settled : colony.landings;
 
   return (
     <li
-      className="colony-card flex flex-col gap-2.5 rounded-lg border border-border bg-card p-3.5"
+      className="colony-card relative flex flex-col overflow-hidden rounded-xl border border-border bg-card"
       data-crowned={colony.crowned ? "true" : undefined}
       style={{ "--colony-hue": tint } as React.CSSProperties}
     >
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="truncate text-sm font-semibold text-foreground">{id.label}</div>
-          <div className="text-2xs font-semibold uppercase tracking-wider" style={{ color: tint }}>
-            {colonyLevelLine(colony)}
-          </div>
+      <div className="colony-well relative flex h-[108px] flex-col justify-end overflow-hidden">
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between gap-2 px-3.5 pt-2.5">
+          <span className="truncate text-3xs font-medium uppercase tracking-widest text-muted-foreground/80">
+            {id.habitat}
+          </span>
+          {colony.crowned ? (
+            <span className="colony-crown inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-3xs font-bold uppercase tracking-wider">
+              <span className="size-1.5 rounded-full" style={{ background: tint }} />
+              {PROGRESSION.weeklyCrown}
+            </span>
+          ) : topStrain !== null ? (
+            <span className="shrink-0 rounded-full bg-background/80 px-2 py-0.5 text-3xs font-medium text-muted-foreground">
+              {topStrain}
+            </span>
+          ) : null}
         </div>
-        {colony.crowned ? (
-          <span className="colony-crown shrink-0 rounded-full px-2 py-0.5 text-2xs font-bold uppercase tracking-wider">
-            {PROGRESSION.weeklyCrown}
-          </span>
-        ) : topStrain !== null ? (
-          <span className="shrink-0 rounded-full bg-background px-2 py-0.5 text-2xs text-muted-foreground">
-            {topStrain}
-          </span>
-        ) : null}
-      </div>
-
-      <div className="colony-well grid place-items-end justify-center rounded-md py-1">
         <ColonyArt form={id.form} stage={colony.stage} tint={tint} />
       </div>
 
-      <div className="flex flex-col gap-1">
-        <div className="flex items-center justify-between text-2xs text-muted-foreground">
-          <span className="truncate">{topStrain ?? id.habitat}</span>
-          <span className="tabular-nums">{pct(colony.progress)}</span>
+      <div className="flex flex-col gap-2.5 px-3.5 pt-3 pb-3">
+        <div className="flex items-center gap-2.5">
+          <ProviderMedallion driver={colony.driver} tint={tint} />
+          <div className="min-w-0 flex-1">
+            <div className="truncate text-sm font-semibold text-foreground">{id.label}</div>
+            <div
+              className="truncate text-3xs font-semibold uppercase tracking-wider"
+              style={{ color: tint }}
+            >
+              {colonyLevelLine(colony)}
+            </div>
+          </div>
+          <span className="text-xs font-semibold text-muted-foreground tabular-nums">
+            {pct(colony.progress)}
+          </span>
         </div>
+
         <div className="feat-bar" aria-hidden="true">
           <span style={{ width: pct(colony.progress), background: tint }} />
         </div>
       </div>
 
-      <div className="grid grid-cols-3 gap-1.5">
-        <div className="rounded-md bg-background px-2 py-1.5">
-          <div className="text-2xs text-muted-foreground">{PROGRESSION.energyLabel}</div>
-          <div className="text-xs font-semibold text-foreground tabular-nums">
-            {colony.tokens > 0 ? tokenWords(colony.tokens) : usdWords(colony.costUsd)}
+      <div className="grid grid-cols-3 divide-x divide-border/60 border-t border-border/60">
+        <div className="px-3 py-2.5">
+          <div className="text-3xs uppercase tracking-wider text-muted-foreground">
+            {PROGRESSION.energyLabel}
+          </div>
+          <div className="mt-0.5 text-xs font-semibold text-foreground tabular-nums">
+            {energyText}
           </div>
         </div>
-        <div className="rounded-md bg-background px-2 py-1.5">
-          <div className="text-2xs text-muted-foreground">{PROGRESSION.yieldLabel}</div>
-          <div className="text-xs font-semibold text-foreground tabular-nums">
-            {colony.settled > 0 ? colony.settled : colony.landings}
+        <div className="px-3 py-2.5">
+          <div className="text-3xs uppercase tracking-wider text-muted-foreground">
+            {PROGRESSION.yieldLabel}
+          </div>
+          <div className="mt-0.5 text-xs font-semibold text-foreground tabular-nums">
+            {yieldCount}
           </div>
         </div>
-        <div className="rounded-md bg-background px-2 py-1.5">
-          <div className="text-2xs text-muted-foreground">{PROGRESSION.autonomyLabel}</div>
-          <div className="text-xs font-semibold text-foreground tabular-nums">
-            {pctWords(autoRate)}
+        <div className="px-3 py-2.5">
+          <div className="text-3xs uppercase tracking-wider text-muted-foreground">
+            {PROGRESSION.autonomyLabel}
+          </div>
+          <div className="mt-0.5 text-xs font-semibold text-foreground tabular-nums">
+            {autoRate === null ? "-" : pctWords(autoRate)}
           </div>
         </div>
       </div>
@@ -173,14 +217,14 @@ function DeltaRow(props: {
   readonly winner: "a" | "b" | "tie";
 }) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col gap-1.5">
       <div className="grid grid-cols-3 items-center text-xs">
         <span
           className={`tabular-nums ${props.winner === "a" ? "font-semibold text-foreground" : "text-muted-foreground"}`}
         >
           {props.aText}
         </span>
-        <span className="text-center text-2xs font-medium uppercase tracking-wider text-muted-foreground">
+        <span className="text-center text-3xs font-medium uppercase tracking-wider text-muted-foreground">
           {props.label}
         </span>
         <span
@@ -189,24 +233,25 @@ function DeltaRow(props: {
           {props.bText}
         </span>
       </div>
-      <div className="grid grid-cols-2 gap-1.5">
-        <div className="flex h-2 justify-end overflow-hidden rounded-full bg-foreground/10">
+      <div className="grid grid-cols-[1fr_1px_1fr] items-center gap-1.5">
+        <div className="flex h-1.5 justify-end overflow-hidden rounded-full bg-foreground/10">
           <span
             className="h-full rounded-full"
             style={{
               width: pct(props.aRatio),
               background: props.aTint,
-              opacity: props.winner === "b" ? 0.45 : 1,
+              opacity: props.winner === "b" ? 0.38 : 1,
             }}
           />
         </div>
-        <div className="flex h-2 justify-start overflow-hidden rounded-full bg-foreground/10">
+        <span className="h-2.5 w-px bg-foreground/20" aria-hidden="true" />
+        <div className="flex h-1.5 justify-start overflow-hidden rounded-full bg-foreground/10">
           <span
             className="h-full rounded-full"
             style={{
               width: pct(props.bRatio),
               background: props.bTint,
-              opacity: props.winner === "a" ? 0.45 : 1,
+              opacity: props.winner === "a" ? 0.38 : 1,
             }}
           />
         </div>
@@ -242,30 +287,36 @@ function StrainDeltaCard(props: { readonly models: ReadonlyArray<ModelProfile> }
   };
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4">
+    <div className="flex flex-col gap-3.5 rounded-xl border border-border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
         <button
           type="button"
           onClick={cycleLeft}
-          className="flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-foreground hover:border-foreground/40"
+          className="colony-pill flex items-center gap-1.5 rounded-full py-1 pl-2 pr-3 text-xs font-semibold text-foreground transition-opacity hover:opacity-85"
+          style={{ "--colony-hue": aTint } as React.CSSProperties}
         >
-          <span className="size-2 rounded-full" style={{ background: aTint }} />
+          <span style={{ color: aTint }}>
+            <ProviderLogo driver={a.driver} className="size-3.5" />
+          </span>
           {aName}
         </button>
-        <span className="text-2xs font-bold uppercase tracking-wider text-muted-foreground">
+        <span className="text-3xs font-bold uppercase tracking-widest text-muted-foreground">
           VS
         </span>
         <button
           type="button"
           onClick={cycleRight}
-          className="flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold text-foreground hover:border-foreground/40"
+          className="colony-pill flex items-center gap-1.5 rounded-full py-1 pl-3 pr-2 text-xs font-semibold text-foreground transition-opacity hover:opacity-85"
+          style={{ "--colony-hue": bTint } as React.CSSProperties}
         >
           {bName}
-          <span className="size-2 rounded-full" style={{ background: bTint }} />
+          <span style={{ color: bTint }}>
+            <ProviderLogo driver={b.driver} className="size-3.5" />
+          </span>
         </button>
       </div>
 
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-3">
         <DeltaRow
           label="Zero-ask %"
           aText={pctWords(a.oneShotRate)}
@@ -328,9 +379,14 @@ function ReachCard(props: { readonly goal: GoalInReach }) {
     goal.horizon === "weekly" ? "var(--sc-rarity-rare)" : "var(--sc-success)",
   );
   return (
-    <li className="flex flex-col gap-1.5 rounded-lg border border-border bg-card p-3">
+    <li className="flex flex-col gap-2 rounded-xl border border-border bg-card p-3.5">
       <div className="flex items-center justify-between gap-2">
-        <span className="truncate text-xs font-semibold text-foreground">{goalTitle(goal)}</span>
+        <div className="flex min-w-0 items-center gap-2">
+          {goal.driver !== null ? (
+            <ProviderMedallion driver={goal.driver} tint={tint} size="sm" />
+          ) : null}
+          <span className="truncate text-xs font-semibold text-foreground">{goalTitle(goal)}</span>
+        </div>
         <span className="text-xs font-bold tabular-nums" style={{ color: tint }}>
           {pct(goal.progress)}
         </span>
@@ -352,6 +408,11 @@ export function ProgressionDeck(props: { readonly progression: Progression }) {
       ? autonomy.messages.mac / (autonomy.messages.mac + autonomy.messages.mobile)
       : null);
   const mobilePct = macPct === null ? null : 1 - macPct;
+  const hasCycleChips =
+    autonomy.tokensPerMessage !== null ||
+    autonomy.limitHits > 0 ||
+    autonomy.phoenixLandings > 0 ||
+    care.movedBytes > 0;
 
   return (
     <>
@@ -374,81 +435,89 @@ export function ProgressionDeck(props: { readonly progression: Progression }) {
           </span>
         }
       >
-        <div className="flex flex-col gap-3">
-          <div className="grid grid-cols-3 gap-2.5">
-            <MiniGauge
+        <div className="overflow-hidden rounded-xl border border-border bg-card">
+          <div className="grid grid-cols-3 divide-x divide-border/60">
+            <CycleGauge
               part={weekly.burnProgress}
               value={usdWords(weekly.costUsd)}
               label={PROGRESSION.energyLabel}
               sub={weekly.nextBurnUsd === null ? "Max tier" : `→ ${usdWords(weekly.nextBurnUsd)}`}
               tint={crownTint}
             />
-            <MiniGauge
+            <CycleGauge
               part={autonomy.oneShotRate ?? 0}
-              value={pctWords(autonomy.oneShotRate)}
+              value={autonomy.oneShotRate === null ? "-" : pctWords(autonomy.oneShotRate)}
               label="Zero-ask"
               sub={`${autonomy.oneShotSettled}/${autonomy.settled}`}
               tint="var(--sc-success)"
               badge={weekly.autonomyGrade}
             />
-            <MiniGauge
+            <CycleGauge
               part={autonomy.bullseyeRate ?? 0}
-              value={pctWords(autonomy.bullseyeRate)}
+              value={autonomy.bullseyeRate === null ? "-" : pctWords(autonomy.bullseyeRate)}
               label="1-shot answer"
               sub={`${autonomy.bullseyeAnswers}/${autonomy.askedSettled}`}
               tint="var(--sc-rarity-rare)"
             />
           </div>
 
-          <div className="flex flex-col gap-3 rounded-lg border border-border bg-card p-3.5">
-            <div className="flex flex-col gap-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-foreground">Weekly energy tiers</span>
-                <span className="text-muted-foreground tabular-nums">
-                  {usdWords(weekly.costUsd)}
-                </span>
-              </div>
-              <div className="grid grid-cols-7 gap-1.5">
-                {WEEKLY_BURN_USD.map((tier) => (
+          <div className="flex flex-col gap-2 border-t border-border/60 px-4 py-3.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-foreground">Weekly energy tiers</span>
+              <span className="text-muted-foreground tabular-nums">{usdWords(weekly.costUsd)}</span>
+            </div>
+            <div className="grid grid-cols-7 gap-1.5">
+              {WEEKLY_BURN_USD.map((tier, idx) => {
+                const prev = idx === 0 ? 0 : WEEKLY_BURN_USD[idx - 1]!;
+                const fill =
+                  weekly.costUsd >= tier
+                    ? 1
+                    : weekly.costUsd > prev
+                      ? (weekly.costUsd - prev) / Math.max(1, tier - prev)
+                      : 0;
+                return (
                   <div key={tier} className="flex flex-col items-center gap-1">
-                    <div
-                      className="h-1.5 w-full rounded-full"
-                      style={{
-                        background:
-                          weekly.costUsd >= tier
-                            ? crownTint
-                            : "color-mix(in srgb, var(--sc-text) 12%, transparent)",
-                      }}
-                    />
-                    <span className="text-2xs text-muted-foreground tabular-nums">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
+                      {fill > 0 ? (
+                        <div
+                          className="h-full rounded-full"
+                          style={{ width: pct(fill), background: crownTint }}
+                        />
+                      ) : null}
+                    </div>
+                    <span
+                      className={`text-3xs tabular-nums ${
+                        fill >= 1 ? "font-semibold text-foreground" : "text-muted-foreground"
+                      }`}
+                    >
                       {usdWords(tier)}
                     </span>
                   </div>
-                ))}
+                );
+              })}
+            </div>
+          </div>
+
+          {macPct !== null && mobilePct !== null ? (
+            <div className="flex flex-col gap-1.5 border-t border-border/60 px-4 py-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-foreground tabular-nums">Mac {pct(macPct)}</span>
+                <span className="text-2xs text-muted-foreground tabular-nums">
+                  {autonomy.pocketCloses} pocket · {autonomy.relayHandoffs} relays
+                </span>
+                <span className="font-medium text-foreground tabular-nums">
+                  Phone {pct(mobilePct)}
+                </span>
+              </div>
+              <div className="flex h-1.5 overflow-hidden rounded-full bg-foreground/10">
+                <span style={{ width: pct(macPct), background: "var(--sc-rarity-rare)" }} />
+                <span style={{ width: pct(mobilePct), background: "var(--sc-rarity-secret)" }} />
               </div>
             </div>
+          ) : null}
 
-            {macPct !== null && mobilePct !== null ? (
-              <div className="flex flex-col gap-1.5 border-t border-border pt-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-foreground tabular-nums">
-                    Mac {pct(macPct)}
-                  </span>
-                  <span className="text-2xs text-muted-foreground tabular-nums">
-                    {autonomy.pocketCloses} pocket · {autonomy.relayHandoffs} relays
-                  </span>
-                  <span className="font-medium text-foreground tabular-nums">
-                    Phone {pct(mobilePct)}
-                  </span>
-                </div>
-                <div className="flex h-2 overflow-hidden rounded-full bg-foreground/10">
-                  <span style={{ width: pct(macPct), background: "var(--sc-rarity-rare)" }} />
-                  <span style={{ width: pct(mobilePct), background: "var(--sc-rarity-secret)" }} />
-                </div>
-              </div>
-            ) : null}
-
-            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3 text-xs text-muted-foreground">
+          {hasCycleChips ? (
+            <div className="flex flex-wrap items-center gap-2 border-t border-border/60 px-4 py-3 text-xs text-muted-foreground">
               {autonomy.tokensPerMessage !== null ? (
                 <span className="rounded-full bg-background px-2.5 py-1 tabular-nums">
                   <strong className="text-foreground">
@@ -470,7 +539,7 @@ export function ProgressionDeck(props: { readonly progression: Progression }) {
                 </span>
               ) : null}
             </div>
-          </div>
+          ) : null}
         </div>
       </SettingsSection>
 
@@ -492,14 +561,14 @@ export function ProgressionDeck(props: { readonly progression: Progression }) {
 
       {pillars.some((p) => p.ladders.some((l) => l.have > 0)) ? (
         <SettingsSection title="Mastery" variant="plain">
-          <ul className="overflow-hidden rounded-lg border border-border bg-card">
+          <ul className="overflow-hidden rounded-xl border border-border bg-card">
             {pillars.flatMap((pillar) =>
               pillar.ladders
                 .filter((ladder) => ladder.have > 0 || ladder.earned > 0)
                 .map((ladder) => (
                   <li
                     key={ladder.id}
-                    className="flex flex-col gap-1.5 border-b border-border px-3.5 py-2.5 last:border-b-0"
+                    className="flex flex-col gap-1.5 border-b border-border/60 px-4 py-3 last:border-b-0"
                   >
                     <div className="flex items-center justify-between gap-2 text-xs">
                       <span className="font-medium text-foreground">{masteryName(ladder.id)}</span>

@@ -124,8 +124,10 @@ export function StagePages<Stage extends string>(props: {
   readonly render: (stage: Stage) => ReactNode;
   /** How far the home stands in from the screen (`edge.ts`): the sky and veils still meet its edges. */
   readonly edges?: { readonly left: number; readonly right: number };
+  /** Covered by home search: stages stay mounted so closing search never flashes, but stay idle. */
+  readonly covered?: boolean;
 }) {
-  const { home, tab } = props;
+  const { home, tab, covered = false } = props;
   const sidebar = useHomeSidebar();
   const barBottom = useDuoBarBottom();
   const inFront = use(HomeInFront);
@@ -175,16 +177,17 @@ export function StagePages<Stage extends string>(props: {
     <View className={sidebar ? "flex-1 bg-drawer" : "flex-1 bg-screen"}>
       {home.stages.map((stage, index) => {
         const active = stage === tab;
+        const live = active && !covered;
         return (
           <Stage
             key={stage}
             stage={stage}
             page={home.pages[index]!}
-            active={active}
+            active={live}
             mounted={active || warm}
             inset={inset}
-            inFront={inFront && active}
-            held={held || !active}
+            inFront={inFront && live}
+            held={held || !live}
           >
             {props.render(stage)}
           </Stage>
@@ -205,7 +208,7 @@ export function StagePages<Stage extends string>(props: {
         <Sky night={skyAtStage(tab) === SKY_AT.night} />
       </View>
       <StagePill top={inset} />
-      <CopyLayer shown={inFront} />
+      <CopyLayer shown={inFront && !covered} />
     </View>
   );
 }

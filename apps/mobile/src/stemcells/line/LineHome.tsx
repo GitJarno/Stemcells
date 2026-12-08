@@ -12,12 +12,12 @@ import { useAppBadge } from "../push/badge";
 import { homeEdges } from "../home/edge";
 import { EmptyTab } from "../home/EmptyTab";
 import { StagePages, useStagePages } from "../home/StagePages";
-import { CellStates, HomeTabsContext, tabChoice } from "../home/state";
+import { CellStates, HomeSearching, HomeTabsContext, tabChoice } from "../home/state";
 import { type AllClear, useInbox } from "../inbox/useInbox";
 import { inTab } from "../home/tabs";
 import { useLineMotion } from "../home/useLineMotion";
 import { type EnvironmentThreadShell, resolveThreadWorkingStartedAt } from "../upstream/cells";
-import { useUprightPhone } from "../upstream/home";
+import { useHomeSidebar, useUprightPhone } from "../upstream/home";
 import { answering } from "./answer";
 import { clearedWords, EMPTY_WORDS, type LineStage, STEM_CELL_FACTS } from "./kit";
 import { askCount, type CellState, cellKey, countsOf, lineOf, SEGMENTS } from "./line";
@@ -92,6 +92,8 @@ export function LineHome(props: {
     cells: ReadonlyArray<EnvironmentThreadShell>,
     pending: boolean,
   ) => ReactNode;
+  /** Home search results layered over the stages while a query is active, keeping stages warm. */
+  readonly search?: ReactNode;
 }) {
   const { answered } = useSyncExternalStore(answering.subscribe, answering.read);
   const line = useMemo(
@@ -160,6 +162,8 @@ export function LineHome(props: {
     environmentId: props.environmentId,
   };
   const edges = homeEdges(useUprightPhone(), useWindowDimensions().width);
+  const sidebar = useHomeSidebar();
+  const searching = props.search != null;
   const asked = useAskedStage();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- turns to the stage Aski showed, which its button's store holds until a home takes it
   useEffect(() => {
@@ -170,9 +174,35 @@ export function LineHome(props: {
   return (
     <HomeTabsContext value={home}>
       <View style={{ flex: 1, marginLeft: edges.left, marginRight: edges.right }}>
-        <StagePages home={stages} tab={tab} render={page} edges={edges} />
+        <StagePages home={stages} tab={tab} render={page} edges={edges} covered={searching} />
         <DiskFoot />
         <UndoLine />
+        {searching ? (
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              bottom: 0,
+              left: -edges.left,
+              right: -edges.right,
+              paddingLeft: Math.max(0, edges.left),
+              paddingRight: Math.max(0, edges.right),
+            }}
+            className={sidebar ? "bg-drawer" : "bg-screen"}
+          >
+            <View
+              style={{
+                flex: 1,
+                marginLeft: Math.min(0, edges.left),
+                marginRight: Math.min(0, edges.right),
+              }}
+            >
+              <CellStates value={states}>
+                <HomeSearching value>{props.search}</HomeSearching>
+              </CellStates>
+            </View>
+          </View>
+        ) : null}
       </View>
     </HomeTabsContext>
   );
