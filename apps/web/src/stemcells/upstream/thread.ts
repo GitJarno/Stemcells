@@ -6,7 +6,12 @@
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
 import { isListedThreadLineage } from "@t3tools/contracts";
 
-import { readThreadShells, useProject, useQuietThreadShell } from "../../state/entities";
+import {
+  readThreadShell,
+  readThreadShells,
+  useProject,
+  useQuietThreadShell,
+} from "../../state/entities";
 import { isAskisInstance, isKnownAskiThread } from "../aski/setup";
 import type { CellRef } from "../tabs/layout";
 import { threadRefOf } from "./routes";
@@ -77,4 +82,11 @@ export function readFallbackCells(exclude: CellRef): ReadonlyArray<CellRef> {
       return left.updatedAt < right.updatedAt ? 1 : left.updatedAt > right.updatedAt ? -1 : 0;
     })
     .map((shell) => ({ environmentId: shell.environmentId, threadId: shell.id, draftId: null }));
+}
+
+/** Reads whether a non-draft Cell is settled without subscribing to updates. */
+export function readCellSettled(cell: CellRef | null): boolean | null {
+  if (cell === null || cell.draftId !== null) return null;
+  const shell = readThreadShell(threadRefOf(cell));
+  return shell === null ? null : shell.settledOverride === "settled";
 }

@@ -31,6 +31,8 @@ export function TabPager(props: {
   onMotion?: (moving: boolean) => void;
   /** The page the strip is headed for, as a swipe aims at it and before it lands. */
   onAim?: (tabId: string) => void;
+  /** Whether a non-swipe turn to `activeId` should cut at once instead of sliding. */
+  shouldCut?: () => boolean;
   /** A `PagerPage` for each tab whose page is mounted, the active one among them. */
   children: ReactNode;
 }) {
@@ -49,11 +51,17 @@ export function TabPager(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hand the strip this render's tabs and callbacks before paint.
   useLayoutEffect(() => {
     strip.aimed(props.onAim ?? NO_AIM);
-    strip.sync(props.tabIds, props.activeId, props.onTurn, {
-      id: props.newCellId ?? NO_NEW_CELL.id,
-      tab: props.newTabRef ?? NO_NEW_CELL.tab,
-      onMotion: props.onMotion ?? NO_NEW_CELL.onMotion,
-    });
+    strip.sync(
+      props.tabIds,
+      props.activeId,
+      props.onTurn,
+      {
+        id: props.newCellId ?? NO_NEW_CELL.id,
+        tab: props.newTabRef ?? NO_NEW_CELL.tab,
+        onMotion: props.onMotion ?? NO_NEW_CELL.onMotion,
+      },
+      props.shouldCut?.() ?? false,
+    );
   });
 
   return (

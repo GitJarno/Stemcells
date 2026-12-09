@@ -9,8 +9,11 @@ import { useEffect, useSyncExternalStore } from "react";
 import { factAfter } from "../../../../../stemcells/words/inbox.ts";
 import type { ColumnStage } from "../rail/column";
 import { afterPaint } from "../tabs/afterPaint";
+import { isAskiTab } from "../tabs/askiTab";
 import { openCellHere } from "../tabs/commands";
-import { focusedPane, type Workspace } from "../tabs/layout";
+import { activeTab, focusedPane, type Workspace } from "../tabs/layout";
+import { readOneChat } from "../tabs/oneChat";
+import { cellPageId, oneChatPaneId } from "../tabs/oneChatStrip";
 import { readWorkspace, useWorkspaceStore } from "../tabs/store";
 import { entered, left, LOOP_AT_REST, type Loop, opened, read, unfollowed } from "./loop";
 
@@ -75,11 +78,16 @@ const focusedChat = (workspace: Workspace): string | null => {
 /** The caret into the focused pane's composer, once its chat has drawn. */
 function focusComposer(): void {
   afterPaint(() => {
-    const pane = focusedPane(readWorkspace());
+    const workspace = readWorkspace();
+    const pane = focusedPane(workspace);
     if (pane === null) return;
+    const paneId =
+      readOneChat() && pane.cell !== null && !isAskiTab(activeTab(workspace))
+        ? oneChatPaneId(cellPageId(pane.cell))
+        : pane.id;
     document
       .querySelector<HTMLElement>(
-        `[data-stemcells-pane="${CSS.escape(pane.id)}"] [contenteditable='true']`,
+        `[data-stemcells-pane="${CSS.escape(paneId)}"] [contenteditable='true']`,
       )
       ?.focus();
   });

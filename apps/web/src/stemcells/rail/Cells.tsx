@@ -102,6 +102,7 @@ import { type Arrival, cellsListed, useArrivals, useArrivalsComing } from "./arr
 import { byRecent, type Launchable, rowStateOf, rowStatusOf } from "./awake";
 import { COLUMN_STAGES, useColumnStore, type ColumnStage } from "./column";
 import { ACT_KEYS, useColumnKeys, useHoverKeys } from "./columnKeys";
+import { publishColumnLine, useColumnLit } from "./columnLine";
 import { openRowMenu, RowMenu, RowRename, useRowRenaming } from "./rowMenu";
 import { stageForm } from "./stageForm";
 import { shows } from "./filter";
@@ -277,19 +278,23 @@ export function Cells() {
   const openCell = useOpenCell();
   const oneChat = useOneChat();
   useHoverKeys(proxy, lit === null);
+  const stageRows: Record<ColumnStage, ReadonlyArray<Ref>> = {
+    needs: asking.map((row) => row.cell),
+    // A planned row opens once its Cell is listed; one leaving is on its way to sleep.
+    awake: awakeShown.filter((row) => row.stage !== null && !row.leaving).map((row) => row.cell),
+    asleep: asleep
+      .slice(0, ASLEEP_SHOWN)
+      .map(({ environmentId, threadId }) => ({ environmentId, threadId })),
+  };
+  const openStageRows = stageRows[stage];
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Publish the open stage's ordered Cells for One chat's swipe pager.
+  useLayoutEffect(() => {
+    publishColumnLine(stage, openStageRows);
+  }, [stage, openStageRows]);
   useColumnKeys({
     facts: {
       stage,
-      rows: {
-        needs: asking.map((row) => row.cell),
-        // A planned row opens once its Cell is listed; one leaving is on its way to sleep.
-        awake: awakeShown
-          .filter((row) => row.stage !== null && !row.leaving)
-          .map((row) => row.cell),
-        asleep: asleep
-          .slice(0, ASLEEP_SHOWN)
-          .map(({ environmentId, threadId }) => ({ environmentId, threadId })),
-      },
+      rows: stageRows,
     },
     heard: lit === null,
     onTurn: setStage,
@@ -450,6 +455,49 @@ export function Cells() {
       </ProxyTrack>
     </div>
   );
+}
+
+/**
+ * Keeps the open column stage's ordered Cells published when `Cells` isn't mounted (rail or list
+ * sidebar modes), so One chat's horizontal swipe and ⌘W settle-next keep working identically.
+ */
+export function ColumnLineSync() {
+  const stage = useColumnStore((store) => store.stage);
+  const projectKey = useColumnStore((store) => store.project);
+  const view = useSyncExternalStore(page.subscribe, page.read, page.read);
+  const { cells } = useNeeds();
+  const shelves = useShelves();
+  const environmentId = usePrimaryEnvironmentId();
+  const projects = useRailProjects();
+  const sleeping = useLeaving(leaving);
+  const project = projects.find((each) => each.key === projectKey) ?? null;
+  const here = (cell: { readonly projectId: string }) =>
+    project === null || (environmentId !== null && shows(project, environmentId, cell.projectId));
+  const onList = onListOf(view);
+  const asked = waitingSince(
+    onList.map(({ need }) => ({ cell: need.parentThreadId ?? need.threadId, since: need.since })),
+  );
+  const ordered = awakeOrder((cells ?? []).filter(here), shelves.pinned, shelves.launches, asked);
+  const awake: Ref[] =
+    environmentId === null
+      ? []
+      : ordered.cells
+          .filter((cell) => !sleeping.has(cell.threadId))
+          .map((cell) => ({ environmentId, threadId: cell.threadId }));
+  const rows: ReadonlyArray<Ref> =
+    stage === "needs"
+      ? inputOf(awake, (row) => row.threadId, asked)
+      : stage === "awake"
+        ? awake
+        : shelves.asleep
+            .filter(here)
+            .slice(0, ASLEEP_SHOWN)
+            .map(({ environmentId: envId, threadId }) => ({ environmentId: envId, threadId }));
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Publish the open stage's ordered Cells while Cells isn't mounted.
+  useLayoutEffect(() => {
+    publishColumnLine(stage, rows);
+  }, [stage, rows]);
+  return null;
 }
 
 /**
@@ -856,8 +904,9 @@ function CellLine(props: {
   const open = useOpenCell();
   const ref = { ...props.cell, draftId: null };
   const shell = useCellShell(ref);
-  // The chat in front: its row is lit, as the one the keys step from.
-  const current = useRouteNames(props.cell.threadId);
+  // The chat in front: its row is lit, as the one the keys step from, or the swipe's target.
+  const routeNames = useRouteNames(props.cell.threadId);
+  const current = useColumnLit(props.cell.threadId, routeNames);
   const renaming = useRowRenaming(props.cell.threadId);
   const birth = props.birth ?? null;
   const born = birth?.row ?? null;

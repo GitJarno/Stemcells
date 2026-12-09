@@ -71,3 +71,37 @@ describe("⌥⇧⌘D", () => {
     expect(workspace.splitDown).toHaveBeenCalledOnce();
   });
 });
+
+describe("⌘W", () => {
+  const pressBubble = (event: KeyboardEvent, workspace: WorkspaceKeyHandlers) => {
+    workspaceKeyListeners(() => workspace).onKeyDown(event);
+    return event;
+  };
+
+  it("runs closePane (settling in One chat) when nothing else handled the key", () => {
+    const workspace = handlers();
+    const event = pressBubble(key("w", { metaKey: true }), workspace);
+    expect(workspace.closePane).toHaveBeenCalledOnce();
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("prevents repeat without settling a second thread when held", () => {
+    const workspace = handlers();
+    const event = pressBubble(key("w", { metaKey: true, repeat: true }), workspace);
+    expect(workspace.closePane).not.toHaveBeenCalled();
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it("stands down when terminal has focus or an upstream handler already prevented default", () => {
+    const workspace = handlers();
+    const prevented = key("w", { metaKey: true });
+    prevented.preventDefault();
+    pressBubble(prevented, workspace);
+    expect(workspace.closePane).not.toHaveBeenCalled();
+
+    vi.stubGlobal("document", { activeElement: new Element("drawer"), querySelector: () => null });
+    const inTerminal = pressBubble(key("w", { metaKey: true }), workspace);
+    expect(workspace.closePane).not.toHaveBeenCalled();
+    expect(inTerminal.defaultPrevented).toBe(false);
+  });
+});

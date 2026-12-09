@@ -260,6 +260,7 @@ export class PageStrip {
     active: string,
     turn: (tabId: string) => void,
     newCell: NewCellPage = NO_NEW_CELL,
+    cut = false,
   ): void {
     this.#turn = turn;
     this.#newCell = newCell;
@@ -304,7 +305,7 @@ export class PageStrip {
       // eye has it, and what the proxy does until it rests shows nothing.
       this.#turns.spend();
       this.#writeKnots();
-      if (cutting) this.#cut(this.#order.indexOf(active));
+      if (cutting || cut) this.#cut(this.#order.indexOf(active));
       else this.#travelTo(active, here, stage, speed);
       return;
     }
