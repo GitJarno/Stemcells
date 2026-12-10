@@ -12,7 +12,9 @@ import messagesTimeline from "../../components/chat/MessagesTimeline.tsx?raw";
 import v2EventRow from "../../components/chat/TimelineV2EventRow.tsx?raw";
 import workEntryRow from "../../components/chat/TimelineWorkEntryRow.tsx?raw";
 import relationships from "../../components/chat/ThreadRelationshipsControl.tsx?raw";
+import subagentsPanel from "../../components/chat/ThreadSubagentsPanel.tsx?raw";
 import lineageWorkflow from "../../components/chat/ThreadLineageWorkflowRow.tsx?raw";
+import rightPanelTabs from "../../components/RightPanelTabs.tsx?raw";
 import lifecycleRow from "../../components/chat/V2LifecycleRow.tsx?raw";
 import subagentBar from "../../components/chat/ProviderSubagentBar.tsx?raw";
 import workflowOpening from "../../components/chat/WorkflowOpeningBlock.tsx?raw";
@@ -121,6 +123,24 @@ describe("Subcells in upstream's views", () => {
     expect(built("ProviderSubagentBar", subagentBar)).toContain(
       "gt`${{ model: modelDescription }} Subcell: ${{ status: announcement }}`",
     );
+    const panel = built("ThreadSubagentsPanel", subagentsPanel);
+    for (const words of [
+      ": gt`Stop Subcell ${{ threadTitle: title }}`",
+      "<T>Stop Subcell</T>",
+      ": gt`Could not stop Subcell`,",
+      "<T>Could not load Subcells</T>",
+      "<T>No Subcells yet</T>",
+      "<ul aria-label={gt`Subcells`}",
+      "one: part`${{ count: overview.totalCount }} Subcell`,",
+      "other: part`${{ count: overview.totalCount }} Subcells`,",
+    ])
+      expect(panel).toContain(words);
+    const tabs =
+      transformSource("apps/web/src/components/RightPanelTabs.tsx", rightPanelTabs)?.code ??
+      rightPanelTabs;
+    expect(tabs).toContain('label: msg("Subcells"),');
+    expect(tabs).toContain('return resolve(msg("Subcells"));');
+    expect(tabs).toContain('subagents: msg("No Subcells in this Cell yet."),');
   });
 });
 
