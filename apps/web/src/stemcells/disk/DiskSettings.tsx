@@ -35,6 +35,10 @@ import {
   diskBytes,
   focusedCleanupAsk,
 } from "../../../../../stemcells/words/disk.ts";
+import {
+  drivesFromHostSnapshot,
+  isSnapshotDrive,
+} from "../../../../../stemcells/disk/snapshotDrives.ts";
 import { openCleanupCell } from "./cleanupCell";
 import { chooseOnMachine, setLookInside, useDriveReading, useDrives } from "./diskReading";
 import { DriveHero, useFieldTheme } from "./DriveHero";
@@ -528,18 +532,25 @@ export function DiskSettingsPanel() {
     pickedMachine?.environmentId ?? primaryId ?? machines[0]?.environmentId ?? null;
   const machine = machines.find((each) => each.environmentId === environmentId);
   const known = useDrives(environmentId);
+  const snapshot = useMachineDisk(known.status === "known" ? null : environmentId);
+  const drives =
+    known.status === "known"
+      ? known.drives
+      : drivesFromHostSnapshot(snapshot, machine?.label ?? "This computer");
   const wanted = pickedMachine !== undefined ? (picked?.driveId ?? STARTUP_DRIVE) : STARTUP_DRIVE;
   // A drive unplugged while it's shown: back to the machine's startup drive.
   const drive =
-    known.drives.find((each) => each.id === wanted) ??
-    known.drives.find((each) => each.role === "startup") ??
+    drives.find((each) => each.id === wanted) ??
+    drives.find((each) => each.role === "startup") ??
     null;
   const driveId = drive?.id ?? (known.status === "known" ? STARTUP_DRIVE : wanted);
   const external = driveId !== STARTUP_DRIVE;
   const key = `${environmentId}/${driveId}`;
 
-  const { reading, failed, measureAgain } = useDriveReading(environmentId, driveId);
-  const snapshot = useMachineDisk(known.status === "known" ? null : environmentId);
+  const { reading, failed, measureAgain } = useDriveReading(
+    isSnapshotDrive(driveId) ? null : environmentId,
+    driveId,
+  );
   const openCell = useOpenDiskCell(environmentId);
   const nowMs = useNowMinuteMs();
   const moves = useMoves(environmentId);

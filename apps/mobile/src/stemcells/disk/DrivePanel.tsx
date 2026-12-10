@@ -3,6 +3,10 @@ import { View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 
 import {
+  drivesFromHostSnapshot,
+  isSnapshotDrive,
+} from "../../../../../stemcells/disk/snapshotDrives.ts";
+import {
   DISK_SNAPSHOTS,
   DRIVE_INSIDE,
   diskBytes,
@@ -78,22 +82,7 @@ function useMachineDrives(environmentId: string, label: string) {
   const known = useDrives(environmentId);
   const snapshot = useMachineDisk(environmentId);
   const drives: ReadonlyArray<Drive> =
-    known.status === "known"
-      ? known.drives
-      : snapshot
-        ? [
-            {
-              id: STARTUP_DRIVE,
-              name: label,
-              role: "startup",
-              total: snapshot.total,
-              free: snapshot.free,
-              detail: null,
-              lookInside: true,
-              canLookInside: false,
-            },
-          ]
-        : [];
+    known.status === "known" ? known.drives : drivesFromHostSnapshot(snapshot, label);
   return { known, snapshot, drives };
 }
 
@@ -365,18 +354,21 @@ export function DrivePanel(props: {
   const { machines, environmentId } = props;
   const machine = machines.find((each) => each.environmentId === environmentId);
   const machineName = machine?.label ?? "this machine";
-  const { known, snapshot } = useMachineDrives(environmentId, machineName);
+  const { known, snapshot, drives } = useMachineDrives(environmentId, machineName);
   // A drive unplugged while it's shown: back to the machine's startup drive.
   const drive =
-    known.drives.find((each) => each.id === props.wanted) ??
-    known.drives.find((each) => each.role === "startup") ??
+    drives.find((each) => each.id === props.wanted) ??
+    drives.find((each) => each.role === "startup") ??
     null;
   const driveId = drive?.id ?? (known.status === "known" ? STARTUP_DRIVE : props.wanted);
   const external = driveId !== STARTUP_DRIVE;
   const key = `${environmentId}/${driveId}`;
   const reach = useMachineConnection(environmentId)?.reach;
   const reached = reach === "direct";
-  const { reading, failed, measureAgain } = useDriveReading(environmentId, driveId);
+  const { reading, failed, measureAgain } = useDriveReading(
+    isSnapshotDrive(driveId) ? null : environmentId,
+    driveId,
+  );
   const { colors, tones } = useFieldTheme();
   // Once the machine takes the choice, the drive it was made for is measured, if it still shows.
   const lookInsideChoice = useLookInside(environmentId, reached, drive, () => measureAgain(key));

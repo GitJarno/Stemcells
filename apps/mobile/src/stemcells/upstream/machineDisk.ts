@@ -5,6 +5,7 @@ import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 import { useContext, useEffect } from "react";
 import { AppState } from "react-native";
 
+import { diskFiguresFromSnapshot } from "../../../../../stemcells/disk/snapshotDrives.ts";
 import { serverEnvironment } from "../../state/server";
 import { type DiskFigures, keptDisks } from "../disk/kept";
 
@@ -77,17 +78,17 @@ export function useMachineDisk(environmentIdText: string | null): DiskFigures | 
   if (result._tag === "Initial") return kept(environmentId, undefined);
   // A failed refresh keeps the last figure.
   const snapshot = Option.getOrNull(AsyncResult.value(result));
+  const figures = snapshot === null ? null : diskFiguresFromSnapshot(snapshot);
   return kept(
     environmentId,
-    snapshot?.diskFreeBytes == null || snapshot.diskTotalBytes == null
+    figures === null
       ? null
       : {
-          free: snapshot.diskFreeBytes,
-          total: snapshot.diskTotalBytes,
-          ...(snapshot.diskWarnBelowBytes === undefined
+          ...figures,
+          ...(snapshot?.diskWarnBelowBytes === undefined
             ? {}
             : { warnBelow: snapshot.diskWarnBelowBytes }),
-          ...(snapshot.diskHiddenAtBytes === undefined
+          ...(snapshot?.diskHiddenAtBytes === undefined
             ? {}
             : { hiddenAt: snapshot.diskHiddenAtBytes }),
         },

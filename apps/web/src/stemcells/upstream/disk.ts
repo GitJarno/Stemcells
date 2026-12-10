@@ -38,6 +38,10 @@ import { environmentServerConfigsAtom, serverEnvironment } from "~/state/server"
 import { useAtomCommand } from "~/state/use-atom-command";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { openDiskProject, pickReadyDiskModel } from "../../../../../stemcells/disk/project.ts";
+import {
+  diskFiguresFromSnapshot,
+  type SnapshotDisk,
+} from "../../../../../stemcells/disk/snapshotDrives.ts";
 import { isAskisInstance } from "../aski/setup";
 import { startingModel } from "./draftWords";
 import { useStartCells } from "./launch";
@@ -288,10 +292,13 @@ export function readEvery(
  * server, an unreadable volume). Read on mount, every 30 s while visible
  * and when the window comes back, once per machine however many ask.
  */
-export function useMachineDisk(
-  environmentId: EnvironmentId | null,
-):
-  | { readonly free: number; readonly total: number; readonly warnBelow?: number }
+export function useMachineDisk(environmentId: EnvironmentId | null):
+  | {
+      readonly free: number;
+      readonly total: number;
+      readonly disks?: ReadonlyArray<SnapshotDisk>;
+      readonly warnBelow?: number;
+    }
   | null
   | undefined {
   const registry = useContext(RegistryContext);
@@ -308,12 +315,12 @@ export function useMachineDisk(
   if (result._tag === "Initial") return undefined;
   // A failed refresh keeps the last figure.
   const snapshot = Option.getOrNull(AsyncResult.value(result));
-  return snapshot?.diskFreeBytes == null || snapshot.diskTotalBytes == null
+  const figures = snapshot === null ? null : diskFiguresFromSnapshot(snapshot);
+  return figures === null
     ? null
     : {
-        free: snapshot.diskFreeBytes,
-        total: snapshot.diskTotalBytes,
-        ...(snapshot.diskWarnBelowBytes === undefined
+        ...figures,
+        ...(snapshot?.diskWarnBelowBytes === undefined
           ? {}
           : { warnBelow: snapshot.diskWarnBelowBytes }),
       };
