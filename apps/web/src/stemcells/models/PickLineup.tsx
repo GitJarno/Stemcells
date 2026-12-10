@@ -5,7 +5,7 @@
 import { useAtomValue } from "@effect/atom-react";
 import { useNavigate } from "@tanstack/react-router";
 import { useMessages } from "gt-react";
-import { SearchIcon, StarIcon } from "lucide-react";
+import { PlusIcon, SearchIcon, StarIcon } from "lucide-react";
 import {
   type KeyboardEvent,
   type MouseEvent,
@@ -91,6 +91,7 @@ export interface PickLineupProps {
   readonly terminalOpen?: boolean;
   readonly onRequestClose?: () => void;
   readonly onOpenProviderSetup?: (instanceId: ProviderInstanceId) => void;
+  readonly onAddProvider?: () => void;
   readonly getModelDisabledReason?: (
     instanceId: ProviderInstanceId,
     model: string,
@@ -462,14 +463,19 @@ export function PickLineup(props: PickLineupProps) {
         title="Model"
         gutter
         accessory={
-          litModel ? (
-            <StarButton
-              model={conciseModelName(litModel.model.name)}
-              starred={starred.has(litModel.key)}
-              onToggle={() =>
-                void toggleFavorite(litModel.model.entry.instanceId, litModel.model.slug)
-              }
-            />
+          litModel || props.onAddProvider ? (
+            <div className="flex items-center gap-0.5">
+              {litModel ? (
+                <StarButton
+                  model={conciseModelName(litModel.model.name)}
+                  starred={starred.has(litModel.key)}
+                  onToggle={() =>
+                    void toggleFavorite(litModel.model.entry.instanceId, litModel.model.slug)
+                  }
+                />
+              ) : null}
+              {props.onAddProvider ? <AddProviderButton onAdd={props.onAddProvider} /> : null}
+            </div>
           ) : null
         }
       >
@@ -664,6 +670,25 @@ function Segment(props: {
     >
       {button}
     </SharedTooltipTrigger>
+  );
+}
+
+/** Opens upstream's add-provider dialog straight from the pick. */
+function AddProviderButton(props: { readonly onAdd: () => void }) {
+  return (
+    <SharedTooltipTrigger
+      render={
+        <Button
+          size="icon-xs"
+          variant="ghost-muted"
+          aria-label="Add provider"
+          onClick={props.onAdd}
+        >
+          <PlusIcon aria-hidden="true" className="size-3.5" />
+        </Button>
+      }
+      label="Add provider"
+    />
   );
 }
 

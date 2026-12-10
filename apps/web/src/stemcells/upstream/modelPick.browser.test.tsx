@@ -35,6 +35,7 @@ function Picker(props: {
     ReadonlyArray<{ slug: string; name: string; isDefault?: boolean; isLegacy?: boolean }>
   >;
   readonly picks: string[];
+  readonly onAddProvider?: () => void;
 }) {
   const [model, setModel] = useState(props.initial);
   return (
@@ -46,6 +47,7 @@ function Picker(props: {
       instanceEntries={props.entries}
       modelOptionsByInstance={props.options}
       triggerAriaLabel="Choose model"
+      {...(props.onAddProvider ? { onAddProvider: props.onAddProvider } : {})}
       onInstanceModelChange={(_, selected) => {
         props.picks.push(selected);
         setModel(selected);
@@ -194,4 +196,32 @@ it("keeps every model's name whole, folding a long line behind a +N", async () =
   await expect.element(page.getByText("Claude Work", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Claude", { exact: true })).toBeVisible();
   await expect.element(page.getByText("Antigravity", { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Add provider" })).not.toBeInTheDocument();
+});
+
+it("offers Add provider when upstream passes it, closing the popup before running it", async () => {
+  const claude = ProviderInstanceId.make("claudeAgent");
+  const entries = deriveProviderInstanceEntries([provider("claudeAgent", "claudeAgent")]);
+  const options = new Map([[claude, [{ slug: "claude-opus-5-5", name: "Claude Opus 5.5" }]]]);
+  let added = 0;
+
+  await using _screen = await render(
+    <Picker
+      instanceId={claude}
+      initial="claude-opus-5-5"
+      entries={entries}
+      options={options}
+      picks={[]}
+      onAddProvider={() => {
+        added += 1;
+      }}
+    />,
+    { router: false },
+  );
+  await userEvent.click(page.getByRole("button", { name: "Choose model" }));
+  const add = page.getByRole("button", { name: "Add provider" });
+  await expect.element(add).toBeVisible();
+  await userEvent.click(add);
+  expect(added).toBe(1);
+  await expect.element(add).not.toBeInTheDocument();
 });
