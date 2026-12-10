@@ -52,6 +52,30 @@ describe("a Cell's stage", () => {
     });
   });
 
+  it("advances a working Cell's since when the person sends a message into an open run", () => {
+    const steered = shellFixture({
+      id: "steered",
+      status: "running",
+      activeRunId: runId("run-2"),
+      activityRunStartedAt: at(-18 * HOUR),
+      latestRunStartedAt: at(-18 * HOUR),
+      latestUserAuthoredMessageAt: at(-30 * MINUTE),
+    });
+    const wake = shellFixture({
+      id: "wake",
+      status: "running",
+      activeRunId: runId("run-3"),
+      activityRunStartedAt: at(-5 * MINUTE),
+      latestRunStartedAt: at(-5 * MINUTE),
+      latestUserAuthoredMessageAt: at(-2 * HOUR),
+    });
+    const cells = standingsOf([steered, wake], [], new Map(), NOW);
+    expect(Object.fromEntries(cells.map((cell) => [cell.threadId, cell.since]))).toEqual({
+      steered: DateTime.formatIso(at(-30 * MINUTE)),
+      wake: DateTime.formatIso(at(-5 * MINUTE)),
+    });
+  });
+
   it("is needs-you whenever it has a card, even with a run under way", () => {
     const asking = shellFixture({
       status: "waiting",
