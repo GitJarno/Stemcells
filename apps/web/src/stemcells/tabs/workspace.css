@@ -575,8 +575,22 @@
 }
 
 /* One chat has no tab strip: the band it stood in stays, the window's title
-   bar over the slate, as over every other page (pages/frame.css). */
+   bar over the slate, as over every other page (pages/frame.css). Its quiet
+   window controls sit at its right end on the strip's row and never drag. */
 [data-stemcells-band] {
+  display: flex;
   flex-shrink: 0;
+  align-items: flex-end;
+  justify-content: flex-end;
   height: var(--stemcells-band);
+  padding-inline-end: var(--sc-space-md);
+}
+[data-stemcells-band-actions] {
+  display: flex;
+  height: var(--stemcells-strip-row);
+  align-items: center;
+  gap: 2px;
+}
+[data-stemcells-band-actions] > * {
+  -webkit-app-region: no-drag;
 }

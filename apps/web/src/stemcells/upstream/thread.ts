@@ -4,8 +4,10 @@
  * that view can read these without importing the view back.
  */
 import { scopeProjectRef } from "@t3tools/client-runtime/environment";
+import { isListedThreadLineage } from "@t3tools/contracts";
 
-import { useProject, useQuietThreadShell } from "../../state/entities";
+import { readThreadShells, useProject, useQuietThreadShell } from "../../state/entities";
+import { isAskisInstance, isKnownAskiThread } from "../aski/setup";
 import type { CellRef } from "../tabs/layout";
 import { threadRefOf } from "./routes";
 
@@ -39,4 +41,40 @@ export function useCellPlace(
 export function useCellSettled(cell: CellRef | null): boolean | null {
   const shell = useQuietThreadShell(cell && cell.draftId === null ? threadRefOf(cell) : null);
   return shell === null ? null : shell.settledOverride === "settled";
+}
+
+/**
+ * Other non-archived, non-subagent Cells that can take the place of `exclude` when the sole chat
+ * of a One-chat window pops out into its own window. Same-project active Cells come first, newest
+ * first.
+ */
+export function readFallbackCells(exclude: CellRef): ReadonlyArray<CellRef> {
+  const shells = readThreadShells();
+  const current = shells.find(
+    (shell) => shell.environmentId === exclude.environmentId && shell.id === exclude.threadId,
+  );
+  const sameProject = current?.projectId ?? null;
+  return shells
+    .filter(
+      (shell) =>
+        !(shell.environmentId === exclude.environmentId && shell.id === exclude.threadId) &&
+        shell.archivedAt === null &&
+        shell.deletedAt === null &&
+        isListedThreadLineage(shell.lineage) &&
+        !isAskisInstance(shell.providerInstanceId) &&
+        !isAskisInstance(shell.modelSelection.instanceId) &&
+        !isKnownAskiThread(shell.id),
+    )
+    .toSorted((left, right) => {
+      const leftActive = Number(left.settledOverride !== "settled");
+      const rightActive = Number(right.settledOverride !== "settled");
+      if (leftActive !== rightActive) return rightActive - leftActive;
+      if (sameProject !== null) {
+        const leftSame = Number(left.projectId === sameProject);
+        const rightSame = Number(right.projectId === sameProject);
+        if (leftSame !== rightSame) return rightSame - leftSame;
+      }
+      return left.updatedAt < right.updatedAt ? 1 : left.updatedAt > right.updatedAt ? -1 : 0;
+    })
+    .map((shell) => ({ environmentId: shell.environmentId, threadId: shell.id, draftId: null }));
 }

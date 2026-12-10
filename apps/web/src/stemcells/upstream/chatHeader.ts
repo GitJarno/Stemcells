@@ -7,10 +7,13 @@ import { useAtomValue } from "@effect/atom-react";
 import { scopedThreadKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import {
   isAtomCommandInterrupted,
+  settlePromise,
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import {
   AuthOrchestrationOperateScope,
+  type ContextMenuItem,
+  type ContextMenuSource,
   type EnvironmentId,
   type EnvironmentMachineKind,
 } from "@t3tools/contracts";
@@ -28,7 +31,8 @@ import { openThreadFind } from "../../components/chat/threadFindStore";
 import type { ProjectFaviconProject } from "../../components/ProjectFavicon";
 import { isTrailingDoubleClick } from "../../components/Sidebar.logic";
 import { contextMenuSourceOf } from "../../contextMenuSource";
-import type { ContextMenuSource } from "@t3tools/contracts";
+import { readLocalApi } from "../../localApi";
+import type { ThreadActionMenuId } from "../../components/threadActionMenu.logic";
 import { toastManager } from "../../components/ui/toast";
 import { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
@@ -39,7 +43,12 @@ import { serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
-import type { CellRef } from "../tabs/layout";
+import { paneShowing, type CellRef } from "../tabs/layout";
+import { readWorkspace } from "../tabs/store";
+import { windowsBridge } from "../windows/bridge";
+import { revealElsewhere, shownElsewhere } from "../windows/elsewhere";
+import { gatherOrPutBack } from "../windows/gatherWindows";
+import { bringCellHere, mergeIntoMainWindow, popOutCell, useWindowRole } from "../windows/popout";
 import { threadRefOf } from "./routes";
 
 export { EnvironmentMachineIcon } from "../../components/EnvironmentMachineIcon";
@@ -148,9 +157,27 @@ export function useCellThreadMenu(cell: CellRef | null) {
   };
 }
 
+type WindowMenuId =
+  | "stemcells-popout"
+  | "stemcells-show-window"
+  | "stemcells-bring-here"
+  | "stemcells-merge-main"
+  | "stemcells-gather-windows";
+
+function withWindowActions(
+  items: ReadonlyArray<ContextMenuItem<ThreadActionMenuId>>,
+  windowItems: ReadonlyArray<ContextMenuItem<WindowMenuId>>,
+): ReadonlyArray<ContextMenuItem<ThreadActionMenuId | WindowMenuId>> {
+  if (windowItems.length === 0) return items;
+  const findIndex = items.findIndex((item) => item.id === "find");
+  const at = findIndex === -1 ? 0 : findIndex + 1;
+  return [...items.slice(0, at), ...windowItems, ...items.slice(at)];
+}
+
 /**
  * Upstream's thread menu for a chat, with what its header offers: "Share with guest" where the
- * environment shares, "Find in thread" for a sent chat on a server that finds.
+ * environment shares, "Find in thread" for a sent chat on a server that finds, and Stemcells'
+ * native window pop-out / merge actions in the desktop app.
  */
 function useCellActionMenu(cell: CellRef | null, onStartRename: (() => void) | undefined) {
   const threadRef = cell ? threadRefOf(cell) : null;
@@ -163,13 +190,97 @@ function useCellActionMenu(cell: CellRef | null, onStartRename: (() => void) | u
     threadRef ? serverEnvironment.configValueAtom(threadRef.environmentId) : NO_CONFIG,
   );
   const canFind = shell !== null && serverConfig?.threadFind === true;
-  return useThreadActionMenu({
+  const role = useWindowRole();
+  const base = useThreadActionMenu({
     threadRef: shell ? threadRef : null,
     projectCwd: project?.workspaceRoot ?? null,
     onStartRename,
     onFind: canFind ? (ref) => openThreadFind(scopedThreadKey(ref)) : undefined,
     canShareWithGuest,
   });
+
+  const openMenu = (position: { x: number; y: number }, source?: ContextMenuSource) => {
+    if (!windowsBridge() || cell === null || cell.draftId !== null) {
+      base.openMenu(position, source);
+      return;
+    }
+    void (async () => {
+      const api = readLocalApi();
+      if (!api) return;
+      const menu = base.readMenu();
+      if (!menu) {
+        base.openMenu(position, source);
+        return;
+      }
+      const elsewhere = shownElsewhere(cell) !== null;
+      const inThisWindow = paneShowing(readWorkspace(), cell) !== null;
+      const windowItems: Array<ContextMenuItem<WindowMenuId>> = [];
+      if (elsewhere) {
+        windowItems.push(
+          {
+            id: "stemcells-show-window",
+            label: "Show window",
+            icon: "square-arrow-out-up-right",
+          },
+          {
+            id: "stemcells-bring-here",
+            label: "Bring into this window",
+            icon: "square-arrow-down-left",
+          },
+        );
+      } else if (inThisWindow && role.many && !role.isLead) {
+        windowItems.push(
+          {
+            id: "stemcells-merge-main",
+            label: "Merge into main window",
+            icon: "square-arrow-down-left",
+          },
+          {
+            id: "stemcells-gather-windows",
+            label: "Gather all windows here",
+            icon: "square-arrow-down-left",
+          },
+        );
+      } else {
+        windowItems.push({
+          id: "stemcells-popout",
+          label: "Open in new window",
+          icon: "square-arrow-out-up-right",
+        });
+        if (role.many) {
+          windowItems.push({
+            id: "stemcells-gather-windows",
+            label: "Gather windows",
+            icon: "square-arrow-down-left",
+          });
+        }
+      }
+      const items = withWindowActions(menu.items, windowItems);
+      const clicked = await settlePromise(() => api.contextMenu.show(items, position, source));
+      if (clicked._tag === "Failure" || clicked.value === null) return;
+      switch (clicked.value) {
+        case "stemcells-popout":
+          void popOutCell(cell);
+          return;
+        case "stemcells-show-window":
+          revealElsewhere(cell);
+          return;
+        case "stemcells-bring-here":
+          void bringCellHere(cell);
+          return;
+        case "stemcells-merge-main":
+          void mergeIntoMainWindow();
+          return;
+        case "stemcells-gather-windows":
+          void gatherOrPutBack();
+          return;
+        default:
+          await menu.run(clicked.value);
+      }
+    })();
+  };
+
+  return { openMenu, closeMenu: base.closeMenu };
 }
 
 /**

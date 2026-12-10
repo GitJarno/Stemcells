@@ -28,6 +28,12 @@ describe("the band drags the window", () => {
     expect(rule(frame, "[data-stemcells-tab-strip] > *")).toContain("-webkit-app-region: no-drag;");
   });
 
+  it("never from One chat's band controls", () => {
+    expect(rule(sheet("../tabs/workspace.css"), "[data-stemcells-band-actions] > *")).toContain(
+      "-webkit-app-region: no-drag;",
+    );
+  });
+
   it("nor from under the media viewer, which holds the whole window", () => {
     expect(rule(sheet("../media/media-viewer.css"), "[data-stemcells-media]")).toContain(
       "-webkit-app-region: no-drag;",
