@@ -12,7 +12,8 @@ import {
 } from "../upstream/ui";
 import { useUpdateWanted } from "../updates/wanted";
 import { useZoomNotice } from "../zoom/useZoomNotice";
-import { Cells, ColumnLineSync } from "./Cells";
+import { Cells } from "./Cells";
+import { ColumnLineSync } from "./ColumnLineSync";
 import { useColumnStore } from "./column";
 import { Rail } from "./Rail";
 import { UpdateDriver } from "./UpdateBanner";

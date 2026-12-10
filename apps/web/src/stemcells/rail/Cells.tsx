@@ -57,7 +57,6 @@ import {
   useSettledKeptBack,
   useShelves,
   type AsleepCell,
-  type ShelvedCell,
 } from "../upstream/column";
 import { useNowMinuteMs, usePrimaryEnvironmentId } from "../upstream/needs";
 import { useRouteNames } from "../upstream/routes";
@@ -99,10 +98,11 @@ import { OPENING_MOTION } from "../../../../../stemcells/brand/opening.ts";
 import { clearedWords, STEM_CELL_FACTS } from "../../../../../stemcells/words/inbox.ts";
 import { awakeWithPlanned } from "../../../../../stemcells/aski/planned.ts";
 import { type Arrival, cellsListed, useArrivals, useArrivalsComing } from "./arrivals";
-import { byRecent, type Launchable, rowStateOf, rowStatusOf } from "./awake";
+import { rowStateOf, rowStatusOf } from "./awake";
 import { COLUMN_STAGES, useColumnStore, type ColumnStage } from "./column";
 import { ACT_KEYS, useColumnKeys, useHoverKeys } from "./columnKeys";
 import { publishColumnLine, useColumnLit } from "./columnLine";
+import { ASLEEP_SHOWN, awakeOrder, sinceOf } from "./ColumnLineSync";
 import { openRowMenu, RowMenu, RowRename, useRowRenaming } from "./rowMenu";
 import { stageForm } from "./stageForm";
 import { shows } from "./filter";
@@ -144,9 +144,6 @@ const NO_STANDINGS: Standings = new Map();
 
 /** A row's Cell, a sprite pixel to two points: as tall as its two lines. */
 const ROW_POINTS = 2;
-
-/** Asleep Cells the list shows before search takes over. */
-const ASLEEP_SHOWN = 30;
 
 type Ref = { readonly environmentId: string; readonly threadId: string };
 
@@ -457,76 +454,6 @@ export function Cells() {
   );
 }
 
-/**
- * Keeps the open column stage's ordered Cells published when `Cells` isn't mounted (rail or list
- * sidebar modes), so One chat's horizontal swipe and ⌘W settle-next keep working identically.
- */
-export function ColumnLineSync() {
-  const stage = useColumnStore((store) => store.stage);
-  const projectKey = useColumnStore((store) => store.project);
-  const view = useSyncExternalStore(page.subscribe, page.read, page.read);
-  const { cells } = useNeeds();
-  const shelves = useShelves();
-  const environmentId = usePrimaryEnvironmentId();
-  const projects = useRailProjects();
-  const sleeping = useLeaving(leaving);
-  const project = projects.find((each) => each.key === projectKey) ?? null;
-  const here = (cell: { readonly projectId: string }) =>
-    project === null || (environmentId !== null && shows(project, environmentId, cell.projectId));
-  const onList = onListOf(view);
-  const asked = waitingSince(
-    onList.map(({ need }) => ({ cell: need.parentThreadId ?? need.threadId, since: need.since })),
-  );
-  const ordered = awakeOrder((cells ?? []).filter(here), shelves.pinned, shelves.launches, asked);
-  const awake: Ref[] =
-    environmentId === null
-      ? []
-      : ordered.cells
-          .filter((cell) => !sleeping.has(cell.threadId))
-          .map((cell) => ({ environmentId, threadId: cell.threadId }));
-  const rows: ReadonlyArray<Ref> =
-    stage === "needs"
-      ? inputOf(awake, (row) => row.threadId, asked)
-      : stage === "awake"
-        ? awake
-        : shelves.asleep
-            .filter(here)
-            .slice(0, ASLEEP_SHOWN)
-            .map(({ environmentId: envId, threadId }) => ({ environmentId: envId, threadId }));
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Publish the open stage's ordered Cells while Cells isn't mounted.
-  useLayoutEffect(() => {
-    publishColumnLine(stage, rows);
-  }, [stage, rows]);
-  return null;
-}
-
-/**
- * Awake's order: pins first, as the person set them, then by the time each row shows, latest
- * first.
- */
-function awakeOrder(
-  cells: ReadonlyArray<CellStanding>,
-  pinned: ReadonlyArray<ShelvedCell>,
-  launches: ReadonlyMap<string, Launchable>,
-  asked: ReadonlyMap<string, string>,
-): { readonly cells: CellStanding[]; readonly pins: number } {
-  const pins = new Map(pinned.map((cell, index) => [cell.threadId, index]));
-  const first = cells
-    .filter((cell) => pins.has(cell.threadId))
-    .toSorted((a, b) => pins.get(a.threadId)! - pins.get(b.threadId)!);
-  const rest = byRecent(
-    cells
-      .filter((cell) => !pins.has(cell.threadId))
-      .map((cell) => ({
-        ...(launches.get(cell.threadId) ?? { createdAt: cell.createdAt, latestRun: null }),
-        id: cell.threadId,
-        cell,
-      })),
-    ({ cell }) => sinceOf(cell, asked),
-  );
-  return { cells: [...first, ...rest.map((each) => each.cell)], pins: first.length };
-}
-
 interface AwakeRow {
   readonly cell: Ref;
   readonly title: string;
@@ -578,10 +505,6 @@ const awakeRowOf = (
   since: sinceOf(cell, asked),
   leaving,
 });
-
-/** The time an awake row shows: since it asked, else since its stage began. */
-const sinceOf = (cell: CellStanding, asked: ReadonlyMap<string, string>): string | null =>
-  cell.stage === "needs-you" ? (asked.get(cell.threadId) ?? null) : (cell.since ?? null);
 
 /**
  * Which project the column shows, quiet until it's pointed at; every one by default. Adding a
