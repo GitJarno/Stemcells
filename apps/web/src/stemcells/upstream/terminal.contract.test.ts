@@ -20,7 +20,7 @@ import terminalStore from "../../terminalUiStateStore.ts?raw";
 describe("the terminal drawer's contracts with upstream", () => {
   it("a chat's drawer gets the height stored for the chat, upstream's own until a drag", () => {
     expect(persistentTerminals).toContain(
-      'import ThreadTerminalDrawer from "./ThreadTerminalDrawer";',
+      'const loadThreadTerminalDrawer = () => import("./ThreadTerminalDrawer");',
     );
     expect(persistentTerminals).toContain("height={terminalUiState.terminalHeight}");
     expect(persistentTerminals).toContain("onHeightChange={setTerminalHeight}");

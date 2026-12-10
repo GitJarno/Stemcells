@@ -217,9 +217,7 @@ describe("Look's contracts with upstream's right panel", () => {
 
   it("the thread view puts its panel in a sheet below upstream's breakpoint, unless maximized", () => {
     expect(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY).toBe("(max-width: 980px)");
-    expect(chatView).toContain(
-      "const prefersPlanSidebarSheet = useMediaQuery(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY);",
-    );
+    expect(chatView).toContain("const prefersPlanSidebarSheet = useRightPanelSheetLayout();");
     expect(chatView).toMatch(
       /const rightPanelState = useRightPanelStore\(\(state\) =>\s*selectThreadRightPanelState\(state\.byThreadKey, activeThreadRef\),?\s*\);/,
     );

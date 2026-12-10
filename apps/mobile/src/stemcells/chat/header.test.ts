@@ -1,14 +1,7 @@
 import { expect, it } from "vite-plus/test";
 
 import type { NativeLayoutMetrics } from "../upstream/reservedRegions";
-import {
-  capsuleWidth,
-  composeInBar,
-  glassStart,
-  launchOf,
-  titleRowWidth,
-  withoutMaximize,
-} from "./header";
+import { capsuleWidth, glassStart, launchOf, titleRowWidth, withoutMaximize } from "./header";
 
 // The unfolded Duo in portrait, as upstream's tests have it: the status block holds the top
 // band's right end, and the bar's buttons stand beside it.
@@ -61,7 +54,7 @@ const folded: NativeLayoutMetrics = {
   hasHinge: true,
   verticalBarEdge: "right",
 };
-const bar = { code: true, ring: true, compose: false } as const;
+const bar = { code: true, ring: true } as const;
 const phone = { x: 0, width: 402 };
 
 it.each([
@@ -105,21 +98,8 @@ it.each([
     { ...bar, metrics: unfolded, screen: { x: 0, width: 669 }, device: "duo-unfolded" },
     409,
   ],
-  // Upright, with a Live Activity widening the status block, as the Duo draws it: the New Cell
-  // button's glass at 247 and the Code menu's and ring's at 307.
   [
-    "the upright Duo's New Cell button, before the Code menu and ring",
-    {
-      ...bar,
-      compose: true,
-      metrics: { ...unfolded, reservedRegions: [live] },
-      screen: { x: 0, width: 669 },
-      device: "duo-unfolded",
-    },
-    247,
-  ],
-  [
-    "the upright Duo's Code menu and ring, with no New Cell button",
+    "the upright Duo's Code menu and ring, with a Live Activity widening the status block",
     {
       ...bar,
       metrics: { ...unfolded, reservedRegions: [live] },
@@ -128,34 +108,8 @@ it.each([
     },
     307,
   ],
-  [
-    "the upright Duo's New Cell button alone",
-    {
-      code: false,
-      ring: false,
-      compose: true,
-      metrics: unfolded,
-      screen: { x: 0, width: 669 },
-      device: "duo-unfolded",
-    },
-    467,
-  ],
 ] as const)("starts the bar's glass after the title at %s", (_, posture, expected) => {
   expect(glassStart(posture)).toBe(expected);
-});
-
-const asked = { device: "duo-unfolded", metrics: unfolded, offered: true, draft: false } as const;
-
-it.each([
-  ["holds it on the upright open Duo", asked, true],
-  ["leaves it to the vertical bar beside the column", { ...asked, metrics: folded }, false],
-  ["has none in a draft", { ...asked, draft: true }, false],
-  ["has none where the workspace offers none", { ...asked, offered: false }, false],
-  ["has none on the folded Duo", { ...asked, device: "duo-folded" }, false],
-  ["has none on an iPad, whose button leads the bar", { ...asked, device: "pad" }, false],
-  ["has none on an iPhone", { ...asked, device: "phone" }, false],
-] as const)("a chat's bar and the New Cell button: %s", (_, bar, expected) => {
-  expect(composeInBar(bar)).toBe(expected);
 });
 
 it.each([

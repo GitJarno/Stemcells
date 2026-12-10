@@ -49,6 +49,8 @@ describe("the new Cell's draft, made as upstream makes a fresh one", () => {
       "options",
       "runtimeMode",
       "carryInteractionMode",
+      // `group` when the caller starts a draft inside a thread group; the new Cell never does.
+      "group",
     ]);
     expect(
       freshDraftContext(

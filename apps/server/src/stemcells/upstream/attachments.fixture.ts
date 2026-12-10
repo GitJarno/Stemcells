@@ -90,7 +90,11 @@ export function makeImportRoute(input: {
     NativeAppIconResolver.layer.pipe(Layer.provide(layerConfig)),
     WorkspacePreviewRevisions.layer,
     // No source-control media here: no host's driver is on.
-    Layer.succeed(BuiltInDrivers.SourceControlDrivers, []),
+    Layer.succeed(BuiltInDrivers.SourceControlDrivers, {
+      kinds: [],
+      get: () => Effect.succeed(null),
+      loaded: () => [],
+    }),
   );
 
   const routesWith = (limits: AttachmentsHttp.Limits) =>

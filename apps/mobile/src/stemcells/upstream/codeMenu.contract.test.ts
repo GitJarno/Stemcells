@@ -18,11 +18,13 @@ describe("what a chat's header hands its bar", () => {
     "utf8",
   );
 
-  it("is the files button as its actions, and git and terminal as its menus", () => {
+  it("is the subagents and files buttons as its actions, and git and terminal as its menus", () => {
     expect(source).toContain("actions={actions}");
     expect(source).toContain("menus={menus}");
     expect(source).toContain("const menus = [gitMenu, terminalMenu]");
-    const actions = /const actions: AppBarAction\[\] = ([\s\S]*?\n {4}: \[\]);/.exec(source)?.[1];
-    expect(actions?.match(/icon: "[^"]+"/g)).toEqual(['icon: "folder"']);
+    const actions = /const actions: AppBarAction\[\] = \[\];([\s\S]*?)if \(props\.cwd/.exec(
+      source,
+    )?.[1];
+    expect(actions?.match(/icon: "[^"]+"/g)).toEqual(['icon: "person.2"', 'icon: "folder"']);
   });
 });

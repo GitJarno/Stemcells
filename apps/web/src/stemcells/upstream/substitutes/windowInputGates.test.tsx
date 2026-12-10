@@ -216,6 +216,8 @@ describe("a composer's global shortcuts", () => {
     expect(upstreamPendingInputSource).toContain(
       "const backgroundThread = use(BackgroundThreadContext);",
     );
-    expect(upstreamPendingInputSource).toMatch(/\|\| isCollapsed \|\| backgroundThread\b/);
+    expect(upstreamPendingInputSource).toMatch(
+      /!isCollapsed && !backgroundThread && ownsWindowInput\b/,
+    );
   });
 });

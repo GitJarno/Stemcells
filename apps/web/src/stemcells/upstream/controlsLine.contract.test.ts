@@ -18,7 +18,7 @@ const ourFrame = NodeFS.readFileSync(new URL("../pages/frame.css", import.meta.u
 
 describe("the line the window's controls stand on", () => {
   it("is the middle of the topbar the desktop app seats the traffic lights in", () => {
-    const topbar = desktopWindow.match(/const MACOS_WORKSPACE_TOPBAR_HEIGHT = (\d+);/)?.[1];
+    const topbar = desktopWindow.match(/const WORKSPACE_TOPBAR_HEIGHT = (\d+);/)?.[1];
     // The page's topbar, on a Mac and in a browser: the height the app seats the lights by.
     expect(topbar).toBeDefined();
     expect(appStyles.match(/\n {2}--workspace-topbar-height: (\d+)px;/)?.[1]).toBe(topbar);
@@ -27,10 +27,10 @@ describe("the line the window's controls stand on", () => {
     // half a light above the topbar's middle, in the window's points.
     expect(desktopWindow).toContain("const MACOS_WINDOW_BUTTON_RADIUS = 7;");
     expect(desktopWindow).toMatch(
-      /trafficLightPosition: \{\s*x: 16,\s*y: MACOS_WORKSPACE_TOPBAR_HEIGHT \/ 2 - MACOS_WINDOW_BUTTON_RADIUS,\s*\}/,
+      /trafficLightPosition: \{\s*x: 16,\s*y: WORKSPACE_TOPBAR_HEIGHT \/ 2 - MACOS_WINDOW_BUTTON_RADIUS,\s*\}/,
     );
     expect(desktopWindow).toMatch(
-      /\(MACOS_WORKSPACE_TOPBAR_HEIGHT \* window\.webContents\.getZoomFactor\(\)\) \/ 2 -\s*MACOS_WINDOW_BUTTON_RADIUS/,
+      /\(WORKSPACE_TOPBAR_HEIGHT \* window\.webContents\.getZoomFactor\(\)\) \/ 2 -\s*MACOS_WINDOW_BUTTON_RADIUS/,
     );
     expect(desktopWindow).toMatch(
       /const zoomWindow = Effect\.fn\("desktop\.window\.zoomWindow"\)[\s\S]{0,400}syncMacosWindowButtons\(window\);/,
@@ -39,7 +39,7 @@ describe("the line the window's controls stand on", () => {
 
   it("is where upstream centres its sidebar button", () => {
     expect(appSidebarLayout).toMatch(
-      /"pointer-events-none fixed left-\[var\(--workspace-controls-left\)\] top-\[var\(--workspace-controls-top\)\] z-50 ml-px flex h-\[var\(--workspace-topbar-height\)\] items-center",\s*mobileSidebarSheetMounted && "hidden",\s*\)\}\s*data-sidebar-control=""/,
+      /"pointer-events-none fixed left-\[var\(--workspace-controls-left\)\] top-\[var\(--workspace-controls-top\)\] z-50 flex h-\[var\(--workspace-topbar-height\)\] items-center",\s*mobileSidebarSheetMounted && "hidden",\s*\)\}\s*data-sidebar-control=""/,
     );
   });
 

@@ -32,7 +32,7 @@ describe("the composer ink's contracts with upstream", () => {
   it("upstream's editor wears the class its composer is given", () => {
     // The substitute gives the editor a class of its own, and finds it by it.
     expect(composerEditor).toMatch(
-      /const editorAttributes = \{\s*class: cn\(\s*"composer-tiptap[^"]*",\s*className,\s*\),/,
+      /const editorAttributes = \{[\s\S]{0,300}?class: cn\(\s*"composer-tiptap[^"]*",\s*className,\s*\),/,
     );
   });
 

@@ -21,6 +21,7 @@ import * as Schema from "effect/Schema";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import { rejectRequestsUntilServing } from "../../httpResponseErrorGuard.ts";
 
 const video = (sizeBytes: number) => ({
@@ -60,6 +61,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("the server", (it
         Effect.provide(
           ServerEnvironment.layer.pipe(
             Layer.provide(ServerSecretStore.layer),
+            Layer.provide(ServerSettings.ServerSettingsService.layerTest()),
             Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
           ),
         ),

@@ -465,9 +465,10 @@ const CASES: Readonly<Record<string, Case>> = {
       typeof UpstreamThreadPreviewMiniPlayer
     >,
     importers: {
-      "apps/web/src/components/ChatView.tsx": [
-        "./preview/ThreadPreviewMiniPlayer",
-        ["ThreadPreviewMiniPlayer"],
+      // Lazy-imported by the host (`import("./ThreadPreviewMiniPlayer")`).
+      "apps/web/src/components/preview/ThreadPreviewMiniPlayerHost.tsx": [
+        "./ThreadPreviewMiniPlayer",
+        [],
       ],
     },
   },

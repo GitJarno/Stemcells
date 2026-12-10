@@ -3,6 +3,10 @@
 import type { ComponentProps } from "react";
 
 import UpstreamSidebar from "../../../components/Sidebar";
+// The frame and the slate every page stands on, loaded with the sidebar slot
+// rather than `LeftColumn.tsx` so `SidebarChrome`'s `NarrowColumnButton` import
+// does not inject the fixed drag band into tests that mock `./Sidebar`.
+import "../../pages/frame.css";
 import { LeftColumn } from "../../rail/LeftColumn";
 
 export * from "../../../components/Sidebar";

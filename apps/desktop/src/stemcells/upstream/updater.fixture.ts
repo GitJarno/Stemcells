@@ -88,6 +88,7 @@ export function updatesLayer(input: {
   const layerSettings = Layer.succeed(DesktopAppSettings.DesktopAppSettings, {
     get: Effect.sync(() => settings),
     load: Effect.sync(() => settings),
+    setCustomFrontend: () => Effect.die("unexpected"),
     setMainWindowBounds: () => Effect.die("unexpected"),
     setServerExposureMode: () => Effect.die("unexpected"),
     setTailscaleServe: () => Effect.die("unexpected"),

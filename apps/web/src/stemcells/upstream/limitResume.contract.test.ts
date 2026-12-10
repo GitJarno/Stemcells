@@ -222,7 +222,7 @@ describe("where the drafts are reported from", () => {
     // Every page the person can be on, welcome included, renders inside the
     // sidebar layout; the chat is only one of its outlets.
     expect(rootRoute).toMatch(
-      /<AppSidebarLayout showSidebar=\{!isWelcome\}>\s*<Outlet \/>\s*<\/AppSidebarLayout>/,
+      /<AppSidebarLayout showSidebar=\{!isWelcome\}>\s*<Outlet \/>\s*<ThreadPopoutHost \/>\s*<\/AppSidebarLayout>/,
     );
     expect(cellWorkspace).not.toContain("DraftReport");
   });

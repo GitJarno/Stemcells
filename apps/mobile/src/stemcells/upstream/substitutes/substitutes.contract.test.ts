@@ -407,10 +407,7 @@ const CASES: Readonly<Record<string, Case>> = {
   "apps/mobile/src/features/home/ThreadUndoNotice.tsx": {
     exports: view("apps/mobile/src/features/home/ThreadUndoNotice.tsx", "ThreadUndoNotice.tsx"),
     importers: {
-      "apps/mobile/src/features/home/HomeRouteScreen.tsx": [
-        "./ThreadUndoNotice",
-        ["ThreadUndoNotice"],
-      ],
+      "apps/mobile/src/features/home/HomeScreen.tsx": ["./ThreadUndoNotice", ["ThreadUndoNotice"]],
       "apps/mobile/src/features/threads/ThreadNavigationSidebar.tsx": [
         "../home/ThreadUndoNotice",
         ["ThreadUndoNotice"],

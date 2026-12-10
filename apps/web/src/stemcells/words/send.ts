@@ -11,7 +11,7 @@ import type { Facts, Part } from "./read";
 import type { Span } from "./text";
 
 /** How the composer was told to send: Enter or Send, or ⌘↵ ("background"). */
-export type SendIntent = "foreground" | "background" | "alternate" | undefined;
+export type SendIntent = "foreground" | "background" | "next" | "alternate" | undefined;
 
 /** What the words do as the composer sends (`upstream/substitutes/ChatComposer.tsx`). */
 export interface Sending {
