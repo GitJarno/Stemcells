@@ -92,7 +92,12 @@ export const WORD_TABLE: ReadonlyArray<Swap> = [
     within("${{ modelDescription }} subagent, ${{", "subagent", SUBCELL.one),
   ),
   ...inFile(
+    `${PHONE}/keyboard/CommandPalette.tsx`,
+    within('["agents", gt`Agents`,', "Agents", SUBCELL.many),
+  ),
+  ...inFile(
     `${PHONE}/threads/SubagentStopButton.tsx`,
+    within("props.childShell?.title?.trim() || gt`Subagent`", "Subagent", SUBCELL.one),
     within("gt`Could not stop agent`", "agent", SUBCELL.one),
     within("gt`Stopping agent ${{", "agent", SUBCELL.one),
     within("gt`Stop agent ${{", "agent", SUBCELL.one),
@@ -198,6 +203,22 @@ export const WORD_TABLE: ReadonlyArray<Swap> = [
     within("gt`Subagent threads cannot start", "Subagent threads", SUBCELL.many),
   ),
   ...inFile(
+    "apps/web/src/components/CommandPalette.tsx",
+    within("title: gt`Show subagents`,", "subagents", SUBCELL.many),
+  ),
+  ...inFile(
+    "apps/web/src/components/RightPanelTabs.tsx",
+    within('msg("This thread has no subagents yet.")', "subagents", SUBCELL.many),
+    within('msg("No subagents in this thread yet.")', "subagents", SUBCELL.many),
+    within(
+      'description: msg("Watch and open subagents running for this thread."),',
+      "subagents",
+      SUBCELL.many,
+    ),
+    within('label: msg("Subagents"),', "Subagents", SUBCELL.many, 2),
+    within('return resolve(msg("Subagents"));', "Subagents", SUBCELL.many),
+  ),
+  ...inFile(
     "apps/web/src/components/NoProjectsHero.tsx",
     whole("Start without a project", CASUAL_CHAT.start),
   ),
@@ -272,17 +293,40 @@ export const WORD_TABLE: ReadonlyArray<Swap> = [
       `a ${SUBCELL.one}, a side chat, or a ${CELL.one}`,
       2,
     ),
+    within(
+      "gt`Open subagents, pull requests, and changes panels proactively`",
+      "subagents",
+      SUBCELL.many,
+      2,
+    ),
+    within(
+      "description={gt`Open active subagents and linked pull requests first.",
+      "subagents",
+      SUBCELL.many,
+    ),
   ),
   ...inFile(
     "apps/web/src/components/settings/settingsSearch.ts",
     within('msg("Open subagents and side chats in")', "subagents", SUBCELL.many),
+    within(
+      'msg("Open subagents, pull requests, and changes panels proactively")',
+      "subagents",
+      SUBCELL.many,
+    ),
   ),
   ...inFile(`${CHAT}/LinkedThreadPane.tsx`, within("via ${{ via }} · Working`", "Working", FLYING)),
   ...inFile(
     `${CHAT}/ProviderSubagentBar.tsx`,
     within("modelDescription }} subagent: ${{", "subagent", SUBCELL.one),
   ),
-  ...inFile(`${CHAT}/SideThreadPane.tsx`, within(": gt`Subagent`", "Subagent", SUBCELL.one)),
+  ...inFile(
+    `${CHAT}/SideThreadPane.tsx`,
+    within(": gt`Subagent`", "Subagent", SUBCELL.one),
+    within("label={gt`Back to subagents`}", "subagents", SUBCELL.many, 2),
+    within(": gt`Could not stop subagent`,", "subagent", SUBCELL.one),
+    within(": gt`Stop subagent`", "subagent", SUBCELL.one),
+    within("<T>Stop subagent</T>", "subagent", SUBCELL.one),
+  ),
   ...inFile(
     `${CHAT}/ThreadLineageWorkflowRow.tsx`,
     within("phase.members.length }} agent`", "agent", SUBCELL.one),
@@ -299,6 +343,18 @@ export const WORD_TABLE: ReadonlyArray<Swap> = [
     within("title: gt`Could not stop subagent`", "subagent", SUBCELL.one),
     within("aria-label={gt`Stop subagent ${{", "subagent", SUBCELL.one),
     within("<T>Stop subagent</T>", "subagent", SUBCELL.one),
+    within("label={gt`Open subagents in panel`}", "subagents", SUBCELL.many, 2),
+  ),
+  ...inFile(
+    `${CHAT}/ThreadSubagentsPanel.tsx`,
+    within(": gt`Stop subagent ${{ threadTitle: title }}`", "subagent", SUBCELL.one),
+    within("<T>Stop subagent</T>", "subagent", SUBCELL.one),
+    within(": gt`Could not stop subagent`,", "subagent", SUBCELL.one),
+    within("<T>Could not load subagents</T>", "subagents", SUBCELL.many, 2),
+    within("<T>No subagents yet</T>", "subagents", SUBCELL.many),
+    within("<ul aria-label={gt`Subagents`}", "Subagents", SUBCELL.many),
+    within("one: part`${{ count: overview.totalCount }} subagent`,", "subagent", SUBCELL.one),
+    within("other: part`${{ count: overview.totalCount }} subagents`,", "subagents", SUBCELL.many),
   ),
   ...inFile(
     `${CHAT}/TimelineV2EventRow.tsx`,
