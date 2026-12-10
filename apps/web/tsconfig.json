@@ -67,6 +67,7 @@
     "../../stemcells/devices/view.ts",
     "../../stemcells/disk/notice.ts",
     "../../stemcells/disk/project.ts",
+    "../../stemcells/disk/snapshotDrives.ts",
     "../../stemcells/ledger/alone.ts",
     "../../stemcells/ledger/facts.ts",
     "../../stemcells/ledger/feats.ts",

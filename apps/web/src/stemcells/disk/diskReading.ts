@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
+import { drivesFromHostSnapshot } from "../../../../../stemcells/disk/snapshotDrives.ts";
 import { getFromPrimary, useMachineDisk, type EnvironmentId } from "../upstream/disk";
 import { callMachine } from "../upstream/machines";
 import { SOON_BELOW } from "./pressure";
@@ -108,22 +109,7 @@ export function useListedDrives(environmentId: EnvironmentId | null, label: stri
   const known = useDrives(environmentId);
   const snapshot = useMachineDisk(known.status === "known" ? null : environmentId);
   const drives: ReadonlyArray<Drive> =
-    known.status === "known"
-      ? known.drives
-      : snapshot
-        ? [
-            {
-              id: STARTUP_DRIVE,
-              name: label,
-              role: "startup",
-              total: snapshot.total,
-              free: snapshot.free,
-              detail: null,
-              lookInside: true,
-              canLookInside: false,
-            },
-          ]
-        : [];
+    known.status === "known" ? known.drives : drivesFromHostSnapshot(snapshot, label);
   return {
     drives,
     warnBelow: known.warnBelow ?? snapshot?.warnBelow ?? SOON_BELOW,

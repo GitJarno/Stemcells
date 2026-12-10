@@ -6,6 +6,7 @@
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
+import { drivesFromHostSnapshot } from "../../../../../stemcells/disk/snapshotDrives.ts";
 import { diskBytes } from "../../../../../stemcells/words/disk.ts";
 import {
   ALL_MACHINES,
@@ -18,7 +19,7 @@ import { batteryFaceLook } from "../battery/face";
 import { leadBattery, type MachineBattery } from "../battery/marks";
 import { useBatteries } from "../battery/useBatteries";
 import { useDrives } from "../disk/drives";
-import { diskPressure, STARTUP_DRIVE } from "../disk/kit";
+import { diskPressure } from "../disk/kit";
 import { useFreeSpace } from "../disk/useFreeSpace";
 import { useWarnBelow } from "../disk/warn";
 import { inEffect, toggled } from "../home/picks";
@@ -119,19 +120,7 @@ function Drives(props: { readonly environmentId: string }) {
   // One Cell per tap, as the home's notice starts one (`disk/DiskPlate.tsx`).
   const [opening, setOpening] = useState(false);
   const drives =
-    known.status === "known"
-      ? known.drives
-      : snapshot
-        ? [
-            {
-              id: STARTUP_DRIVE,
-              name: MACHINE_DISK,
-              role: "startup" as const,
-              total: snapshot.total,
-              free: snapshot.free,
-            },
-          ]
-        : [];
+    known.status === "known" ? known.drives : drivesFromHostSnapshot(snapshot, MACHINE_DISK);
   if (drives.length === 0) return null;
   // The cleanup Cell frees the machine's own disk; it reads no other volume.
   const low = drives.some(
