@@ -41,6 +41,16 @@ export interface CellStanding {
   readonly brief: Brief | null;
 }
 
+/** When a working Cell started its current work: its run's start, or a newer message steered into it. */
+function workingSince(shell: Shell): DateTime.Utc | null {
+  const started =
+    shell.activityRunStartedAt ?? shell.latestRunStartedAt ?? shell.latestRunRequestedAt ?? null;
+  const authored = shell.latestUserAuthoredMessageAt ?? null;
+  if (started === null) return authored;
+  if (authored === null) return started;
+  return DateTime.isGreaterThan(authored, started) ? authored : started;
+}
+
 /**
  * The stage of each Cell in reach. A settled, snoozed, archived or deleted
  * Cell has none, nor one that never ran, nor Aski's own chat. A subagent
@@ -78,7 +88,7 @@ export function standingsOf(
       stage === "done" || (stage === "working" && holds !== null)
         ? (shell.latestRunCompletedAt ?? null)
         : stage === "working"
-          ? (shell.activityRunStartedAt ?? shell.latestRunStartedAt ?? shell.latestRunRequestedAt)
+          ? workingSince(shell)
           : null;
     return [
       {

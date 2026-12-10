@@ -1,4 +1,5 @@
 // @effect-diagnostics nodeBuiltinImport:off
+import * as StemcellsInactivity from "./stemcells/commandInactivity.ts";
 
 import {
   type ChatAttachment,
@@ -10920,16 +10921,17 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
         const promptInactivityPaused = Effect.fn("AcpAdapterV2.promptInactivityPaused")(function* (
           context: ActiveAcpTurn,
         ) {
-          if (openAgentRequests.size > 0) return true;
-          if ((yield* Ref.get(pendingRuntimeRequests)).size > 0) return true;
-          for (const tool of context.tools.values()) {
-            const status = toolStatus(tool.status);
-            if (status === "pending" || status === "running" || status === "waiting") return true;
-          }
+          if (openAgentRequests.size > 0) return "paused" as const;
+          if ((yield* Ref.get(pendingRuntimeRequests)).size > 0) return "paused" as const;
           for (const subagent of context.subagents.values()) {
-            if (acpSubagentStatusBlocksTurnSettlement(subagent.task.status)) return true;
+            if (acpSubagentStatusBlocksTurnSettlement(subagent.task.status))
+              return "paused" as const;
           }
-          return false;
+          return StemcellsInactivity.acpToolInactivityPause(
+            context.tools.values(),
+            toolStatus,
+            flavor.postSettleCommandHold,
+          );
         });
 
         /**
@@ -10955,9 +10957,18 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               if (yield* Deferred.isDone(context.promptWireSettled)) return "done" as const;
               const now = yield* Clock.currentTimeMillis;
               if (context.lastProgressAt + timeoutMillis > now) return "rearm" as const;
-              if (yield* promptInactivityPaused(context)) {
+              const pause = yield* promptInactivityPaused(context);
+              if (pause === "paused") {
                 context.lastProgressAt = now;
                 return "rearm" as const;
+              }
+              const effectiveTimeoutMillis = StemcellsInactivity.acpEffectiveInactivityTimeout(
+                pause,
+                timeoutMillis,
+                flavor.postSettleCommandHold,
+              );
+              if (context.lastProgressAt + effectiveTimeoutMillis > now) {
+                return context.lastProgressAt + effectiveTimeoutMillis;
               }
               context.inactivityWatchdog = undefined;
               openAgentRequests.clear();
@@ -10984,7 +10995,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 yield* finalizeTurn(context, "completed");
                 return "retired" as const;
               }
-              const minutes = Math.max(1, Math.round(timeoutMillis / 60_000));
+              const minutes = Math.max(1, Math.round(effectiveTimeoutMillis / 60_000));
               yield* finalizeTurn(
                 context,
                 "failed",
@@ -11025,9 +11036,11 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           const dispatchedAt = yield* Clock.currentTimeMillis;
           if (context.promptDispatched !== dispatched) return;
           context.lastProgressAt = dispatchedAt;
+          let waitUntil = 0;
           while (context.promptDispatched === dispatched) {
             const sliceStartedAt = yield* Clock.currentTimeMillis;
-            const remaining = context.lastProgressAt + timeoutMillis - sliceStartedAt;
+            const remaining =
+              Math.max(context.lastProgressAt + timeoutMillis, waitUntil) - sliceStartedAt;
             if (remaining > 0) {
               const slice = Math.min(remaining, ACP_PROMPT_INACTIVITY_SLICE_MILLIS);
               yield* Effect.sleep(Duration.millis(slice));
@@ -11039,12 +11052,18 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 now - sliceStartedAt > slice + ACP_HOST_SLEEP_TOLERANCE_MILLIS
               ) {
                 context.lastProgressAt = now;
+                waitUntil = 0;
               }
               continue;
             }
+            waitUntil = 0;
             const outcome = yield* runtimeTransitionPermit.withPermit(
               retireInactivePrompt(context, generation, timeoutMillis, dispatched),
             );
+            if (typeof outcome === "number") {
+              waitUntil = outcome;
+              continue;
+            }
             if (outcome !== "rearm") return;
           }
         });
