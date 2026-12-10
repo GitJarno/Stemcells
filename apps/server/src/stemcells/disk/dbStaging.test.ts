@@ -165,13 +165,22 @@ describe("setNativeSqliteTmpdir + VACUUM", () => {
     });
 
     const beforeEnv = process.env.SQLITE_TMPDIR;
-    const restore = setNativeSqliteTmpdir(stagingDir);
+    let restore: (() => void) | null = null;
     try {
+      // Wait for macOS FSEvents to attach before running synchronous VACUUM.
+      const probePath = NodePath.join(stagingDir, ".watch-ready");
+      await NodeFSP.writeFile(probePath, "");
+      await expect.poll(() => seen.includes(".watch-ready"), { timeout: 10_000 }).toBe(true);
+      await NodeFSP.rm(probePath, { force: true });
+
+      restore = setNativeSqliteTmpdir(stagingDir);
       expect(process.env.SQLITE_TMPDIR).toBe(stagingDir);
       db.exec("VACUUM;");
-      await expect.poll(() => seen.some((name) => name.startsWith("etilqs_"))).toBe(true);
+      await expect
+        .poll(() => seen.some((name) => name.startsWith("etilqs_")), { timeout: 10_000 })
+        .toBe(true);
     } finally {
-      restore();
+      restore?.();
       watcher.close();
       db.close();
     }
