@@ -18,9 +18,6 @@ import { Rail } from "./Rail";
 import { UpdateDriver } from "./UpdateBanner";
 // App-wide: the root layout renders this column on every page.
 import "../scrollbars/scrollbars.css";
-// The frame and the slate every page stands on, loaded with the column for
-// the same reason.
-import "../pages/frame.css";
 // How a reply reads, in every chat.
 import "../transcript/reply.css";
 import "./folderDrop.css";
