@@ -29,7 +29,8 @@ describe("the welcome's agents", () => {
       (provider) => provider.instanceId,
       () => true,
     );
-    expect(groups.found.map((provider) => provider.instanceId)).toEqual(["claudeAgent"]);
+    expect(groups.firstClass.map((provider) => provider.instanceId)).toEqual(["claudeAgent"]);
+    expect(groups.found).toEqual([]);
     expect(groups.readyCount).toBe(1);
   });
 });

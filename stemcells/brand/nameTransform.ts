@@ -246,7 +246,7 @@ export const KEPT: ReadonlyArray<Kept> = [
     `${T3S_OWN}: \`t3 update\` installs T3's own releases (\`t3@<version>\`)`,
     `? "Switching T3 Code"
           : "Updating T3 Code",`,
-    "progress.success(`Installed T3 Code ${targetVersion}`)",
+    "`Installed T3 Code ${",
     'extract: "Extracting T3 Code..."',
   ),
   ...keep(
@@ -342,6 +342,7 @@ interface EvenText {
 }
 
 const QUOTES = new Set(['"', "'", "`"]);
+const TEMPLATE_RECEIVER = /[A-Za-z_$][\w$]*(?=[.}])/y;
 
 /**
  * `text` as a build may print it any of its ways: without whitespace, with
@@ -349,13 +350,28 @@ const QUOTES = new Set(['"', "'", "`"]);
  */
 function evenOut(text: string): EvenText {
   let out = "";
+  let prev2 = 0;
+  let prev1 = 0;
   const from: number[] = [];
   const push = (char: string, at: number) => {
     if (/\s/.test(char)) return;
-    out += QUOTES.has(char) ? '"' : char;
+    const emitted = QUOTES.has(char) ? '"' : char;
+    out += emitted;
+    prev2 = prev1;
+    prev1 = emitted.charCodeAt(0);
     from.push(at);
   };
   for (let at = 0; at < text.length; at += 1) {
+    // Minifiers rename local bindings in template interpolations (`${config.label}` -> `${e.label}`).
+    if (prev2 === 36 && prev1 === 123) {
+      TEMPLATE_RECEIVER.lastIndex = at;
+      const receiver = TEMPLATE_RECEIVER.exec(text);
+      if (receiver !== null) {
+        push("_", at);
+        at += receiver[0].length - 1;
+        continue;
+      }
+    }
     const char = text[at] ?? "";
     if (char !== "\\" || at + 1 >= text.length) {
       push(char, at);
@@ -837,11 +853,38 @@ export function upstreamNamePlugin(
   // nothing to rename.
   let renamed = 0;
   let covered = 0;
+  // Kept words from upstream modules transformed in this build: Rolldown may inline an exported
+  // kept constant into another transformed module or chunk; untransformed modules (dependencies,
+  // our folders) never inherit them.
+  const seenFiles = new Set<string>();
+  const seenKept: Kept[] = [];
   // The whole word table against the sources, once: every build holds every entry.
   let stale: ReadonlyArray<string> | undefined;
   return {
     name: "stemcells:upstream-name",
     enforce: "pre" as const,
+    outputOptions(output: { minify?: boolean | Record<string, unknown> }) {
+      if (!output.minify) return;
+      // Preserve binding names that KEPT keys on in minified bundles (CodexProvider.ts).
+      const reserved = ["CODEX_CLIENT_NAME"];
+      if (output.minify === true) {
+        return { ...output, minify: { mangle: { reserved } } };
+      }
+      if (typeof output.minify === "object" && output.minify.mangle !== false) {
+        const mangle =
+          typeof output.minify.mangle === "object" && output.minify.mangle !== null
+            ? (output.minify.mangle as { reserved?: ReadonlyArray<string> })
+            : {};
+        return {
+          ...output,
+          minify: {
+            ...output.minify,
+            mangle: { ...mangle, reserved: [...(mangle.reserved ?? []), ...reserved] },
+          },
+        };
+      }
+      return;
+    },
     transform(this: BuildContext, code: string, id: string) {
       // A module read as text or a link (`?raw`, `?url`) isn't code: the output
       // check sees it. Other queries are code a plugin split off (a route's).
@@ -854,7 +897,13 @@ export function upstreamNamePlugin(
         return { code: catalog.code, map: null };
       }
       if (!SCRIPT.test(path)) return null;
-      if (isRenamedIn(file)) covered += 1;
+      if (isRenamedIn(file)) {
+        covered += 1;
+        if (!seenFiles.has(file)) {
+          seenFiles.add(file);
+          seenKept.push(...keptIn(file));
+        }
+      }
       stale ??= wordTableFaults(root);
       if (stale.length > 0) this.error(wordTableError(stale));
       const result = transformSource(file, code);
@@ -900,18 +949,25 @@ export function upstreamNamePlugin(
         }
         let inModules = 0;
         const found: string[] = [];
+        const chunkKept = new Set<Kept>(seenKept);
         for (const [id, module] of Object.entries(file.modules)) {
           if (module.code === null || !module.code.includes(UPSTREAM_NAME)) continue;
           inModules += namesIn(module.code);
           const source = moduleFile(root, id);
-          for (const words of unexplainedNames(module.code, keptIn(source))) {
+          const ownKept = keptIn(source);
+          for (const words of ownKept) chunkKept.add(words);
+          const allowed = seenFiles.has(source) ? [...ownKept, ...seenKept] : ownKept;
+          for (const words of unexplainedNames(module.code, allowed)) {
             found.push(`${fileName} (${source}): ${words}`);
           }
         }
         if (namesIn(code) > inModules) {
-          found.push(
-            `${fileName}: says "${UPSTREAM_NAME}" ${namesIn(code)} times, its modules ${inModules}`,
-          );
+          const extra = unexplainedNames(code, [...chunkKept]);
+          if (extra.length > 0) {
+            found.push(
+              `${fileName}: says "${UPSTREAM_NAME}" ${namesIn(code)} times, its modules ${inModules} (${extra.join(" | ")})`,
+            );
+          }
         }
         return found;
       });

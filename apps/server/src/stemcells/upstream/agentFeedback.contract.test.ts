@@ -13,6 +13,7 @@ import * as Layer from "effect/Layer";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 
 // Contract: upstream's Agent feedback (`t3_feedback`, reports meant for T3's team) is never offered
 // in Stemcells, and a report made anyway leaves only through the analytics service, which is a
@@ -45,6 +46,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("Agent feedback",
         Effect.provide(
           ServerEnvironment.layer.pipe(
             Layer.provide(ServerSecretStore.layer),
+            Layer.provide(ServerSettings.ServerSettingsService.layerTest()),
             Layer.provide(
               ServerConfig.layerTest(process.cwd(), { prefix: "stemcells-agent-feedback-" }),
             ),
@@ -64,7 +66,12 @@ it("every client view of the setting hides while the server says it has none", (
   ).filter((file) => /\bagentFeedback\b/.test(read(file)));
   assert.isAbove(views.length, 1);
   assert.deepEqual(
-    views.filter((file) => !read(file).includes("capabilities.agentFeedback")),
+    views.filter(
+      (file) =>
+        // SettingInheritance only formats a value passed in by a view that already gates on capabilities.agentFeedback.
+        file !== "apps/web/src/components/settings/SettingInheritance.tsx" &&
+        !read(file).includes("capabilities.agentFeedback"),
+    ),
     [],
   );
 });

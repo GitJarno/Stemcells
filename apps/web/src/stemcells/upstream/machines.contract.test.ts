@@ -59,6 +59,7 @@ vi.mock("~/connection/runtime", () => {
       ),
   } as never);
   return {
+    WEB_SERVER_CONFIG_SUBSCRIPTION_OPTIONS: {},
     connectionAtomRuntime: Atom.runtime(
       Layer.mergeAll(
         layerRemoteHttpClient((input, init) => globalThis.fetch(input, init)),

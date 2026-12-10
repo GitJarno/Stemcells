@@ -74,8 +74,8 @@ host box.example.ts.net a placeholder in Settings' linked environments address f
 host gateway.example.ts.net a placeholder in Settings' Simlock gateway field and its hint
 host incubator.callstack.com Labs' link to Simlock, and a comment naming it; the gateway Settings leases devices from is the person's own, off until they add one
 host moonbase.tail9f3a.ts.net made-up showcase rows on the phone
-host aurora-gpu.t3.sh made-up showcase rows on the phone
 host pocket-pi.t3.sh made-up showcase rows on the phone
+host studio-gpu.t3.sh made-up showcase rows on the phone
 host suspense-vps.hel1.t3.sh made-up showcase rows on the phone
 
 # Links a person opens in their own browser.
@@ -139,6 +139,8 @@ host googlechromelabs.github.io a comment naming Chrome for Testing's version li
 host open-vsx.org theme search, when the person imports a VS Code theme
 host api.expo.dev the device hub's builds, with the person's Expo token
 host api.x.ai cloud dictation with xAI, once the person adds their own key in Settings › Voice
+host api.elevenlabs.io cloud dictation and read-aloud with ElevenLabs, once the person adds their own key in Settings › Voice
+host elevenlabs.io a comment crediting ElevenLabs' brand mark
 host openrouter.ai cloud dictation with OpenRouter: its public model list when the person picks it in Settings › Voice, audio once they add their key; also a comment crediting its glyphs
 host huggingface.co a local dictation model, downloaded when the person asks for it in Settings › Voice, checked against its hash
 

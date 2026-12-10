@@ -33,6 +33,7 @@ import {
 } from "../../rightPanelStore";
 import { useQuietThreadShell } from "../../state/entities";
 import { CELL } from "../../../../../stemcells/words/cells.ts";
+import { SUBCELL } from "../../../../../stemcells/words/subcells.ts";
 import type { CellRef } from "../tabs/layout";
 import { layerOpen } from "./layers";
 import { threadRefOf } from "./routes";
@@ -163,6 +164,8 @@ export function surfaceName(
       return `#${surface.number}`;
     case "pull-requests":
       return "Linked items";
+    case "subagents":
+      return SUBCELL.many;
     case "issue":
       return /^\d+$/.test(surface.key) ? `#${surface.key}` : surface.key;
     case "device":

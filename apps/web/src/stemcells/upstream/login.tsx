@@ -149,7 +149,7 @@ export function ClaudeSignInTerminal(props: {
     <AgentInstallTerminal
       session={{
         environmentId: props.environmentId,
-        driver: "claudeAgent",
+        agent: "Claude Code",
         providerInstanceId: ProviderInstanceId.make(props.instanceId),
         cwd: serverConfig.cwd,
         command: "claude auth login",

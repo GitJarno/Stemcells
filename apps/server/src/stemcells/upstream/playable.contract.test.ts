@@ -1,3 +1,4 @@
+import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeHttpPlatform from "@effect/platform-node/NodeHttpPlatform";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { expect, it } from "@effect/vitest";
@@ -26,5 +27,7 @@ it.effect("upstream's asset route streams a copy by its path, a range at a time"
     expect(response.headers.get("content-type")).toBe("video/mp4");
     expect(response.headers.get("content-range")).toBe("bytes 2-5/10");
     expect(yield* Effect.promise(() => response.text())).toBe("2345");
-  }).pipe(Effect.provide(Layer.mergeAll(NodeHttpPlatform.layer, NodeServices.layer))),
+  }).pipe(
+    Effect.provide(Layer.mergeAll(NodeHttpPlatform.layer, NodeServices.layer, NodeCrypto.layer)),
+  ),
 );

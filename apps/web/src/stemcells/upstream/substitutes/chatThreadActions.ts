@@ -4,13 +4,23 @@
 // first project, never the scratch one while another exists (`firstProject.ts`).
 import {
   type ChatThreadActionContext,
+  draftModelSelectionApplies,
+  hasExplicitComposerModelSelection,
+  resolveNewDraftStartFromOrigin,
   resolveNewThreadModelSelectionOverride as resolveUpstreamOverride,
   resolveThreadActionProjectRef as resolveUpstreamProjectRef,
+  threadHasStarted,
 } from "../../../lib/chatThreadActions";
 import { isAskisInstance } from "../../aski/setup";
 import { firstProject } from "../firstProject";
 
-export * from "../../../lib/chatThreadActions";
+export {
+  type ChatThreadActionContext,
+  draftModelSelectionApplies,
+  hasExplicitComposerModelSelection,
+  resolveNewDraftStartFromOrigin,
+  threadHasStarted,
+};
 
 export function resolveNewThreadModelSelectionOverride(
   input: Parameters<typeof resolveUpstreamOverride>[0],

@@ -444,3 +444,15 @@ limit holds it until the limit lifts.
   package that fails, so the phone's errors hid the web's and the server's:
   rerun it until it passes. Metro's config failing to load, seen first as
   knip's unused files, was again a word-table entry whose file moved.
+- 2026-12-10 (904 commits): upstream enabled `minify: true` and
+  `charset: "ascii"` on `apps/server/vite.config.ts` and moved to Rolldown
+  8.4, which inlines cross-module constants and rewrites `${expr}` bindings
+  inside kept strings. `nameTransform.ts` now tracks per-build transformed
+  upstream files and kept strings, reserves `CODEX_CLIENT_NAME` in
+  `mangle.reserved`, and normalizes `${ident}` bindings in `evenOut` with
+  scalar char-code lookback (calling `endsWith` inside the char loop flattens
+  V8 ConsStrings in O(N²)). Upstream bumped `engines.node` to `26.14.0`:
+  `dbStaging.test.ts` fails under Node 24's SQLite and passes under Node 26
+  (keep `--regenerate` on default Node 24 for `.pnpmfile`). Upstream's
+  desktop build rewrites `AnnotationStyles.generated.ts` from `PickPreload.ts`;
+  discard that untracked diff before running `drift` again.

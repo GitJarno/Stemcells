@@ -1,6 +1,7 @@
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
+import { SourceControlProviderKind } from "@t3tools/contracts";
 import * as ConfigProvider from "effect/ConfigProvider";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
@@ -75,8 +76,7 @@ it.effect("Bitbucket's sign-in is asked only with a token, and without one nothi
   const requests: Array<{ url: string; authorization: string | undefined }> = [];
   return Effect.gen(function* () {
     const drivers = yield* SourceControlDrivers.SourceControlDrivers;
-    const discovery = drivers.find((entry) => entry.driver.kind === "bitbucket")?.instance
-      .discovery;
+    const discovery = (yield* drivers.get(SourceControlProviderKind.make("bitbucket")))?.discovery;
     assert.strictEqual(discovery?.type, "api");
     if (discovery?.type !== "api") return;
     const bitbucket = discovery;

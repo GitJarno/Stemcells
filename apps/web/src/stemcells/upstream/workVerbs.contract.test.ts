@@ -140,10 +140,11 @@ describe("upstream's timeline, as the work verbs read it", () => {
     expect(fold?.createdAt).toBe(time(20));
   });
 
-  // A failed turn has no fold to wear a verb: it reads plain.
-  it("leaves a failed turn unfolded", () => {
+  // Upstream folds a failed turn's work too, so its fold wears its verb like any finished turn.
+  it("folds a failed turn's work as a finished turn", () => {
     expect(folds(rowsOf(twoTurns, "run-2", "failed", [30, 40])).map((fold) => fold.runId)).toEqual([
       RunId.make("run-1"),
+      RunId.make("run-2"),
     ]);
   });
 

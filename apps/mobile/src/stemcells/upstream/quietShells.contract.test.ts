@@ -48,6 +48,7 @@ function harness(hidden: ReadonlyArray<string> | null) {
     snapshotAtom,
     connectionPhaseAtom: () => Atom.make("connected" as const),
     hiddenThreadTagsAtom: () => Atom.make(hidden),
+    threadGroupsEnabledAtom: () => Atom.make(false),
   });
   const registry = AtomRegistry.make();
   const set = (thread: OrchestrationV2ThreadShell, sequence: number) =>

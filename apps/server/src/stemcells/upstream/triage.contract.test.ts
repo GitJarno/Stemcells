@@ -14,6 +14,7 @@ import * as Layer from "effect/Layer";
 import * as ServerSecretStore from "../../auth/ServerSecretStore.ts";
 import * as ServerConfig from "../../config.ts";
 import * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
+import * as ServerSettings from "../../serverSettings.ts";
 import { TriageService } from "../../triage/TriageService.ts";
 import { triage } from "../layer.ts";
 
@@ -36,6 +37,7 @@ it.layer(Layer.mergeAll(NodeServices.layer, NodeCrypto.layer))("in-app triage", 
         Effect.provide(
           ServerEnvironment.layer.pipe(
             Layer.provide(ServerSecretStore.layer),
+            Layer.provide(ServerSettings.ServerSettingsService.layerTest()),
             Layer.provide(ServerConfig.layerTest(process.cwd(), baseDir)),
           ),
         ),

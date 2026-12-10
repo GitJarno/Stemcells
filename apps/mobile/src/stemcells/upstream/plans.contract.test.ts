@@ -28,7 +28,7 @@ describe("what Aski's plans lean on upstream", () => {
   it("sends the draft's trimmed words as the message, which the plan is expected for", () => {
     const state = source("../../state/use-thread-composer-state.ts");
     expect(state).toMatch(
-      /const draft = getComposerDraftSnapshot\(threadKey\);[\s\S]{0,200}const text = draft\.text\.trim\(\);/,
+      /const draft = getComposerDraftSnapshot\(threadKey\);[\s\S]{0,200}const text = trimMessageText\(draft\.text\);/,
     );
   });
 

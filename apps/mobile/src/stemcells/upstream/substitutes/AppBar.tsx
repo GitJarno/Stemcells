@@ -13,7 +13,6 @@ import {
   useAdaptiveWorkspaceLayout,
   useWorkspacePaneState,
 } from "../../../features/layout/adaptive-workspace-context";
-import { useWorkspaceCompose } from "../../../features/layout/workspace/useWorkspaceCompose";
 import { isDuoDevice } from "../../../lib/device-type";
 import { useDeviceType, useNativeColumnLayoutMetrics } from "../../../native/native-layout-metrics";
 import { NativeStackScreenOptions } from "../../../native/StackHeader";
@@ -22,7 +21,6 @@ import { codeMenu } from "../../chat/code";
 import {
   barGlass,
   ChatHeaderContext,
-  composeInBar,
   glassStart,
   glassWidth,
   setChatRow,
@@ -68,7 +66,6 @@ function ChatBar(
   const { panes } = useWorkspacePaneState();
   const onTop = useIsFocused();
   const hasLimits = useHasLimits();
-  const offered = useWorkspaceCompose() !== null;
   // The home stands in the column beside this one, not floating over it, and no page covers it.
   const besideHome = layout.variant === "expanded" && panes.primarySidebarVisible && onTop;
   const code = codeMenu(bar.actions ?? [], bar.menus ?? []);
@@ -90,7 +87,6 @@ function ChatBar(
             device,
             code: code !== null,
             ring: hasLimits,
-            compose: composeInBar({ device, metrics, offered, draft }),
           });
   const glass = barGlass(device).button;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hands the title row to the title the native bar renders outside the column.

@@ -318,10 +318,20 @@
       "page": "/settings/labs"
     },
     {
+      "id": "thread-groups",
+      "title": "Cell groups",
+      "page": "/settings/labs"
+    },
+    {
       "id": "boring-sidebar-multiline",
       "title": "Two-line folder rows",
       "page": "/settings/labs",
       "anchor": "boring-sidebar"
+    },
+    {
+      "id": "thread-popout-windows",
+      "title": "Cell pop-out windows",
+      "page": "/settings/labs"
     },
     {
       "id": "tool-call-visibility",
@@ -382,6 +392,11 @@
     {
       "id": "voice-transcription-destination",
       "title": "Transcribe with",
+      "page": "/settings/voice"
+    },
+    {
+      "id": "read-aloud",
+      "title": "Read aloud",
       "page": "/settings/voice"
     },
     {
@@ -502,6 +517,11 @@
       "page": "/settings/general"
     },
     {
+      "id": "usage-limits-show-used",
+      "title": "Show usage consumed",
+      "page": "/settings/general"
+    },
+    {
       "id": "time-format",
       "title": "Time format",
       "page": "/settings/general"
@@ -528,7 +548,7 @@
     },
     {
       "id": "proactive-panels",
-      "title": "Open pull requests and changes panels proactively",
+      "title": "Open subagents, pull requests, and changes panels proactively",
       "page": "/settings/diffs"
     },
     {
@@ -757,6 +777,11 @@
     {
       "id": "keybinding-composer.previousWorktree",
       "title": "Composer: Previous Worktree",
+      "page": "/settings/keybindings"
+    },
+    {
+      "id": "keybinding-composer.sendAndNextThread",
+      "title": "Composer: Send and Go to Next Cell",
       "page": "/settings/keybindings"
     },
     {

@@ -510,6 +510,8 @@ it("every upstream tool that names a chat names it in a parameter the gate reads
     "t3_pending_request: threadId",
     "t3_queue: threadId",
     "t3_thread_configure: threadId",
+    "t3_thread_force_stop: threadId",
+    "t3_thread_group: threadId",
     "t3_thread_interrupt: threadId",
     "t3_thread_organize: threadId",
     "t3_thread_read: threadId",

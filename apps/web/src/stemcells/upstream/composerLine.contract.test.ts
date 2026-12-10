@@ -78,7 +78,7 @@ describe("the composer line's contracts with upstream", () => {
     // workspace.css lowers the field to one row over upstream's two-line
     // minimum; upstream's cap and scroll still let it grow with what is typed.
     expect(promptEditor).toContain(
-      '"composer-tiptap -m-1 block max-h-52 min-h-[calc(2lh+--spacing(2))] overflow-y-auto p-1 ',
+      '"composer-tiptap -m-1 block max-h-52 min-h-[round(up,calc(2lh+--spacing(2)),1px)] overflow-y-auto p-1 ',
     );
   });
 

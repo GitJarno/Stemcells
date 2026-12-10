@@ -43,7 +43,7 @@ const SAID = {
   ],
   "ThreadAgentsSheet.tsx": [
     "title={gt`Subcells`}",
-    "<T>No Subcells in this turn.</T>",
+    "<T>No Subcells yet</T>",
     "gt`Provider-managed Subcell. Its work appears in the transcript.`",
     "? gt`Opens this Subcell`",
     "gt`Opens a read-only view of this Subcell on ${{",

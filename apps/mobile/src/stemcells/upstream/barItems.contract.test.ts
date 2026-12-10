@@ -35,21 +35,13 @@ describe("what stays in a chat's bar on the Duo", () => {
     );
   });
 
-  // `composeInBar` (`chat/header.ts`) stands the New Cell button after the capsule on the open Duo
-  // with no vertical bar; a button it misses lands on the Cell's name.
-  it("gives the open Duo's chats, not a draft, a New Cell button after their bar's other items", () => {
+  // Upstream moved the open Duo's compose button to the sidebar; detail bars carry no compose
+  // item. If upstream puts it back in the detail bar, `glassStart` (`chat/header.ts`) needs to
+  // reserve room for it again.
+  it("puts no compose button in a detail column's bar on the open Duo", () => {
     const columns = read("features/layout/createWorkspaceStackNavigator.ios.tsx");
-    expect(columns).toContain(
-      'const detailCompose = deviceType === "duo-unfolded" ? compose?.onPress : undefined;',
-    );
-    expect(columns).toContain(
-      "onCompose={isNewTaskRoute(descriptor.route) ? undefined : props.onCompose}",
-    );
-    expect(columns).toMatch(/const isNewTaskRoute = [^;]*"draft" in route\.params/);
     const header = read("native/V5StackHeader.ios.tsx");
-    const compose = header.slice(header.indexOf("if (props.onCompose) {"));
-    expect(compose).toMatch(
-      /^if \(props\.onCompose\) \{\s+const compose: HeaderItem = \{\s+type: "item",\s+id: "workspace-compose",\s+title: [^,]+,\s+icon: [^}]+\},\s+onPress: props\.onCompose,\s+\};\s+if \(trailing\.length\)\s+trailing\.push\(\{ type: "spacer", id: "compose-group", sizing: "fixed", width: 8 \}\);\s+trailing\.push\(compose\);/,
-    );
+    expect(columns).not.toContain("onCompose");
+    expect(header).not.toContain("props.onCompose");
   });
 });

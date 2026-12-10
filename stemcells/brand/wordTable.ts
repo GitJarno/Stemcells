@@ -101,11 +101,16 @@ export const WORD_TABLE: ReadonlyArray<Swap> = [
   ),
   ...inFile(
     `${PHONE}/threads/ThreadAgentsSheet.tsx`,
-    within("No agents in this turn.", "agents", SUBCELL.many),
+    within("No agents yet", "agents", SUBCELL.many),
+    within("<AppBar title={gt`Agents`}", "Agents", SUBCELL.many),
     within("<SheetHeader title={gt`Agents`}", "Agents", SUBCELL.many),
     within("gt`Provider-managed agent. Its work appears in the transcript.`", "agent", SUBCELL.one),
     within("? gt`Opens this agent's thread`", OPENS_AGENT, SUBCELL.one),
     within("gt`Opens a read-only view of this agent's thread on ${{", OPENS_AGENT, SUBCELL.one),
+  ),
+  ...inFile(
+    `${PHONE}/threads/ThreadHeader.tsx`,
+    within("accessibilityLabel: gt`Agents`", "Agents", SUBCELL.many),
   ),
   ...inFile(
     `${PHONE}/threads/ThreadBackgroundWorkSheet.tsx`,
