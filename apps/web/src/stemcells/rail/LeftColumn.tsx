@@ -13,6 +13,7 @@ import {
 import { useUpdateWanted } from "../updates/wanted";
 import { useZoomNotice } from "../zoom/useZoomNotice";
 import { Cells } from "./Cells";
+import { ColumnLineSync } from "./ColumnLineSync";
 import { useColumnStore } from "./column";
 import { Rail } from "./Rail";
 import { UpdateDriver } from "./UpdateBanner";
@@ -35,6 +36,7 @@ export function LeftColumn(props: { wide: ReactNode }) {
   const { isMobile } = useSidebar();
   // An update the person asked for carries on whichever column shows.
   const wanted = useUpdateWanted((store) => store.wanted);
+  const showingCells = !isMobile && width === "cells";
   const column =
     isMobile || width === "list" ? (
       props.wide
@@ -44,6 +46,7 @@ export function LeftColumn(props: { wide: ReactNode }) {
   return (
     <>
       {wanted ? <UpdateDriver /> : null}
+      {showingCells ? null : <ColumnLineSync />}
       {column}
     </>
   );

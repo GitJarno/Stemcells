@@ -57,7 +57,6 @@ import {
   useSettledKeptBack,
   useShelves,
   type AsleepCell,
-  type ShelvedCell,
 } from "../upstream/column";
 import { useNowMinuteMs, usePrimaryEnvironmentId } from "../upstream/needs";
 import { useRouteNames } from "../upstream/routes";
@@ -99,9 +98,11 @@ import { OPENING_MOTION } from "../../../../../stemcells/brand/opening.ts";
 import { clearedWords, STEM_CELL_FACTS } from "../../../../../stemcells/words/inbox.ts";
 import { awakeWithPlanned } from "../../../../../stemcells/aski/planned.ts";
 import { type Arrival, cellsListed, useArrivals, useArrivalsComing } from "./arrivals";
-import { byRecent, type Launchable, rowStateOf, rowStatusOf } from "./awake";
+import { rowStateOf, rowStatusOf } from "./awake";
 import { COLUMN_STAGES, useColumnStore, type ColumnStage } from "./column";
 import { ACT_KEYS, useColumnKeys, useHoverKeys } from "./columnKeys";
+import { publishColumnLine, useColumnLit } from "./columnLine";
+import { ASLEEP_SHOWN, awakeOrder, sinceOf } from "./ColumnLineSync";
 import { openRowMenu, RowMenu, RowRename, useRowRenaming } from "./rowMenu";
 import { stageForm } from "./stageForm";
 import { shows } from "./filter";
@@ -143,9 +144,6 @@ const NO_STANDINGS: Standings = new Map();
 
 /** A row's Cell, a sprite pixel to two points: as tall as its two lines. */
 const ROW_POINTS = 2;
-
-/** Asleep Cells the list shows before search takes over. */
-const ASLEEP_SHOWN = 30;
 
 type Ref = { readonly environmentId: string; readonly threadId: string };
 
@@ -277,19 +275,23 @@ export function Cells() {
   const openCell = useOpenCell();
   const oneChat = useOneChat();
   useHoverKeys(proxy, lit === null);
+  const stageRows: Record<ColumnStage, ReadonlyArray<Ref>> = {
+    needs: asking.map((row) => row.cell),
+    // A planned row opens once its Cell is listed; one leaving is on its way to sleep.
+    awake: awakeShown.filter((row) => row.stage !== null && !row.leaving).map((row) => row.cell),
+    asleep: asleep
+      .slice(0, ASLEEP_SHOWN)
+      .map(({ environmentId, threadId }) => ({ environmentId, threadId })),
+  };
+  const openStageRows = stageRows[stage];
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Publish the open stage's ordered Cells for One chat's swipe pager.
+  useLayoutEffect(() => {
+    publishColumnLine(stage, openStageRows);
+  }, [stage, openStageRows]);
   useColumnKeys({
     facts: {
       stage,
-      rows: {
-        needs: asking.map((row) => row.cell),
-        // A planned row opens once its Cell is listed; one leaving is on its way to sleep.
-        awake: awakeShown
-          .filter((row) => row.stage !== null && !row.leaving)
-          .map((row) => row.cell),
-        asleep: asleep
-          .slice(0, ASLEEP_SHOWN)
-          .map(({ environmentId, threadId }) => ({ environmentId, threadId })),
-      },
+      rows: stageRows,
     },
     heard: lit === null,
     onTurn: setStage,
@@ -452,33 +454,6 @@ export function Cells() {
   );
 }
 
-/**
- * Awake's order: pins first, as the person set them, then by the time each row shows, latest
- * first.
- */
-function awakeOrder(
-  cells: ReadonlyArray<CellStanding>,
-  pinned: ReadonlyArray<ShelvedCell>,
-  launches: ReadonlyMap<string, Launchable>,
-  asked: ReadonlyMap<string, string>,
-): { readonly cells: CellStanding[]; readonly pins: number } {
-  const pins = new Map(pinned.map((cell, index) => [cell.threadId, index]));
-  const first = cells
-    .filter((cell) => pins.has(cell.threadId))
-    .toSorted((a, b) => pins.get(a.threadId)! - pins.get(b.threadId)!);
-  const rest = byRecent(
-    cells
-      .filter((cell) => !pins.has(cell.threadId))
-      .map((cell) => ({
-        ...(launches.get(cell.threadId) ?? { createdAt: cell.createdAt, latestRun: null }),
-        id: cell.threadId,
-        cell,
-      })),
-    ({ cell }) => sinceOf(cell, asked),
-  );
-  return { cells: [...first, ...rest.map((each) => each.cell)], pins: first.length };
-}
-
 interface AwakeRow {
   readonly cell: Ref;
   readonly title: string;
@@ -530,10 +505,6 @@ const awakeRowOf = (
   since: sinceOf(cell, asked),
   leaving,
 });
-
-/** The time an awake row shows: since it asked, else since its stage began. */
-const sinceOf = (cell: CellStanding, asked: ReadonlyMap<string, string>): string | null =>
-  cell.stage === "needs-you" ? (asked.get(cell.threadId) ?? null) : (cell.since ?? null);
 
 /**
  * Which project the column shows, quiet until it's pointed at; every one by default. Adding a
@@ -856,8 +827,9 @@ function CellLine(props: {
   const open = useOpenCell();
   const ref = { ...props.cell, draftId: null };
   const shell = useCellShell(ref);
-  // The chat in front: its row is lit, as the one the keys step from.
-  const current = useRouteNames(props.cell.threadId);
+  // The chat in front: its row is lit, as the one the keys step from, or the swipe's target.
+  const routeNames = useRouteNames(props.cell.threadId);
+  const current = useColumnLit(props.cell.threadId, routeNames);
   const renaming = useRowRenaming(props.cell.threadId);
   const birth = props.birth ?? null;
   const born = birth?.row ?? null;

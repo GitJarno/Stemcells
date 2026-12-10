@@ -25,7 +25,12 @@ import { showMarksWhileScrolling } from "../scrollIndicator/scrollIndicator";
 import { growSides } from "../split/grow";
 import { Separator, type Axis } from "../split/Separator";
 import { raiseSlate } from "../surfaces/awake";
+import { inboxOpened } from "../inbox/useInbox";
+import { useSettleAtOnce } from "../needs/live";
 import { readNeeds } from "../needs/stream";
+import { bringRowIntoView, readColumnLine, setColumnAim, useColumnLine } from "../rail/columnLine";
+import { startOpeningCell } from "../upstream/column";
+import { readCellSettled } from "../upstream/thread";
 import type { AskiChat } from "../upstream/aski";
 import { ChatPaneView, ChatsInBackground, useCellPresence, useOpenNewCell } from "../upstream/chat";
 import { PanelMaximizedContext } from "../upstream/chatPanel";
@@ -113,6 +118,17 @@ import { TabStrip } from "./TabStrip";
 import { useMountedPages } from "./useMountedPages";
 import { useNewCell } from "./useNewCell";
 import { focusedAlone, frontCellTab, showInFront, useOneChat } from "./oneChat";
+import {
+  cellPageId,
+  neighborCellsOf,
+  nextCellAfterSettle,
+  oneChatPageStrip,
+  oneChatPaneId,
+  oneChatTabOf,
+  parseCellPageId,
+  recordOneChatVisit,
+  useOneChatVisited,
+} from "./oneChatStrip";
 import { useWorkspaceKeys } from "./useWorkspaceKeys";
 import "../tokens/stemcells.css";
 import "./workspace.css";
@@ -152,7 +168,11 @@ export function CellWorkspace(props: {
   // A turn lights its tab and sets its page off at once. The stage changes hands once that
   // has drawn, with what it costs (two pages restyled, the focus, a page mounted), and the
   // route after that: none of it holds up the turn the person sees.
-  const [stagedTabId, setStagedTabId] = useState(workspace.activeTabId);
+  const [stagedPageId, setStagedPageId] = useState<string | null>(workspace.activeTabId);
+  // The last few chats visited in One chat, most recent first: their pages stay mounted.
+  const oneChatVisited = useOneChatVisited();
+  // Non-swipe One chat turns (sidebar click, column keys, ⌘W) cut instead of sliding sideways.
+  const cutPageRef = useRef<string | null>(null);
   // The page a swipe is headed for, and the tab that was active when it was: its tab lights
   // as the strip commits to it, not when it has landed.
   const [aim, setAim] = useState<{ readonly tab: string; readonly under: string | null } | null>(
@@ -173,6 +193,7 @@ export function CellWorkspace(props: {
   const askiOn = useAskiTabOn();
   // One chat (the default) or Panes (`oneChat.ts`): one chat lands in place of the one in front.
   const oneChat = useOneChat();
+  const columnLine = useColumnLine();
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- The switch lives in local storage, outside the workspace store: off, Aski's stored tab goes.
   useEffect(() => {
     if (!askiOn) updateWorkspace(withoutAski);
@@ -191,6 +212,8 @@ export function CellWorkspace(props: {
   // A surface flies between its card and the workbench (stemcells/surfaces).
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Watch surface flights for the workspace's life.
   useEffect(() => watchFlights(), []);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Clear any swipe highlight on unmount.
+  useEffect(() => () => setColumnAim(null), []);
   const newTabRef = useRef<HTMLDivElement>(null);
   const newCellIsTaken = newCellTaken(workspace, newCell);
   const lastTabOnStage =
@@ -204,31 +227,68 @@ export function CellWorkspace(props: {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Raise the slate once, before the workspace's first paint.
   useLayoutEffect(raiseSlate, []);
 
+  const askiTab = askiOn ? (workspace.tabs.find(isAskiTab) ?? null) : null;
+  // Aski's page is first in every window. Held by another, it shows Aski's
+  // chat as it stands there, and turning to it brings Aski here.
+  const askiVisiting = askiOn && askiTab === null ? askiAway : null;
+  const askiShown = askiTab ?? askiVisiting;
+  const frontTab = oneChat ? frontCellTab(workspace, visited) : null;
+  const frontCell =
+    frontTab === null
+      ? null
+      : (panesOf(frontTab).find((pane) => pane.id === frontTab.focusedPaneId)?.cell ?? null);
+  const oneChatStrip = oneChat
+    ? oneChatPageStrip({
+        askiId: askiShown ? ASKI_TAB_ID : null,
+        activeIsAski: workspace.activeTabId === ASKI_TAB_ID,
+        frontCell,
+        lineCells: columnLine.cells,
+        fallbackTabId: tab?.id ?? null,
+      })
+    : null;
+  const activePageId = oneChat
+    ? askiVisiting && askiComing
+      ? ASKI_TAB_ID
+      : (oneChatStrip?.activePageId ?? workspace.activeTabId)
+    : workspace.activeTabId;
+
   const routeToFocused = () => {
     const cell = focusedPane(readWorkspace())?.cell;
     if (cell) navigateToCell(cell, { replace: true });
   };
-  const activeTabId = workspace.activeTabId;
   // A plain update, not a deferred value: React starts a deferred render over for every urgent
   // one, and with chats streaming the stage changed hands seconds after its tab had lit.
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hand the stage to the active tab once the turn to it has drawn.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Hand the stage to the active page once the turn to it has drawn.
   useEffect(() => {
-    if (stagedTabId === activeTabId) return;
+    if (stagedPageId === activePageId) return;
     // Rendered there and then: React's own task would wait in line again.
-    return afterPaint(() => flushSync(() => setStagedTabId(activeTabId)));
-  }, [stagedTabId, activeTabId]);
+    return afterPaint(() => flushSync(() => setStagedPageId(activePageId)));
+  }, [stagedPageId, activePageId]);
   // A turn's route follows the hand-over, once the staged chat has taken its focus: every
   // mounted chat renders on a route change, and the caret would wait behind them.
   const routeDue = useRef(false);
   const goToStaged = useEffectEvent(routeToFocused);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Route to the focused Cell once the stage has reached the tab turned to.
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Route to the focused Cell once the stage has reached the page turned to.
   useEffect(() => {
-    if (!routeDue.current || stagedTabId !== activeTabId) return;
+    if (!routeDue.current || stagedPageId !== activePageId) return;
     return afterPaint(() => {
       routeDue.current = false;
       goToStaged();
+      setColumnAim(null);
     });
-  }, [stagedTabId, activeTabId]);
+  }, [stagedPageId, activePageId]);
+  // Warm adjacent chats' thread snapshots immediately so even a quick swipe before idle pre-mount lands warm.
+  const warmCells = oneChatStrip
+    ? neighborCellsOf(oneChatStrip.pageIds, activePageId, oneChatStrip.cellsByPageId)
+    : [];
+  const warmKey = warmCells.map((cell) => `${cell.environmentId}/${cell.threadId}`).join("\n");
+  const warmNeighbors = useEffectEvent(() => {
+    for (const cell of warmCells) startOpeningCell(cell);
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Warm neighboring Cells' snapshots when the active chat or its neighbors change.
+  useEffect(() => {
+    if (warmKey !== "") warmNeighbors();
+  }, [warmKey]);
 
   /** Brings Aski here if another window holds it; false when it doesn't. */
   const bringAski = (cell?: CellRef): boolean => {
@@ -251,6 +311,15 @@ export function CellWorkspace(props: {
     // One chat has no new Cell's tab: its draft lands in front as any chat does.
     const routedNewCell = useWorkspaceStore.getState().newCell;
     const ofNewCell = !oneChat && isNewCellDraft(cell, routedNewCell);
+    if (oneChat) {
+      const currentFocused = focusedPane(readWorkspace())?.cell ?? null;
+      const nextPageId = cellPageId(cell);
+      if (currentFocused === null || !sameChat(currentFocused, cell)) {
+        cutPageRef.current = nextPageId;
+        setColumnAim(null);
+      }
+      recordOneChatVisit(nextPageId, oneChatStrip?.pageIds ?? [nextPageId]);
+    }
     updateWorkspace((current) =>
       ofNewCell && routedNewCell !== null
         ? takeNewCell(current, routedNewCell)
@@ -327,8 +396,47 @@ export function CellWorkspace(props: {
         : activateTab(latest, tabId),
     );
     // The tab on stage already (its own tab clicked): nothing is handed over, so route now.
-    if (readWorkspace().activeTabId === stagedTabId) routeToFocused();
+    const latest = readWorkspace();
+    const nextPageId = oneChat
+      ? latest.activeTabId === ASKI_TAB_ID
+        ? ASKI_TAB_ID
+        : (() => {
+            const focusedCell = focusedPane(latest)?.cell;
+            return focusedCell ? cellPageId(focusedCell) : latest.activeTabId;
+          })()
+      : latest.activeTabId;
+    if (nextPageId === stagedPageId) routeToFocused();
     else routeDue.current = true;
+  };
+
+  /** Turns to a page a swipe landed on: a Cell in One chat, or a tab in Panes. */
+  const turnToPage = (pageId: string) => {
+    if (!oneChat) {
+      activateTabAndRoute(pageId);
+      return;
+    }
+    if (pageId === ASKI_TAB_ID) {
+      setColumnAim(null);
+      activateTabAndRoute(ASKI_TAB_ID);
+      return;
+    }
+    const mapped = oneChatStrip?.cellsByPageId.get(pageId);
+    const parsed = mapped === undefined ? parseCellPageId(pageId) : null;
+    const cell: CellRef | null = mapped ?? (parsed === null ? null : { ...parsed, draftId: null });
+    if (cell === null) return;
+    recordOneChatVisit(pageId, oneChatStrip?.pageIds ?? [pageId]);
+    updateWorkspace((latest) =>
+      showRoute(latest, cell, newIds(), showInFront(useWorkspaceStore.getState().visited)),
+    );
+    const currentLine = readColumnLine();
+    if (currentLine.stage === "needs") inboxOpened(cell.threadId);
+    bringRowIntoView(currentLine.stage, cell.threadId);
+    if (pageId === stagedPageId) {
+      routeToFocused();
+      setColumnAim(null);
+    } else {
+      routeDue.current = true;
+    }
   };
 
   const closeTabAndRoute = (tabId: string) => {
@@ -430,6 +538,12 @@ export function CellWorkspace(props: {
     const tab = activeTab(workspace);
     if (!focused || !tab || isAskiTab(tab) || focused.cell?.draftId != null)
       return navigateToCell(cell);
+    if (oneChat) {
+      const nextPageId = cellPageId(cell);
+      cutPageRef.current = nextPageId;
+      setColumnAim(null);
+      recordOneChatVisit(nextPageId, oneChatStrip?.pageIds ?? [nextPageId]);
+    }
     updateWorkspace((current) => setCell(current, focused.id, cell));
     routeToFocused();
   };
@@ -460,6 +574,7 @@ export function CellWorkspace(props: {
   };
 
   const settleCell = useSettleCell();
+  const settleAtOnce = useSettleAtOnce();
   const primaryEnvironmentId = usePrimaryEnvironmentId();
   /** Done and not settled, as the needs stream stands each Cell on this machine. */
   const landed = (cell: CellRef) =>
@@ -491,6 +606,34 @@ export function CellWorkspace(props: {
   const closePaneAndRoute = (paneId: string) => {
     closeOrSettle(paneId);
     routeToFocused();
+  };
+
+  /**
+   * Settles the focused non-draft thread at once (stopping it first if active) and advances to
+   * the next Cell in the open column stage. Returns false if there is nothing active to settle.
+   */
+  const settleActiveCell = (): boolean => {
+    const cell = focusedPane(readWorkspace())?.cell ?? null;
+    if (cell === null || cell.draftId !== null) return false;
+    if (readCellSettled(cell) === true) return false;
+    const currentLine = readColumnLine();
+    const next = nextCellAfterSettle(currentLine.cells, cell);
+    void settleAtOnce(cell);
+    if (next !== null) {
+      const nextCell: CellRef = { ...next, draftId: null };
+      const nextPageId = cellPageId(nextCell);
+      if (oneChat) {
+        cutPageRef.current = nextPageId;
+        recordOneChatVisit(nextPageId, oneChatStrip?.pageIds ?? [nextPageId]);
+        setColumnAim(null);
+      }
+      updateWorkspace((current) =>
+        showRoute(current, nextCell, newIds(), showInFront(useWorkspaceStore.getState().visited)),
+      );
+      bringRowIntoView(currentLine.stage, nextCell.threadId);
+      routeToFocused();
+    }
+    return true;
   };
 
   // Aski's button and ⌘.: the chat in front turned over to Aski and back.
@@ -534,9 +677,14 @@ export function CellWorkspace(props: {
           showAskiStays();
           return true;
         }
-        // The last pane of the last tab is left to upstream: on the desktop, ⌘W
-        // closes the window. One chat has no panes to close.
-        if (oneChat || !pane || holdsOnePane(readWorkspace())) return false;
+        // In One chat, ⌘W settles the active thread (advancing to the next) and never closes the window.
+        if (oneChat) {
+          settleActiveCell();
+          return true;
+        }
+        if (!pane) return false;
+        // On the last pane of the last tab in Panes mode, ⌘W settles its thread instead of idling.
+        if (holdsOnePane(readWorkspace())) return settleActiveCell();
         closePaneAndRoute(pane.id);
         return true;
       },
@@ -544,47 +692,49 @@ export function CellWorkspace(props: {
     props.background !== true,
   );
 
-  const askiTab = askiOn ? (workspace.tabs.find(isAskiTab) ?? null) : null;
   const cellTabs = askiTab
     ? workspace.tabs.filter((candidate) => candidate !== askiTab)
     : workspace.tabs;
-  // Aski's page is first in every window. Held by another, it shows Aski's
-  // chat as it stands there, and turning to it brings Aski here.
-  const askiVisiting = askiOn && askiTab === null ? askiAway : null;
-  const askiShown = askiTab ?? askiVisiting;
   const stageId = askiVisiting && askiComing ? ASKI_TAB_ID : workspace.activeTabId;
-  // One chat pages through Aski's tab and the Cells' tab in front: tabs kept for Panes stay off
-  // the pager, but the one on stage until its hand-over, so the stage is never empty.
-  const frontCellTabId = oneChat ? (frontCellTab(workspace, visited)?.id ?? null) : null;
   // The new Cell's page is the strip's last, taken or not.
-  const workspaceTabIds = workspace.tabs
-    .map((candidate) => candidate.id)
-    .filter((id) => !oneChat || id === ASKI_TAB_ID || id === frontCellTabId || id === stagedTabId);
+  const workspaceTabIds = workspace.tabs.map((candidate) => candidate.id);
   const untakenNewCell = !oneChat && newCell !== null && !newCellIsTaken ? newCell : null;
   const tabIds = [
     ...(askiVisiting ? [ASKI_TAB_ID] : []),
     ...workspaceTabIds,
     ...(untakenNewCell ? [untakenNewCell.ids.tab] : []),
   ];
-  const tabOf = (tabId: string): Tab | undefined =>
-    workspace.tabs.find((candidate) => candidate.id === tabId) ??
-    (askiVisiting && tabId === ASKI_TAB_ID ? askiVisiting : undefined) ??
-    (untakenNewCell && tabId === untakenNewCell.ids.tab ? newCellTab(untakenNewCell) : undefined);
+  const pagerIds = oneChatStrip ? oneChatStrip.pageIds : tabIds;
+  const pagerActiveId = oneChatStrip
+    ? (activePageId ?? tab?.id ?? null)
+    : (stageId ?? tab?.id ?? null);
+  const tabOf = (pageId: string): Tab | undefined => {
+    if (oneChatStrip) {
+      if (pageId === ASKI_TAB_ID) return askiShown ?? undefined;
+      const cell = oneChatStrip.cellsByPageId.get(pageId);
+      if (cell !== undefined) return oneChatTabOf(pageId, cell);
+      return workspace.tabs.find((candidate) => candidate.id === pageId);
+    }
+    return (
+      workspace.tabs.find((candidate) => candidate.id === pageId) ??
+      (askiVisiting && pageId === ASKI_TAB_ID ? askiVisiting : undefined) ??
+      (untakenNewCell && pageId === untakenNewCell.ids.tab ? newCellTab(untakenNewCell) : undefined)
+    );
+  };
 
   // The tab lit: the one a swipe under way is headed for, else the active one.
   const litId =
     aim !== null && aim.under === workspace.activeTabId && tabIds.includes(aim.tab)
       ? aim.tab
       : stageId;
-  // The page on stage: the tab the stage was last handed to, while it is still a tab.
-  const stagedId = workspace.tabs.some((candidate) => candidate.id === stagedTabId)
-    ? stagedTabId
-    : (tab?.id ?? null);
+  // The page on stage: the page the stage was last handed to, while it is still on the strip.
+  const stagedId =
+    stagedPageId !== null && pagerIds.includes(stagedPageId) ? stagedPageId : pagerActiveId;
   // Aski's page as another window holds it is never staged here: it mounts as it is turned to.
   const mounted = useMountedPages(
-    tabIds,
+    pagerIds,
     askiVisiting && askiComing ? ASKI_TAB_ID : stagedId,
-    visited,
+    oneChat ? oneChatVisited : visited,
   );
 
   // On the index route Aski's chat is on its way: the grid waits for it
@@ -619,7 +769,14 @@ export function CellWorkspace(props: {
   const routeHolder = routeCell ? paneShowing(workspace, routeCell) : null;
   const routeIsNew = routeCell !== null && routeKey(routeCell) !== takenRoute;
   const routeOwnerId =
-    props.target === null ? null : (routeHolder?.pane.id ?? (routeIsNew ? focused?.id : null));
+    props.target === null
+      ? null
+      : oneChatStrip && routeCell !== null
+        ? askiShown &&
+          panesOf(askiShown).some((pane) => pane.cell && sameChat(pane.cell, routeCell))
+          ? (panesOf(askiShown)[0]?.id ?? null)
+          : oneChatPaneId(cellPageId(routeCell))
+        : (routeHolder?.pane.id ?? (routeIsNew ? focused?.id : null));
 
   return (
     <SidebarInset
@@ -672,16 +829,35 @@ export function CellWorkspace(props: {
             </div>
           ) : (
             <TabPager
-              tabIds={tabIds}
-              activeId={stageId ?? tab.id}
-              onTurn={activateTabAndRoute}
+              tabIds={pagerIds}
+              activeId={pagerActiveId ?? tab.id}
+              onTurn={turnToPage}
               newCellId={oneChat ? null : (newCell?.ids.tab ?? null)}
               newTabRef={newTabRef}
               onMotion={newCellMotion}
-              onAim={(tabId) =>
+              shouldCut={() => {
+                if (!oneChat || cutPageRef.current === null) return false;
+                const cut = cutPageRef.current === activePageId;
+                cutPageRef.current = null;
+                return cut;
+              }}
+              onAim={(pageId) => {
+                if (oneChat) {
+                  if (pageId === activePageId) {
+                    setColumnAim(null);
+                    return;
+                  }
+                  const parsed = parseCellPageId(pageId);
+                  setColumnAim(parsed?.threadId ?? null);
+                  if (parsed !== null) {
+                    bringRowIntoView(readColumnLine().stage, parsed.threadId);
+                    startOpeningCell(parsed);
+                  }
+                  return;
+                }
                 // A turn of the workspace's own aims the strip at the tab already lit.
-                setAim(tabId === stageId ? null : { tab: tabId, under: workspace.activeTabId })
-              }
+                setAim(pageId === stageId ? null : { tab: pageId, under: workspace.activeTabId });
+              }}
             >
               {mounted.map((tabId) => {
                 const pageTab = tabOf(tabId);

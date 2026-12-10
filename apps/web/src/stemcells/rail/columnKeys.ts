@@ -15,6 +15,7 @@ import {
 import { isElectron } from "../upstream/rail";
 import { useRouteThreadReader } from "../upstream/routes";
 import { COLUMN_STAGES, type ColumnStage } from "./column";
+import { bringRowIntoView } from "./columnLine";
 
 type Ref = { readonly environmentId: string; readonly threadId: string };
 
@@ -94,17 +95,6 @@ export function actOn(
   return cell === undefined || threadId === current ? null : { kind: "open", cell };
 }
 
-/** Scrolls the open stage's list just enough to show the row, never the stages sideways. */
-function bringIntoView(stage: ColumnStage, threadId: string): void {
-  const page = document.querySelector(`[data-cells-page="${stage}"]`);
-  const row = page?.querySelector(`[data-cells-thread="${CSS.escape(threadId)}"]`);
-  if (!page || !row) return;
-  const pageBox = page.getBoundingClientRect();
-  const rowBox = row.getBoundingClientRect();
-  if (rowBox.top < pageBox.top) page.scrollTop -= pageBox.top - rowBox.top;
-  else if (rowBox.bottom > pageBox.bottom) page.scrollTop += rowBox.bottom - pageBox.bottom;
-}
-
 /**
  * Hears the column's keys while `heard`, before the chats do. A held ⌥⌘↓ runs on down the list,
  * a row a repeat.
@@ -144,7 +134,7 @@ export function useColumnKeys(props: {
       if (asked.kind === "turn") return onTurn(asked.stage);
       opened = { threadId: asked.cell.threadId, at: event.timeStamp };
       onOpen(asked.cell);
-      bringIntoView(facts.stage, asked.cell.threadId);
+      bringRowIntoView(facts.stage, asked.cell.threadId);
     };
     window.addEventListener("keydown", onKeyDown, true);
     return () => window.removeEventListener("keydown", onKeyDown, true);

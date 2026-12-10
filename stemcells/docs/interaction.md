@@ -108,7 +108,11 @@ The Mac has two layouts, switched by Panes in the column's foot
 (`tabs/oneChat.ts`). **One chat**, the default, is T3's own: the column
 picks the chat, and a chat opened anywhere takes the place of the one in
 front; nothing opens a tab or splits, and a Cell started elsewhere waits in
-the column. **Panes** is tabs, with Cells side by side. One chat changes only
+the column. Two fingers swipe left and right in the chat to move through
+the open stage's Cells on the same compositor-driven strip (`tabs/oneChatStrip.ts`),
+with neighboring chats kept mounted off stage; ⌘W settles the active thread
+(after closing a focused terminal or open right-panel tab) and advances to
+the next. **Panes** is tabs, with Cells side by side. One chat changes only
 how a chat lands, so Panes comes back with its tabs as it left them.
 
 The column answers keys in both, a key being a click on a row

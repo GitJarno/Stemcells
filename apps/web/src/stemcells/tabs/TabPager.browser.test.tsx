@@ -24,6 +24,7 @@ function Pages(props: {
   activeId: string;
   onTurn: (tabId: string) => void;
   onAim?: (tabId: string) => void;
+  shouldCut?: () => boolean;
   frames?: boolean;
   /** What page one holds besides its name. */
   inOne?: ReactNode;
@@ -35,6 +36,7 @@ function Pages(props: {
         activeId={props.activeId}
         onTurn={props.onTurn}
         {...(props.onAim ? { onAim: props.onAim } : {})}
+        {...(props.shouldCut ? { shouldCut: props.shouldCut } : {})}
       >
         {TABS.map((tabId) => (
           <PagerPage key={tabId} tabId={tabId} onStage={tabId === props.activeId}>
@@ -358,6 +360,20 @@ describe("TabPager data-moving", () => {
     expect(strip.getAnimations()).toHaveLength(0);
     expect(pages.hasAttribute("data-moving")).toBe(false);
     expect(shown(screen.container)).toBeCloseTo(3, 5);
+  });
+
+  it("cuts immediately without sliding when `shouldCut` returns true", async () => {
+    await using screen = await render(
+      <Pages activeId="one" onTurn={() => undefined} shouldCut={() => true} />,
+    );
+    const pages = proxyOf(screen.container);
+    const strip = screen.container.querySelector<HTMLElement>("[data-stemcells-strip]")!;
+    await screen.rerender(
+      <Pages activeId="three" onTurn={() => undefined} shouldCut={() => true} />,
+    );
+    expect(strip.getAnimations()).toHaveLength(0);
+    expect(pages.hasAttribute("data-moving")).toBe(false);
+    expect(shown(screen.container)).toBeCloseTo(2, 5);
   });
 
   it("is on from the swipe's first move until the proxy rests", async () => {
