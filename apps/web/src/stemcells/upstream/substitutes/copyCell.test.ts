@@ -76,6 +76,15 @@ describe("Copy Cell", () => {
     expect(titles("Copy thread")).toEqual(["Copy Cell"]);
     expect(titles("Copy PR link")).toEqual(["Copy PR link"]);
   });
+
+  it("omits upstream's portal pop-out action even if enabled in saved preferences", () => {
+    const items = buildThreadActionMenuItems({
+      ...MENU_STATE,
+      canPopout: true,
+      isPoppedOut: false,
+    });
+    expect(items.some((item) => item.id === "popout")).toBe(false);
+  });
 });
 
 const MENU_STATE: ThreadActionMenuState = {

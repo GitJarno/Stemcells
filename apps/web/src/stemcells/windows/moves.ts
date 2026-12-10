@@ -12,6 +12,7 @@ import {
   focusPane,
   insertTab,
   joinTab,
+  paneShowing,
   panesOf,
   placePane,
   type CellRef,
@@ -20,6 +21,7 @@ import {
   type Workspace,
 } from "../tabs/layout";
 import {
+  askiFirst,
   leadAfter,
   moved,
   problemsOf,
@@ -46,6 +48,27 @@ export interface NewTabIds {
   readonly tab: string;
   readonly row: string;
   readonly column: string;
+}
+
+/** Ids for opening a chat in a new window, including a pane id when creating or replacing a pane. */
+export interface NewCellTabIds extends NewTabIds {
+  readonly pane: string;
+}
+
+function windowHoldingCell(arrangement: Arrangement, cell: CellRef) {
+  for (const window of arrangement.windows) {
+    const found = paneShowing(window.workspace, cell);
+    if (found) return { window, ...found };
+  }
+  return null;
+}
+
+function singleCellTab(ids: NewCellTabIds, cell: CellRef): Tab {
+  return {
+    id: ids.tab,
+    rows: [{ id: ids.row, columns: [{ id: ids.column, panes: [{ id: ids.pane, cell }] }] }],
+    focusedPaneId: ids.pane,
+  };
 }
 
 /** Where a tab may sit in a strip: Aski's first, every other after it. */
@@ -234,6 +257,114 @@ export function closeWindow(arrangement: Arrangement, windowId: string): Moved |
     front: null,
     lead,
     memories: arrangement.memories,
+  });
+}
+
+/**
+ * Opens `cell` in a new window at `to`. An inactive Cell opens straight in `to` without changing
+ * existing windows; a Cell in a multi-tab or split window tears or carries out; the sole Cell of
+ * a One-chat window moves out while `fallbackCell` takes its place in the original window.
+ */
+export function openCellWindow(
+  arrangement: Arrangement,
+  cell: CellRef,
+  to: NewWindow,
+  ids: NewCellTabIds,
+  fallbackCell: CellRef | null = null,
+): Moved | null {
+  if (windowById(arrangement, to.id)) return null;
+  const held = windowHoldingCell(arrangement, cell);
+  if (!held) {
+    return change(arrangement, new Map(), [opened(to, singleCellTab(ids, cell))], to.id);
+  }
+  if (isAskiTab(held.tab)) return null;
+  if (held.window.workspace.tabs.length > 1 && panesOf(held.tab).length === 1) {
+    return tear(arrangement, held.tab.id, to);
+  }
+  if (panesOf(held.tab).length > 1) {
+    return carry(arrangement, held.pane.id, { kind: "window", window: to, ids });
+  }
+  if (!fallbackCell || windowHoldingCell(arrangement, fallbackCell) !== null) return null;
+  // Keep `held.pane.id` on the popped-out chat and give the replacement pane `ids.pane`, so Undo
+  // Move restores `held.pane` (and any draft sent while popped out) straight back to the source.
+  const replacementTab: Tab = {
+    ...held.tab,
+    rows: held.tab.rows.map((row) => ({
+      ...row,
+      columns: row.columns.map((column) => ({
+        ...column,
+        panes: column.panes.map((pane) =>
+          pane.id === held.pane.id ? { id: ids.pane, cell: fallbackCell } : pane,
+        ),
+      })),
+    })),
+    focusedPaneId: ids.pane,
+  };
+  const poppedTab: Tab = {
+    id: ids.tab,
+    rows: [{ id: ids.row, columns: [{ id: ids.column, panes: [arriving(held.pane)] }] }],
+    focusedPaneId: held.pane.id,
+  };
+  const sourceWorkspace: Workspace = {
+    tabs: [replacementTab],
+    activeTabId: replacementTab.id,
+  };
+  return change(
+    arrangement,
+    new Map([[held.window.id, sourceWorkspace]]),
+    [opened(to, poppedTab)],
+    to.id,
+  );
+}
+
+/**
+ * Merges every tab of `fromWindowId` into `intoWindowId`, keeping `fromWindowId`'s active tab in
+ * front so the chat the person was looking at stays visible in the merged window.
+ */
+export function mergeWindowInto(
+  arrangement: Arrangement,
+  fromWindowId: string,
+  intoWindowId: string,
+): Moved | null {
+  const from = windowById(arrangement, fromWindowId);
+  const target = windowById(arrangement, intoWindowId);
+  if (!from || !target || from.id === target.id || from.workspace.tabs.length === 0) return null;
+  const tabs = askiFirst([...target.workspace.tabs, ...from.workspace.tabs]);
+  const activeTabId =
+    (from.workspace.activeTabId && tabs.some((tab) => tab.id === from.workspace.activeTabId)
+      ? from.workspace.activeTabId
+      : target.workspace.activeTabId) ??
+    tabs[0]?.id ??
+    null;
+  return change(
+    arrangement,
+    new Map([
+      [from.id, { tabs: [], activeTabId: null }],
+      [target.id, { tabs, activeTabId }],
+    ]),
+    [],
+    target.id,
+  );
+}
+
+/** Moves a Cell open in another window into `toWindowId` and brings it forward there. */
+export function bringCellToWindow(
+  arrangement: Arrangement,
+  cell: CellRef,
+  toWindowId: string,
+  ids: NewTabIds,
+): Moved | null {
+  const held = windowHoldingCell(arrangement, cell);
+  const target = windowById(arrangement, toWindowId);
+  if (!held || !target || held.window.id === target.id || isAskiTab(held.tab)) return null;
+  if (panesOf(held.tab).length === 1) {
+    return join(arrangement, held.tab.id, target.id, target.workspace.tabs.length);
+  }
+  return carry(arrangement, held.pane.id, {
+    kind: "strip",
+    window: target.id,
+    index: target.workspace.tabs.length,
+    ids,
   });
 }
 

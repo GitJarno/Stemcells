@@ -329,11 +329,6 @@
       "anchor": "boring-sidebar"
     },
     {
-      "id": "thread-popout-windows",
-      "title": "Cell pop-out windows",
-      "page": "/settings/labs"
-    },
-    {
       "id": "tool-call-visibility",
       "title": "Tool calls in chat",
       "page": "/settings/chat"

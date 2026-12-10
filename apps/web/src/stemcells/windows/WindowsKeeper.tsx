@@ -7,7 +7,8 @@
 import { useEffect, useEffectEvent, useLayoutEffect } from "react";
 
 import { viewerHearsFirst } from "../media/viewer";
-import { parseWorkspace } from "../tabs/layout";
+import { isAskiTab } from "../tabs/askiTab";
+import { activeTab, focusedPane, parseWorkspace } from "../tabs/layout";
 import { readWorkspace, updateWorkspace } from "../tabs/store";
 import { isCommandPaletteOpen, isTerminalFocused, shortcutMatcher } from "../upstream/keys";
 import { toastManager } from "../upstream/ui";
@@ -17,10 +18,11 @@ import { closeThisWindow } from "./closeAsMove";
 import { GATHER_SHORTCUT, gatherOrPutBack } from "./gatherWindows";
 import type { Refusal } from "./moves";
 import { moveTabToNewWindow } from "./newWindow";
+import { POPOUT_SHORTCUT, popOutOrMerge } from "./popout";
 import { takeTabsBack } from "./returned";
 import { undoMove } from "./undoMove";
 
-const matchesMoveToNewWindow = shortcutMatcher("mod+alt+t");
+const matchesMoveToNewWindow = shortcutMatcher(POPOUT_SHORTCUT);
 // ⌘Z stays the composer's.
 const matchesUndoMove = shortcutMatcher("mod+alt+z");
 const matchesGather = shortcutMatcher(GATHER_SHORTCUT);
@@ -73,11 +75,21 @@ export function WindowsKeeper(props: {
         return;
       }
       if (!matchesMoveToNewWindow(event)) return;
-      const tabId = readWorkspace().activeTabId;
-      if (!tabId || readWorkspace().tabs.length < 2) return;
+      const workspace = readWorkspace();
+      const tabId = workspace.activeTabId;
+      if (!tabId) return;
+      if (workspace.tabs.length >= 2) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void moveTabToNewWindow(tabId);
+        return;
+      }
+      const tab = activeTab(workspace);
+      const cell = tab && !isAskiTab(tab) ? (focusedPane(workspace)?.cell ?? null) : null;
+      if (!cell) return;
       event.preventDefault();
       event.stopImmediatePropagation();
-      void moveTabToNewWindow(tabId);
+      void popOutOrMerge(cell);
     };
     window.addEventListener("keydown", onKeyDown, true);
     const stopAdopt = bridge.onAdopt(() => onMoved());

@@ -1,5 +1,6 @@
 // Replaces `components/threadActionMenu.logic.ts` (`plugin.ts`): the Cell menu's Copy offers the
-// Cell and its ID in Cell words, as the phone's card does (`stemcells/words/copyCell.ts`).
+// Cell and its ID in Cell words, as the phone's card does (`stemcells/words/copyCell.ts`), and
+// hides upstream's portal pop-out item in favor of Stemcells' native multi-window actions.
 import * as Upstream from "../../../components/threadActionMenu.logic";
 import { COPY_CELL } from "../../../../../../stemcells/words/copyCell.ts";
 
@@ -11,7 +12,7 @@ const CELL_WORDS: Partial<Record<Upstream.ThreadActionMenuId, string>> = {
 };
 
 export const buildThreadActionMenuItems: typeof Upstream.buildThreadActionMenuItems = (state) =>
-  Upstream.buildThreadActionMenuItems(state).map((item) =>
+  Upstream.buildThreadActionMenuItems({ ...state, canPopout: false }).map((item) =>
     item.id === "copy" && item.children
       ? {
           ...item,

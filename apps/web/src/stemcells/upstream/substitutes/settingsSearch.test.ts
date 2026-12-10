@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from "vite-plus/test";
 
+import labsSettingsPanel from "../../../components/settings/LabsSettingsPanel.tsx?raw";
 import settingsPanels from "../../../components/settings/SettingsPanels.tsx?raw";
 import * as Upstream from "../../../components/settings/settingsSearch";
 import { STEMCELLS_SETTINGS_LABELS } from "../../pages/settingsPages";
@@ -41,6 +42,17 @@ describe("Settings never offers upstream's privacy row", () => {
   it("its row spreads the props the substitute hides (privacyRow.browser.test.tsx)", () => {
     expect(settingsPanels).toMatch(/const setting = useSearchableSetting\(\);/);
     expect(settingsPanels).toMatch(/<SettingsRow\s*\{\.\.\.setting\("privacy-policy"\)\}/);
+  });
+
+  it("hides upstream's Labs pop-out windows row in favor of Stemcells' native windows", () => {
+    expect(ids(Upstream.filterAvailableSettingsSearchItems(everywhere))).toContain(
+      "thread-popout-windows",
+    );
+    expect(ids(filterAvailableSettingsSearchItems(everywhere))).not.toContain(
+      "thread-popout-windows",
+    );
+    expect(ids(searchSettings("pop-out"))).not.toContain("thread-popout-windows");
+    expect(labsSettingsPanel).toMatch(/\{\.\.\.searchableSetting\("thread-popout-windows"\)\}/);
   });
 });
 

@@ -43,6 +43,7 @@ import { ChatCarry, useCarriedPane } from "../windows/ChatCarry";
 import { askiElsewhere, revealElsewhere, useAskiElsewhere } from "../windows/elsewhere";
 import { bringAskiHere } from "../windows/joinWindow";
 import { landHere, useLandsNewChats } from "../windows/landing";
+import { OneChatBand } from "../windows/OneChatBand";
 import { useClosesSettledCells } from "../windows/settling";
 import { WindowsKeeper } from "../windows/WindowsKeeper";
 import { EmptyWorkbenchClose, Look } from "../workbench/LookFrame";
@@ -628,9 +629,9 @@ export function CellWorkspace(props: {
     >
       <ChatsInBackground value={props.background === true}>
         {keeper}
-        {/* One chat has no strip: the band stays, the window's title bar, as over every page. */}
+        {/* One chat has no strip: the band stays, the window's title bar, with pop-out and merge controls on desktop. */}
         {oneChat ? (
-          <div data-stemcells-band="" aria-hidden />
+          <OneChatBand cell={tab && !isAskiTab(tab) ? (focused?.cell ?? null) : null} />
         ) : (
           <TabStrip
             tabs={cellTabs}

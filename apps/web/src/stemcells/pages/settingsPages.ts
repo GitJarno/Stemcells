@@ -57,10 +57,12 @@ export const STEMCELLS_DEVICE_ONLY_PATHS: readonly StemcellsSettingsPath[] = [
 ];
 
 /**
- * Upstream's rows Stemcells never offers, by their search id: usage data it never sends, and
- * agents' feedback to T3, which goes out as usage data (`seams.md`, No telemetry).
+ * Upstream's rows Stemcells never offers, by their search id: usage data it never sends, agents'
+ * feedback to T3 (`seams.md`, No telemetry), and upstream's portal pop-out windows (Stemcells
+ * uses real multi-window tabs and One-chat pop-out/merge instead).
  */
 export const NEVER_OFFERED_SETTINGS: ReadonlySet<string> = new Set([
   "privacy-policy",
   "agent-feedback",
+  "thread-popout-windows",
 ]);

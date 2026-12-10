@@ -24,7 +24,16 @@ import {
   tab,
   window,
 } from "./fixtures";
-import { carry, closeWindow, join, tear, undo } from "./moves";
+import {
+  bringCellToWindow,
+  carry,
+  closeWindow,
+  join,
+  mergeWindowInto,
+  openCellWindow,
+  tear,
+  undo,
+} from "./moves";
 
 /** `undo`, whose every result is checked whole: no tab, pane or chat in two places. */
 function undone(current: Arrangement, entry: Moved["undo"]): Moved | null {
@@ -475,5 +484,79 @@ describe("any move", () => {
       }
     }
     expect(refused).toBeGreaterThan(0);
+  });
+});
+
+describe("One-chat pop-out, merge, and bring-here", () => {
+  const cellIds = { ...ids, pane: "p-new" };
+
+  it("opens an inactive Cell in a new window and undoes cleanly", () => {
+    const start = arrangement(window("main", frame(0), [tab("t1", "a")]));
+    const result = openCellWindow(start, chat("b"), where, cellIds)!;
+    expect(result).not.toBeNull();
+    expect(problemsOf(result.next)).toEqual([]);
+    expect(result.next.windows.map((w) => w.id)).toEqual(["w-new", "main"]);
+    expect(holds(result.next, "a")).toBe(true);
+    expect(holds(result.next, "b")).toBe(true);
+
+    const back = undone(result.next, result.undo)!;
+    expect(back).not.toBeNull();
+    expect(shapes(back.next)).toEqual(shapes(start));
+  });
+
+  it("pops out the sole Cell of a One-chat window with a fallback Cell and undoes cleanly", () => {
+    const start = arrangement(window("main", frame(0), [tab("t1", "a")]));
+    // Refuses with no fallback, or when the fallback is already open.
+    expect(openCellWindow(start, chat("a"), where, cellIds, null)).toBeNull();
+    expect(openCellWindow(start, chat("a"), where, cellIds, chat("a"))).toBeNull();
+
+    const result = openCellWindow(start, chat("a"), where, cellIds, chat("b"))!;
+    expect(result).not.toBeNull();
+    expect(problemsOf(result.next)).toEqual([]);
+    expect(result.next.windows[0]!.id).toBe("w-new");
+    expect(
+      panesOf(windowById(result.next, "w-new")!.workspace.tabs[0]!).map((p) => p.cell),
+    ).toEqual([chat("a")]);
+    expect(panesOf(windowById(result.next, "main")!.workspace.tabs[0]!).map((p) => p.cell)).toEqual(
+      [chat("b")],
+    );
+
+    const back = undone(result.next, result.undo)!;
+    expect(back).not.toBeNull();
+    expect(shapes(back.next)).toEqual(shapes(start));
+  });
+
+  it("merges a popped-out window into the main window, keeping its active chat in front, and undoes cleanly", () => {
+    const start = arrangement(
+      window("popped", frame(300), [tab("t2", "b")]),
+      window("main", frame(0), [tab("t1", "a")]),
+    );
+    const withLead: Arrangement = { ...start, lead: "main" };
+    const merged = mergeWindowInto(withLead, "popped", "main")!;
+    expect(merged).not.toBeNull();
+    expect(problemsOf(merged.next)).toEqual([]);
+    expect(merged.next.windows.map((w) => w.id)).toEqual(["main"]);
+    expect(windowById(merged.next, "main")!.workspace.activeTabId).toBe("t2");
+    expect(tabIds(merged.next, "main")).toEqual(["t1", "t2"]);
+
+    const back = undone(merged.next, merged.undo)!;
+    expect(back).not.toBeNull();
+    expect(shapes(back.next)).toEqual(shapes(withLead));
+  });
+
+  it("brings a Cell from another window into this one, closing an emptied window", () => {
+    const start = arrangement(
+      window("main", frame(0), [tab("t1", "a")]),
+      window("popped", frame(300), [tab("t2", "b")]),
+    );
+    const brought = bringCellToWindow(start, chat("b"), "main", ids)!;
+    expect(brought).not.toBeNull();
+    expect(problemsOf(brought.next)).toEqual([]);
+    expect(brought.next.windows.map((w) => w.id)).toEqual(["main"]);
+    expect(windowById(brought.next, "main")!.workspace.activeTabId).toBe("t2");
+
+    const back = undone(brought.next, brought.undo)!;
+    expect(back).not.toBeNull();
+    expect(shapes(back.next)).toEqual(shapes(start));
   });
 });
