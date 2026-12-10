@@ -144,7 +144,6 @@ export function StillImage(props: {
             alt={props.alt}
             decoding="async"
             loading="lazy"
-            draggable={false}
             className={props.onImageExpand ? "cursor-zoom-in" : undefined}
             style={{
               ...FILLS,
