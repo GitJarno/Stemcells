@@ -17,6 +17,7 @@ import type {
   collectServerUpdateTargets,
 } from "../../components/sidebar/updateEverything.logic";
 import { stackedThreadToast, toastManager } from "../../components/ui/toast";
+import { usePrimarySettings } from "../../hooks/useSettings";
 
 import {
   useEnvironmentProviders,
@@ -26,6 +27,11 @@ import {
 import type { ProviderOffer, ProviderRunResult } from "../updates/providers";
 
 export { useDesktopUpdateState } from "../../state/desktopUpdate";
+
+/** The server continues the Cells a restart stops once it's back (upstream's restart continuation). */
+export function useCellsResumeAfterRestart(): boolean {
+  return usePrimarySettings((settings) => settings.continueThreadsAfterServerUpdate);
+}
 export type { DesktopUpdateState };
 
 type ServerUpdateTarget = ReturnType<typeof collectServerUpdateTargets>["targets"][number];
