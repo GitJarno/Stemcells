@@ -12,7 +12,7 @@ import {
   pickExternalStagingVolume,
   preferredExternalMounts,
   removeExternalStagingDir,
-  setNativeSqliteTmpdir,
+  setSqliteTempDirectory,
   STAGING_HEADROOM_BYTES,
   type StagingProbe,
 } from "./dbStaging.ts";
@@ -142,8 +142,8 @@ describe("preferredExternalMounts", () => {
   });
 });
 
-describe("setNativeSqliteTmpdir + VACUUM", () => {
-  it("directs native SQLite VACUUM temporary files into the staging directory and restores env", async () => {
+describe("setSqliteTempDirectory + VACUUM", () => {
+  it("directs another connection's VACUUM temp files into the staging directory, then restores it", async () => {
     const root = freshDir();
     const dbPath = NodePath.join(root, "state.sqlite");
     const fakeMount = NodePath.join(root, "mount");
@@ -164,7 +164,15 @@ describe("setNativeSqliteTmpdir + VACUUM", () => {
       if (typeof name === "string") seen.push(name);
     });
 
-    const beforeEnv = process.env.SQLITE_TMPDIR;
+    const tempDirectory = () => {
+      const probe = new NodeSqlite.DatabaseSync(":memory:");
+      try {
+        return probe.prepare("PRAGMA temp_store_directory").get()?.temp_store_directory;
+      } finally {
+        probe.close();
+      }
+    };
+    const before = tempDirectory();
     let restore: (() => void) | null = null;
     try {
       // Wait for macOS FSEvents to attach before running synchronous VACUUM.
@@ -173,8 +181,8 @@ describe("setNativeSqliteTmpdir + VACUUM", () => {
       await expect.poll(() => seen.includes(".watch-ready"), { timeout: 10_000 }).toBe(true);
       await NodeFSP.rm(probePath, { force: true });
 
-      restore = setNativeSqliteTmpdir(stagingDir);
-      expect(process.env.SQLITE_TMPDIR).toBe(stagingDir);
+      restore = setSqliteTempDirectory(stagingDir);
+      expect(tempDirectory()).toBe(stagingDir);
       db.exec("VACUUM;");
       await expect
         .poll(() => seen.some((name) => name.startsWith("etilqs_")), { timeout: 10_000 })
@@ -186,7 +194,7 @@ describe("setNativeSqliteTmpdir + VACUUM", () => {
     }
 
     expect(NodeFS.statSync(dbPath).size).toBeLessThan(sizeBefore);
-    expect(process.env.SQLITE_TMPDIR).toBe(beforeEnv);
+    expect(tempDirectory()).toBe(before);
 
     await removeExternalStagingDir(stagingDir);
     expect(await NodeFSP.stat(stagingDir).catch(() => null)).toBeNull();

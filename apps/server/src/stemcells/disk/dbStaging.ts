@@ -1,16 +1,17 @@
-// @effect-diagnostics nodeBuiltinImport:off - Needs statfs/access/readdir over mounted volumes and real SQLITE_TMPDIR for native SQLite.
+// @effect-diagnostics nodeBuiltinImport:off - Needs statfs/access/readdir over mounted volumes and node:sqlite's own temp directory.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
+import * as NodeSqlite from "node:sqlite";
 
 import { isLinuxDriveMount, isVolumesMount } from "./drives.ts";
 import { externalVolumeMount, isVolumeMounted } from "./worktreeVolume.ts";
 
 // Stages SQLite VACUUM temporary files onto a connected external volume when the database's
 // own volume lacks 2× copyBytes (needed for same-volume VACUUM) but has room for 1× copyBytes.
-// Native SQLite's `unixTempFileDir()` reads `SQLITE_TMPDIR` at VACUUM time, preserving full ACID
-// rollback safety if power or USB drops midway.
+// SQLite's temp directory takes the copy, so the database keeps full ACID rollback safety if power
+// or USB drops midway.
 
 /** Safety margin kept free on the external staging volume beyond SQLite's temporary copy. */
 export const STAGING_HEADROOM_BYTES = 256 * 1024 ** 2;
@@ -157,18 +158,28 @@ export async function removeExternalStagingDir(dir: string): Promise<void> {
   await NodeFSP.rm(dir, { recursive: true, force: true }).catch(() => undefined);
 }
 
+const sqlString = (value: string) => `'${value.replaceAll("'", "''")}'`;
+
 /**
- * Swaps the real OS `SQLITE_TMPDIR` variable that native SQLite reads in `unixTempFileDir()`,
- * returning a restore function.
+ * Points node:sqlite's temp directory, which every connection in this process shares, at `dir`,
+ * returning a restore function. `SQLITE_TMPDIR` can't do this: SQLite reads it once, when the
+ * library starts, so setting it later moves nothing.
  */
-export function setNativeSqliteTmpdir(dir: string): () => void {
-  const previous = process.env.SQLITE_TMPDIR;
-  process.env.SQLITE_TMPDIR = dir;
-  return () => {
-    if (previous === undefined) {
-      delete process.env.SQLITE_TMPDIR;
-    } else {
-      process.env.SQLITE_TMPDIR = previous;
-    }
-  };
+export function setSqliteTempDirectory(dir: string): () => void {
+  const db = new NodeSqlite.DatabaseSync(":memory:");
+  try {
+    const row = db.prepare("PRAGMA temp_store_directory").get();
+    const previous = typeof row?.temp_store_directory === "string" ? row.temp_store_directory : "";
+    db.exec(`PRAGMA temp_store_directory = ${sqlString(dir)}`);
+    return () => {
+      const restorer = new NodeSqlite.DatabaseSync(":memory:");
+      try {
+        restorer.exec(`PRAGMA temp_store_directory = ${sqlString(previous)}`);
+      } finally {
+        restorer.close();
+      }
+    };
+  } finally {
+    db.close();
+  }
 }

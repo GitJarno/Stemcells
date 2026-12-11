@@ -9,12 +9,12 @@ import {
   pickExternalStagingVolume,
   preferredExternalMounts,
   removeExternalStagingDir,
-  setNativeSqliteTmpdir,
+  setSqliteTempDirectory,
 } from "../disk/dbStaging.ts";
 
 // Seam for `apps/server/src/persistence/DatabaseMaintenance.ts`: when internal storage lacks
 // 2× copyBytes for same-volume VACUUM (but has 1× copyBytes), stage SQLite's temp copy on a
-// connected external volume via SQLITE_TMPDIR so reclaim succeeds without risking data loss.
+// connected external volume via SQLite's temp directory so reclaim succeeds without risking data loss.
 
 const freeBytesOf = (dir: string) =>
   Effect.tryPromise({
@@ -46,9 +46,9 @@ export const canStageSqliteExternally = Effect.fn("StemcellsDbStaging.canStageSq
 );
 
 /**
- * Runs `effect` (the VACUUM step) with `SQLITE_TMPDIR` temporarily pointed at a fresh folder on
- * a connected external volume when `SQLITE_TMPDIR` is unset and the database's volume has less
- * than `2 * copyBytes` free. Always restores `SQLITE_TMPDIR` and deletes the staging folder.
+ * Runs `effect` (the VACUUM step) with SQLite's temp directory pointed at a fresh folder on a
+ * connected external volume when `SQLITE_TMPDIR` is unset and the database's volume has less
+ * than `2 * copyBytes` free. Always restores the temp directory and deletes the staging folder.
  */
 export const withExternalSqliteStaging = Effect.fn("StemcellsDbStaging.withExternalSqliteStaging")(
   function* <A, E, R>(databasePath: string, liveBytes: number, effect: Effect.Effect<A, E, R>) {
@@ -79,7 +79,7 @@ export const withExternalSqliteStaging = Effect.fn("StemcellsDbStaging.withExter
       Effect.tryPromise({
         try: async () => {
           const dir = await createExternalStagingDir(chosen.mount);
-          const restore = setNativeSqliteTmpdir(dir);
+          const restore = setSqliteTempDirectory(dir);
           return { dir, restore };
         },
         catch: () => null,
