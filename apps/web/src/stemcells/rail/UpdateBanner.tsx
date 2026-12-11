@@ -9,6 +9,7 @@ import {
   openLink,
   pullRequestUrl,
   updateStep,
+  useCellsResumeAfterRestart,
   useDesktopUpdateState,
   useProviderOffers,
   useUpdateProviders,
@@ -25,11 +26,13 @@ import {
   type ProviderOffer,
 } from "../updates/providers";
 import {
+  forceUpdate,
   nextUpdateAct,
   takeUpdateStep,
   updateViewOf,
   useUpdateWanted,
   wantUpdate,
+  type AtWork,
 } from "../updates/wanted";
 
 interface UpdateToTake {
@@ -59,19 +62,23 @@ function useBetters(): Betters | null {
 }
 
 /**
- * The Cells whose turn a restart would end: at work, or holding their run on an ask. Null until
- * the server's list says, or while it can't be trusted.
+ * The Cells whose turn a restart would end: flying, or holding their run open on an ask. Null
+ * until the server's list says, or while it can't be trusted.
  */
-function useCellsAtWork(): number | null {
+function useCellsAtWork(): AtWork | null {
   const { cells, needs, live } = useNeeds();
   if (!live || cells === null || needs === null) return null;
-  const threads = new Set<string>();
+  const flying = new Set<string>();
   // A Cell a shared stop holds reads `working` and runs nothing to end.
   for (const cell of cells) {
-    if (cell.stage === "working" && cell.holds == null) threads.add(cell.threadId);
+    if (cell.stage === "working" && cell.holds == null) flying.add(cell.threadId);
   }
-  for (const need of needs) if (need.blocks) threads.add(need.threadId);
-  return threads.size;
+  const asking = new Set<string>();
+  for (const need of needs) {
+    const cell = need.parentThreadId ?? need.threadId;
+    if (need.blocks && !flying.has(cell)) asking.add(cell);
+  }
+  return { flying: flying.size, asking: asking.size };
 }
 
 /** The changes the popover lists before it says how many more. */
@@ -97,7 +104,9 @@ export function UnlessBetter(props: { children: ReactNode }) {
 function Banner(props: { betters: Betters }) {
   const { update, providers } = props.betters;
   const wanted = useUpdateWanted((store) => store.wanted);
+  const forced = useUpdateWanted((store) => store.forced);
   const atWork = useCellsAtWork();
+  const resumes = useCellsResumeAfterRestart();
   const updateProviders = useUpdateProviders();
   const app =
     update === null
@@ -107,7 +116,9 @@ function Banner(props: { betters: Betters }) {
           step: update.step,
           percent: update.state.downloadPercent,
           wanted,
+          forced,
           atWork,
+          resumes,
         });
   const view = bannerViewOf({ app, providers });
   if (view === null) return null;
@@ -166,11 +177,7 @@ function Banner(props: { betters: Betters }) {
           aria-label="What got better"
         >
           <WhatGotBetter state={update?.state ?? null} total={appTotal} providers={providers} />
-          <UpdateAct
-            view={view}
-            version={update?.state.downloadedVersion ?? null}
-            onStart={start}
-          />
+          <UpdateAct view={view} onStart={start} />
         </PopoverPopup>
       </Popover>
     </div>
@@ -235,7 +242,7 @@ function WhatGotBetter(props: {
 }
 
 /** The popover's actions, with what to know first when what happens next isn't plain. */
-function UpdateAct(props: { view: BannerView; version: string | null; onStart: () => void }) {
+function UpdateAct(props: { view: BannerView; onStart: () => void }) {
   const { view } = props;
   if (view.act === null && !view.restartNow && view.notes.length === 0) return null;
   return (
@@ -251,11 +258,7 @@ function UpdateAct(props: { view: BannerView; version: string | null; onStart: (
         </Button>
       )}
       {view.restartNow ? (
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => void takeUpdateStep("restart", props.version, installUpdate)}
-        >
+        <Button size="sm" variant="outline" onClick={forceUpdate}>
           Restart now
         </Button>
       ) : null}
@@ -264,14 +267,16 @@ function UpdateAct(props: { view: BannerView; version: string | null; onStart: (
 }
 
 /**
- * Carries a wanted update through: gets it ready, then restarts once no Cell is at work. Mounted
+ * Carries a wanted update through: gets it ready, then restarts once no Cell is at work, or at
+ * once when the person forced it. Mounted
  * only while the person wants it, wherever the column stands (`LeftColumn.tsx`).
  */
 export function UpdateDriver() {
   const update = useUpdateToTake();
   const atWork = useCellsAtWork();
   const taking = useUpdateWanted((store) => store.taking !== null);
-  const act = update === null || taking ? null : nextUpdateAct(update.step, atWork);
+  const forced = useUpdateWanted((store) => store.forced);
+  const act = update === null || taking ? null : nextUpdateAct(update.step, atWork, forced);
   const version =
     act === "restart"
       ? (update?.state.downloadedVersion ?? null)

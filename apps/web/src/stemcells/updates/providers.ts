@@ -89,7 +89,7 @@ export interface BannerView {
   readonly notes: ReadonlyArray<string>;
   /** Starts what waits: the providers at once, the app's update on its way. */
   readonly act: "update" | "retry" | null;
-  /** The app's update is ready and waits for the Cells; this skips the wait. */
+  /** The app's update waits for the Cells; this restarts as soon as it's ready. */
   readonly restartNow: boolean;
 }
 

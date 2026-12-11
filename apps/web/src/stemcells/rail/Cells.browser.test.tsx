@@ -304,6 +304,7 @@ vi.mock("../upstream/updates", async (importOriginal) => ({
   useDesktopUpdateState: () => desktop.update,
   useProviderOffers: () => desktop.providers,
   useUpdateProviders: () => spies.updateProviders,
+  useCellsResumeAfterRestart: () => true,
   downloadUpdate: spies.download,
   installUpdate: spies.install,
   openLink: spies.openLink,
@@ -842,16 +843,21 @@ describe("the column's word that Stemcells gets better", () => {
     );
     await userEvent.hover(screen.getByRole("button", { name: /gets better/ }));
     await userEvent.click(page.getByRole("button", { name: "Update" }));
-    // One Cell works and two hold their run on an ask: a restart would stop all three.
+    // One Cell works and two hold their run on an ask: a restart would stop all three, and only
+    // the flying one goes on by itself after it.
     await expect
-      .element(screen.getByRole("button", { name: /Restarts once your Cells finish/ }))
+      .element(screen.getByRole("button", { name: /Restarts once your Cells land/ }))
       .toBeVisible();
     await expect
-      .element(page.getByText("3 Cells are flying, and a restart would stop them."))
+      .element(
+        page.getByText(
+          "1 Cell is flying and 2 wait on your answer. Stemcells restarts once they land; Restart now stops them, and the flying Cell picks up where it left off.",
+        ),
+      )
       .toBeVisible();
     expect(spies.install).not.toHaveBeenCalled();
     await userEvent.click(page.getByRole("button", { name: "Restart now" }));
-    expect(spies.install).toHaveBeenCalledOnce();
+    await vi.waitFor(() => expect(spies.install).toHaveBeenCalledOnce());
   });
 
   it("says a provider's update the same way, in place of upstream's pill", async () => {
