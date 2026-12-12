@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's markup on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's markup on disk.
 /**
  * What the media viewer relies on in upstream: every thumbnail opens through
  * `openExpandedImagePreview`'s atom; a chat's timeline holds its media, and an item built from it

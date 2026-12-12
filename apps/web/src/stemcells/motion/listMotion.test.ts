@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the tokens' style sheet from disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the tokens' style sheet from disk.
 import * as NodeFS from "node:fs";
 
 import { describe, expect, it } from "vite-plus/test";

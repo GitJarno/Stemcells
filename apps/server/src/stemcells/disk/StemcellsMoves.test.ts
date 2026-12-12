@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - real folders in a temporary home and a stand-in drive.
+// oxlint-disable effecttsgo/node-builtin-import -- real folders in a temporary home and a stand-in drive.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
@@ -109,12 +109,10 @@ it.layer(NodeServices.layer)("moving a folder to another drive", (it) => {
     () =>
       Effect.gen(function* () {
         const lab = setup();
-        const status = yield* Effect.gen(function* () {
-          const { service, settled } = yield* lab.make;
-          yield* service.moveAway({ kind: "simulators", driveId: drive.id });
-          yield* settled;
-          return yield* service.status();
-        });
+        const { service, settled } = yield* lab.make;
+        yield* service.moveAway({ kind: "simulators", driveId: drive.id });
+        yield* settled;
+        const status = yield* service.status();
         expect(NodeFS.lstatSync(lab.devices).isSymbolicLink()).toBe(true);
         expect(NodeFS.readlinkSync(lab.devices)).toBe(lab.onDrive);
         expect(NodeFS.readdirSync(lab.devices).sort()).toEqual(["AAA", "BBB"]);
@@ -132,10 +130,8 @@ it.layer(NodeServices.layer)("moving a folder to another drive", (it) => {
   it.effect("won't start while a simulator runs, and touches nothing", () =>
     Effect.gen(function* () {
       const lab = setup({ booted: ["Lab phone"] });
-      const error = yield* Effect.gen(function* () {
-        const { service } = yield* lab.make;
-        return yield* Effect.flip(service.moveAway({ kind: "simulators", driveId: drive.id }));
-      });
+      const { service } = yield* lab.make;
+      const error = yield* Effect.flip(service.moveAway({ kind: "simulators", driveId: drive.id }));
       expect(error).toBeInstanceOf(MoveError);
       expect(error.reason).toContain("Lab phone");
       expect(NodeFS.lstatSync(lab.devices).isDirectory()).toBe(true);
@@ -148,10 +144,10 @@ it.layer(NodeServices.layer)("moving a folder to another drive", (it) => {
     () =>
       Effect.gen(function* () {
         const lab = setup({ owners: false });
-        const error = yield* Effect.gen(function* () {
-          const { service } = yield* lab.make;
-          return yield* Effect.flip(service.moveAway({ kind: "simulators", driveId: drive.id }));
-        });
+        const { service } = yield* lab.make;
+        const error = yield* Effect.flip(
+          service.moveAway({ kind: "simulators", driveId: drive.id }),
+        );
         expect(error.reason).toContain("Ignore ownership on this volume");
         expect(NodeFS.lstatSync(lab.devices).isDirectory()).toBe(true);
         expect(NodeFS.existsSync(lab.onDrive)).toBe(false);
@@ -177,12 +173,10 @@ it.layer(NodeServices.layer)("moving a folder to another drive", (it) => {
   it.effect("undoes a switch the simulators don't open from, before the original goes", () =>
     Effect.gen(function* () {
       const lab = setup({ answers: false });
-      const status = yield* Effect.gen(function* () {
-        const { service, settled } = yield* lab.make;
-        yield* service.moveAway({ kind: "simulators", driveId: drive.id });
-        yield* settled;
-        return yield* service.status();
-      });
+      const { service, settled } = yield* lab.make;
+      yield* service.moveAway({ kind: "simulators", driveId: drive.id });
+      yield* settled;
+      const status = yield* service.status();
       expect(NodeFS.lstatSync(lab.devices).isDirectory()).toBe(true);
       expect(NodeFS.readdirSync(lab.devices).sort()).toEqual(["AAA", "BBB"]);
       expect(NodeFS.existsSync(lab.onDrive)).toBe(false);
@@ -197,12 +191,10 @@ it.layer(NodeServices.layer)("moving a folder to another drive", (it) => {
     () =>
       Effect.gen(function* () {
         const lab = setup({ restartFails: true });
-        const status = yield* Effect.gen(function* () {
-          const { service, settled } = yield* lab.make;
-          yield* service.moveAway({ kind: "simulators", driveId: drive.id });
-          yield* settled;
-          return yield* service.status();
-        });
+        const { service, settled } = yield* lab.make;
+        yield* service.moveAway({ kind: "simulators", driveId: drive.id });
+        yield* settled;
+        const status = yield* service.status();
         expect(NodeFS.lstatSync(lab.devices).isDirectory()).toBe(true);
         expect(NodeFS.readdirSync(lab.devices).sort()).toEqual(["AAA", "BBB"]);
         expect(NodeFS.existsSync(`${lab.devices}.stemcells-old`)).toBe(false);
@@ -214,14 +206,12 @@ it.layer(NodeServices.layer)("moving a folder to another drive", (it) => {
   it.effect("moves back: the folder is here again, the drive's copy and the record are gone", () =>
     Effect.gen(function* () {
       const lab = setup();
-      const status = yield* Effect.gen(function* () {
-        const { service, settled } = yield* lab.make;
-        yield* service.moveAway({ kind: "simulators", driveId: drive.id });
-        yield* settled;
-        yield* service.moveBack("simulators");
-        yield* settled;
-        return yield* service.status();
-      });
+      const { service, settled } = yield* lab.make;
+      yield* service.moveAway({ kind: "simulators", driveId: drive.id });
+      yield* settled;
+      yield* service.moveBack("simulators");
+      yield* settled;
+      const status = yield* service.status();
       expect(NodeFS.lstatSync(lab.devices).isDirectory()).toBe(true);
       expect(NodeFS.readdirSync(lab.devices).sort()).toEqual(["AAA", "BBB"]);
       expect(NodeFS.existsSync(lab.onDrive)).toBe(false);
@@ -233,44 +223,42 @@ it.layer(NodeServices.layer)("moving a folder to another drive", (it) => {
   it.effect("starts fresh only when the drive is gone", () =>
     Effect.gen(function* () {
       const lab = setup();
-      yield* Effect.gen(function* () {
+      {
         const { service, settled } = yield* lab.make;
         yield* service.moveAway({ kind: "simulators", driveId: drive.id });
         yield* settled;
         const refused = yield* Effect.flip(service.startFresh("simulators"));
         expect(refused.reason).toContain("move it back");
-      });
+      }
       // The same home and record, with the drive unplugged.
-      const status = yield* Effect.gen(function* () {
-        const { service } = yield* makeMoves({
-          tools: {
-            copy: () => Effect.void,
-            tally: () => Effect.succeed({ files: 0, kilobytes: 0 }),
-            freeBytes: () => Effect.succeed(0),
-            remove: () => Effect.void,
-            bootedSimulators: Effect.succeed([]),
-            simulatorIds: () => Effect.succeed([]),
-            restartSimulators: Effect.void,
-            xcodeRunning: Effect.succeed(false),
-          },
-          home: lab.home,
-          file: lab.file,
-          drives: {
-            list: () => Effect.succeed([]),
-            look: () => Effect.succeed(null),
-            setLookInside: () => Effect.succeed(null),
-            place: () => Effect.succeed(null),
-            machine: () => Effect.succeed("MACHINE"),
-          },
-        });
-        const before = yield* service.status();
-        expect(before.places.find((place) => place.kind === "simulators")).toMatchObject({
-          where: "away",
-          drive: { connected: false },
-        });
-        yield* service.startFresh("simulators");
-        return yield* service.status();
+      const { service } = yield* makeMoves({
+        tools: {
+          copy: () => Effect.void,
+          tally: () => Effect.succeed({ files: 0, kilobytes: 0 }),
+          freeBytes: () => Effect.succeed(0),
+          remove: () => Effect.void,
+          bootedSimulators: Effect.succeed([]),
+          simulatorIds: () => Effect.succeed([]),
+          restartSimulators: Effect.void,
+          xcodeRunning: Effect.succeed(false),
+        },
+        home: lab.home,
+        file: lab.file,
+        drives: {
+          list: () => Effect.succeed([]),
+          look: () => Effect.succeed(null),
+          setLookInside: () => Effect.succeed(null),
+          place: () => Effect.succeed(null),
+          machine: () => Effect.succeed("MACHINE"),
+        },
       });
+      const before = yield* service.status();
+      expect(before.places.find((place) => place.kind === "simulators")).toMatchObject({
+        where: "away",
+        drive: { connected: false },
+      });
+      yield* service.startFresh("simulators");
+      const status = yield* service.status();
       expect(NodeFS.lstatSync(lab.devices).isDirectory()).toBe(true);
       expect(NodeFS.readdirSync(lab.devices)).toEqual([]);
       expect(status.places.find((place) => place.kind === "simulators")?.where).toBe("here");

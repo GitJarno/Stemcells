@@ -61,7 +61,7 @@ import { useDeparture } from "./useDeparture";
 
 function Figure(props: { readonly thread: EnvironmentThreadShell; readonly points: number }) {
   const { thread } = props;
-  const aski = useIsAskiChat(thread.id);
+  const aski = useIsAskiChat(thread.id, thread.environmentId);
   const now = useMinute();
   const ink = useResolveClassNames("text-foreground").color;
   const card = useResolveClassNames("bg-grouped-card").backgroundColor;
@@ -135,7 +135,7 @@ export function CellBesideRow(props: {
   readonly sidebar?: boolean;
   readonly children: ReactNode;
 }) {
-  const aski = useIsAskiChat(props.thread.id);
+  const aski = useIsAskiChat(props.thread.id, props.thread.environmentId);
   const awake = oneLineRows(use(HomeStageContext), use(HomeSearching));
   const marked = useDefaultRowLayout();
   if (awake) return <AwakeRow thread={props.thread}>{props.children}</AwakeRow>;

@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - the ledger's hours are this machine's local time, and
+// oxlint-disable effecttsgo/global-date -- the ledger's hours are this machine's local time, and
 // the import script runs this with plain Node, without Effect.
 import type { UsageProviderKind, UsageRecord } from "../upstream/usageRecords.ts";
 

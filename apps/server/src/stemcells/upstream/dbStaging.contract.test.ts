@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Contract test over real temp directory.
+// oxlint-disable effecttsgo/node-builtin-import -- Contract test over real temp directory.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

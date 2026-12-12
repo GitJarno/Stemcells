@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's files and builds the app.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's files and builds the app.
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
 import * as NodeOS from "node:os";

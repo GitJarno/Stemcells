@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the tree as check:changed picks its tests.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the tree as check:changed picks its tests.
 /**
  * Our tests a change selects beyond the ones beside its files, for `vp run check:changed`
  * (`scripts/check-changed.ts`, one seam). Each of these reads files it doesn't sit beside, so

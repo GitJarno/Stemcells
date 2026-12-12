@@ -1,6 +1,6 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Loads a native addon from beside the main bundle, before any runtime.
-// @effect-diagnostics globalTimers:off -- Clock ticks to a page that just loaded, outside any Effect fiber.
-// @effect-diagnostics globalDate:off -- Stamps the line that says whether phases are live, outside any Effect fiber.
+// oxlint-disable effecttsgo/node-builtin-import -- Loads a native addon from beside the main bundle, before any runtime.
+// oxlint-disable effecttsgo/global-timers -- Clock ticks to a page that just loaded, outside any Effect fiber.
+// oxlint-disable effecttsgo/global-date -- Stamps the line that says whether phases are live, outside any Effect fiber.
 /**
  * Stemcells: macOS's trackpad scroll phases, which DOM wheel events lack, sent to the page of
  * the window they happen in for the tab swipe. Without the addon (`stemcells/native/`, not built

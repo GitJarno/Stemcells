@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the files are written and aged on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- the files are written and aged on disk.
 /**
  * What carrying a file into another chat relies on in upstream's attachment store: a carried
  * file is its own pending attachment (`pendingFile`) that a sent message can claim and the

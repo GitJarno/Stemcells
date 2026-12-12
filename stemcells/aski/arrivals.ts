@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-timers -- The client schedules visual arrivals outside the server runtime.
 // When each planned row arrives in Awake: Cells come a stagger apart, at most four forming at
 // once, and a row is the list's own from the moment it lands. Pure numbers and timers.
 

@@ -6,7 +6,7 @@
  */
 // The same builds swap upstream's words for a subagent and a few lines (`wordTable.ts`), and say
 // Cell for thread in every message a person reads (`cellWords.ts`).
-// @effect-diagnostics nodeBuiltinImport:off - a build step: it reads upstream's sources on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- a build step: it reads upstream's sources on disk.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Plain async over child processes: macOS' avconvert and, when installed, ffmpeg.
+// oxlint-disable effecttsgo/node-builtin-import -- Plain async over child processes: macOS' avconvert and, when installed, ffmpeg.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";

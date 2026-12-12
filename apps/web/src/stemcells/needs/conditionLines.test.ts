@@ -24,7 +24,7 @@ const limit = (over: Partial<Condition> = {}): Condition => ({
 });
 const said = (over: Partial<Condition> = {}) => {
   const line = conditionLineOf(limit(over), NOW, "en-GB", "UTC");
-  return `${line.what} · ${line.when} · ${line.then}`;
+  return `${line.what} · ${line.when} · ${line.next}`;
 };
 
 describe("a condition in words", () => {

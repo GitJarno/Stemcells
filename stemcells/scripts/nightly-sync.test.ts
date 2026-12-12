@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - runs the nightly against a scratch origin and home.
+// oxlint-disable effecttsgo/node-builtin-import -- runs the nightly against a scratch origin and home.
 /**
  * A night that stops on a conflict may start a Cell, which spends the person's model plan
  * (install-nightly-sync --cell). The real scripts run in a scratch home against a scratch origin;

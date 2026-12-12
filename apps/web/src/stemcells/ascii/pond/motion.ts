@@ -447,7 +447,8 @@ function depthAt(P: Pond, e: PondEvents, t: number): number {
 /** Its blinks: now and then, a beat long. */
 function blinkingAt(seed: number, t: number): boolean {
   const slot = Math.floor(t / 3.9);
-  return t - slot * 3.9 - hash(seed, slot, 41) * 3 < 0.13;
+  const age = t - slot * 3.9 - hash(seed, slot, 41) * 3;
+  return age >= 0 && age < 0.13;
 }
 
 /** Eyes either side of a head, a little back from its tip. */

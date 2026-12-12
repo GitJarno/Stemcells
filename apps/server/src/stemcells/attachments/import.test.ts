@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - real files and a real local web server.
+// oxlint-disable effecttsgo/node-builtin-import -- real files and a real local web server.
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";

@@ -11,8 +11,8 @@ const CELL_WORDS: Partial<Record<Upstream.ThreadActionMenuId, string>> = {
   "copy-thread-id": COPY_CELL.menuId,
 };
 
-export const buildThreadActionMenuItems: typeof Upstream.buildThreadActionMenuItems = (state) =>
-  Upstream.buildThreadActionMenuItems({ ...state, canPopout: false }).map((item) =>
+function withCellWords(items: ReturnType<typeof Upstream.buildThreadActionMenuItems>) {
+  return items.map((item) =>
     item.id === "copy" && item.children
       ? {
           ...item,
@@ -23,3 +23,14 @@ export const buildThreadActionMenuItems: typeof Upstream.buildThreadActionMenuIt
         }
       : item,
   );
+}
+
+export const buildThreadActionMenuItems: typeof Upstream.buildThreadActionMenuItems = (
+  state,
+  resolve,
+) => withCellWords(Upstream.buildThreadActionMenuItems({ ...state, canPopout: false }, resolve));
+
+export const buildSidebarThreadMenuItems: typeof Upstream.buildSidebarThreadMenuItems = (
+  state,
+  resolve,
+) => withCellWords(Upstream.buildSidebarThreadMenuItems({ ...state, canPopout: false }, resolve));

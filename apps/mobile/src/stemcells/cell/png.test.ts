@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - decodes the PNG with Node's zlib, as a native decoder would.
 import * as NodeZlib from "node:zlib";
 
 import { describe, expect, it } from "vite-plus/test";

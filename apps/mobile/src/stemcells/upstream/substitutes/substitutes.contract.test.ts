@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's files and loads the build configs.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";
@@ -274,7 +273,7 @@ const CASES: Readonly<Record<string, Case>> = {
       ],
       "apps/mobile/src/features/threads/ThreadComposer.tsx": [
         "../../components/ComposerToolbar",
-        ["ComposerActionButton", "ComposerInlineControl", "ComposerToolbarRow"],
+        ["ComposerActionButton", "ComposerInlineControl"],
       ],
       "apps/mobile/src/components/ComposerModelControl.tsx": [
         "./ComposerToolbar",
@@ -817,7 +816,7 @@ const PACKAGE_CASES: Readonly<
   // Upstream hides the launch screen once its preferences and cached Cells are read.
   "expo-splash-screen": {
     importer: "apps/mobile/src/App.tsx",
-    calls: ["preventAutoHideAsync", "hide"],
+    calls: ["hide"],
   },
   "expo-image-picker": {
     importer: "apps/mobile/src/lib/composerImages.ts",
@@ -920,6 +919,12 @@ describe("the phone's substitutes for upstream modules", () => {
       expect(NodeFS.existsSync(importer), importer).toBe(true);
       expect(NodeFS.existsSync(substitute), substitute).toBe(true);
     }
+  });
+
+  it("keeps the splash up before loading the app", () => {
+    const startup = NodeFS.readFileSync(fromRepo("apps/mobile/src/startup.ts"), "utf8");
+    expect(startup).toContain('import * as SplashScreen from "expo-splash-screen"');
+    expect(startup).toContain("SplashScreen.preventAutoHideAsync()");
   });
 
   it("upstream still imports each substituted package and calls what we replace", () => {

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a fake CLI on PATH.
+// oxlint-disable effecttsgo/node-builtin-import -- a fake CLI on PATH.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - A link's tokens are minted, hashed and compared in plain code the routes and tests share; Effect's Crypto has no constant-time compare.
+// oxlint-disable effecttsgo/node-builtin-import -- A link's tokens are minted, hashed and compared in plain code the routes and tests share; Effect's Crypto has no constant-time compare.
 // Linked environments: what two Stemcells servers say to each other, and the credentials they say
 // it with. A link is a pair of tokens, one minted by each side for the other; the side that minted
 // one keeps only its hash.

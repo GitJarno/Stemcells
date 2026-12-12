@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a build plugin: it maps files on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- a build plugin: it maps files on disk.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";

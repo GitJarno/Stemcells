@@ -16,6 +16,7 @@ import controlsMeasurement from "../../components/chat/restingComposerControlsMe
 import composerSend from "../../components/chat/useComposerSend.ts?raw";
 import composerDraftStore from "../../composerDraftStore.ts?raw";
 import moveDraftToProject from "../../lib/moveDraftToProject.ts?raw";
+import { draftHeroBox } from "./words";
 
 /** The source of the function or const named `name`. */
 function body(source: string, name: string): string {
@@ -116,10 +117,36 @@ describe("the words' contracts with upstream's drafts", () => {
     expect(composerControlsBar).toContain("data-resting-block={def.id}");
   });
 
-  it("plays a spawn over the draft's headline, a child of the composer's stack", () => {
-    // draftHeroBox: the stack's child that holds the project trigger.
+  it("finds the composer stack in the same overlay as the draft's scene", () => {
     expect(chatView).toMatch(
-      /data-chat-composer-stack="true"[^>]*>\s*\{isDraftHeroState \? \(\s*<div className="absolute inset-x-0 bottom-full">[\s\S]{0,600}?<DraftHeroHeadline/,
+      /data-chat-composer-overlay="true"[^>]*>\s*<div\b[^>]*>\s*<div\s+data-chat-composer-stack="true"/,
     );
+  });
+
+  it("plays a spawn over the scene's headline or the one left in the stack", () => {
+    const staged = { top: 180, width: 900, height: 24 };
+    const fallback = { top: 600, width: 720, height: 40 };
+    const overlay = {
+      querySelector: (selector: string) =>
+        selector === "[data-stemcells-stage-headline]"
+          ? { getBoundingClientRect: () => staged }
+          : null,
+    };
+    const stack = {
+      querySelector: (selector: string) =>
+        selector === ":scope > .bottom-full" ? { getBoundingClientRect: () => fallback } : null,
+    };
+    const editor = {
+      closest: (selector: string) => {
+        if (selector === '[data-chat-composer-overlay="true"]') return overlay;
+        if (selector === '[data-chat-composer-stack="true"]') return stack;
+        return null;
+      },
+    } as unknown as HTMLElement;
+    expect(draftHeroBox(editor)).toBe(staged);
+    overlay.querySelector = () => null;
+    expect(draftHeroBox(editor)).toBe(fallback);
+    fallback.height = 0;
+    expect(draftHeroBox(editor)).toBeNull();
   });
 });

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the server's route on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the server's route on disk.
 /**
  * What carrying pictures and files between chats (`stemcells/payloads/`,
  * through `payloads.ts`) relies on in upstream. A failure here after a sync
@@ -110,12 +110,16 @@ describe("a carry's contracts with upstream's drop", () => {
     );
   });
 
-  it("a sidebar row takes a drop on the element that names its chat by its key", () => {
+  it("both sortable sidebar rows take drops on the element that names their chat", () => {
     // Otherwise a chip let go over its own chat's row would go back into that chat.
     expect(sidebarThreadRow).toContain("const threadKey = scopedThreadKey(threadRef);");
-    expect(sidebarThreadRow).toMatch(
-      /<li\s+data-thread-item=\{threadKey\}\s+\{\.\.\.sortableRootProps\}\s+\{\.\.\.\(fileDropHandlers \?\? \{\}\)\}/,
-    );
+    expect(sidebarThreadRow).toContain("onFileDropThreads(threadRef, files);");
+    const rows = sidebarThreadRow.match(/<li\b[^>]*\{\.\.\.sortableRootProps\}[^>]*>/g) ?? [];
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toContain("data-thread-item={threadKey}");
+      expect(row).toContain("{...(fileDropHandlers ?? {})}");
+    }
   });
 
   it("media actions draw their child as the element itself, so a carry's handlers reach it", () => {

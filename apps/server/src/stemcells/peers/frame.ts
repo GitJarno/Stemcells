@@ -27,7 +27,6 @@ const TITLE_CAP = 80;
 // fillers, variation selectors, interlinear annotation marks, the byte-order mark, and
 // the tag characters that can spell out words no screen shows.
 const HIDDEN =
-  // oxlint-disable-next-line no-misleading-character-class -- matching these characters is the point.
   /[\u0000-\u0008\u000B-\u001F\u007F-\u009F\u00AD\u061C\u115F\u1160\u17B4\u17B5\u180B-\u180F\u200B-\u200F\u202A-\u202E\u2060-\u2064\u2066-\u2069\u3164\uFE00-\uFE0F\uFEFF\uFFA0\uFFF9-\uFFFB\u{E0000}-\u{E007F}\u{E0100}-\u{E01EF}]/gu;
 
 /**

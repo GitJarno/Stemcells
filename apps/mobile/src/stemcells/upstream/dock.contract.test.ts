@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's composer sources.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";

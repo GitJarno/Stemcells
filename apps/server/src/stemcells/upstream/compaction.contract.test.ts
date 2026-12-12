@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the seam's source and the web's default.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the seam's source and the web's default.
 /**
  * Upstream behaviour the auto-compact window relies on: how a Claude instance's
  * `autoCompactWindow` reaches the CLI at launch, and where the adapter says a chat compacts.

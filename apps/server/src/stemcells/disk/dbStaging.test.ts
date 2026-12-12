@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Plain Node test verifying real SQLite VACUUM temp file placement.
+// oxlint-disable effecttsgo/node-builtin-import -- Plain Node test verifying real SQLite VACUUM temp file placement.
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

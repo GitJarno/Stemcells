@@ -33,15 +33,15 @@
     const strip = document.querySelector("[data-stemcells-pages] [data-stemcells-strip]");
     const pages = document.querySelector("[data-stemcells-pages]");
     const tabs = document.querySelector("[data-stemcells-tab-strip]");
-    pages && writes.observe(pages, { attributes: true, attributeFilter: ["data-moving"] });
-    strip &&
+    if (pages) writes.observe(pages, { attributes: true, attributeFilter: ["data-moving"] });
+    if (strip)
       writes.observe(strip, {
         attributes: true,
         subtree: true,
         childList: true,
         attributeFilter: ["data-on-stage"],
       });
-    tabs &&
+    if (tabs)
       writes.observe(tabs, { attributes: true, subtree: true, attributeFilter: ["aria-selected"] });
   };
   observe();
@@ -64,7 +64,7 @@
   const watch = (type, key, pick, extra = {}) => {
     try {
       const o = new PerformanceObserver((list) => {
-        for (const e of list.getEntries()) t.on && t[key].push(pick(e));
+        for (const e of list.getEntries()) if (t.on) t[key].push(pick(e));
       });
       o.observe({ type, buffered: false, ...extra });
       observers.push(o);

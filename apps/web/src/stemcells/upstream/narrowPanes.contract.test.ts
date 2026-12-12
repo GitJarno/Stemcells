@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the stylesheet on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the stylesheet on disk.
 /**
  * What a chat in a narrow pane relies on in upstream. A failure after a sync names the contract
  * that moved: a chat may lose its end as its pane narrows, the Scroll-to-end pill may sit on the

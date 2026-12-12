@@ -1,3 +1,4 @@
+import { astraEffort } from "../stemcells/defaults/astra.ts";
 import { resolveProviderProbeTimeoutMs } from "@t3tools/provider-core/server/snapshotProbe";
 import { pipe } from "effect/Function";
 import * as DateTime from "effect/DateTime";
@@ -250,16 +251,22 @@ function codexAccountEmail(account: CodexSchema.V2GetAccountResponse["account"])
   return account.email;
 }
 
-export function codexDefaultReasoningEffortOverride(model: string): "medium" | undefined {
-  return codexModelFamily(model) === "gpt-6-astra" ? "medium" : undefined;
+export function codexDefaultReasoningEffortOverride(
+  model: string,
+  choices?: CodexSchema.V2ModelListResponse__Model["supportedReasoningEfforts"],
+): "medium" | "high" | undefined {
+  const family = codexModelFamily(model);
+  return family === "gpt-6-astra" ? "medium" : astraEffort(family, choices);
 }
 
 export function mapCodexModelCapabilities(
   model: CodexSchema.V2ModelListResponse__Model,
 ): ModelCapabilities {
+  const defaultEffort =
+    codexDefaultReasoningEffortOverride(model.model, model.supportedReasoningEfforts) ??
+    model.defaultReasoningEffort;
   const reasoningOptions = model.supportedReasoningEfforts.map(({ reasoningEffort }) =>
-    reasoningEffort ===
-    (codexDefaultReasoningEffortOverride(model.model) ?? model.defaultReasoningEffort)
+    reasoningEffort === defaultEffort
       ? {
           id: reasoningEffort,
           label: reasoningEffortLabel(reasoningEffort),

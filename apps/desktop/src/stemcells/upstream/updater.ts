@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Reads the commit the build stamped into the app's package.json, once, as the app starts.
+// oxlint-disable effecttsgo/node-builtin-import -- Reads the commit the build stamped into the app's package.json, once, as the app starts.
 /**
  * Where Stemcells' updater sits in upstream's desktop app: in
  * electron-updater's place beneath `DesktopUpdates`, which hears of an

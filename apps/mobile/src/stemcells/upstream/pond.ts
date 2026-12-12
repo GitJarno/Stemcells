@@ -9,6 +9,7 @@ import { Atom } from "effect/reactivity";
 import { environmentThreadShells, olderSettledThreads } from "../../state/threads";
 
 export { useNewTaskFlow } from "../../features/threads/new-task-flow-provider";
+export { useAppActive, useReduceMotionEnabled } from "../../lib/appState";
 
 const chatsAtom = Atom.family((environmentId: EnvironmentId) =>
   Atom.family((projectId: ProjectId) =>

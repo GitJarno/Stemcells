@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's stylesheet on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's stylesheet on disk.
 /**
  * What the pane's one wave relies on in upstream's live rows (`glow/liveRows.ts`): each box it
  * lights goes to `observeVisibleAnimation` (our substitute joins it to the wave), lit as an

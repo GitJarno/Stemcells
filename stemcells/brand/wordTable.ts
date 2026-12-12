@@ -96,7 +96,7 @@ export const WORD_TABLE: ReadonlyArray<Swap> = [
     within('["agents", gt`Agents`,', "Agents", SUBCELL.many),
   ),
   ...inFile(
-    `${PHONE}/threads/SubagentStopButton.tsx`,
+    `${PHONE}/threads/useSubagentStop.ts`,
     within("props.childShell?.title?.trim() || gt`Subagent`", "Subagent", SUBCELL.one),
     within("gt`Could not stop agent`", "agent", SUBCELL.one),
     within("gt`Stopping agent ${{", "agent", SUBCELL.one),

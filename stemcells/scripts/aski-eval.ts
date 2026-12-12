@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-console, effecttsgo/global-date, effecttsgo/node-builtin-import -- The standalone evaluator reads local fixtures and prints its timed results.
 // Scores Aski's compiler on a corpus with a real model answering. It spends the person's
 // plan: run it by hand, never in a gate.
 //   node stemcells/scripts/aski-eval.ts --model haiku [--strong sonnet] [--effort low]

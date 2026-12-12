@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
 
-import { allAskiChatIds, askiChatsOf, noteServerAski, resetServerAski } from "./chat";
+import {
+  allAskiChatIds,
+  askiChatsOf,
+  askiByMachine,
+  ensureTarget,
+  noteServerAski,
+  resetServerAski,
+} from "./chat";
 
 const chat = (id: string, patch: Record<string, unknown> = {}) =>
   ({
@@ -70,6 +77,55 @@ describe("Aski's own chat", () => {
     });
     const scratch = new Set(["mac:scratch"]);
     expect([...askiChatsOf([cell, switchedAski], scratch)]).toEqual(["switched"]);
+  });
+
+  it("uses legacy recovery only on machines that have not reported an Aski id", () => {
+    const pinned = chat("ordinary", {
+      projectId: "scratch",
+      providerInstanceId: "codex",
+      pinnedAt: "2026-10-04T00:00:00.000Z",
+    });
+    const legacy = chat("legacy", { environmentId: "mini" });
+    const scratch = new Set(["mac:scratch"]);
+    const shells = [pinned, legacy];
+    expect(askiChatsOf(shells, scratch)).toEqual(new Set(["ordinary", "legacy"]));
+    expect(askiChatsOf([...shells, chat("original")], scratch)).toEqual(
+      new Set(["original", "legacy"]),
+    );
+
+    noteServerAski("mac", null);
+    expect(allAskiChatIds(shells, scratch)).toEqual(new Set(["legacy"]));
+    noteServerAski("mac", "arriving", ["retired"]);
+    const delayed = [...shells, chat("retired")];
+    expect(askiChatsOf(delayed, scratch)).toEqual(new Set(["legacy"]));
+    expect(allAskiChatIds(delayed, scratch)).toEqual(new Set(["legacy", "arriving", "retired"]));
+    noteServerAski("mac", "arriving");
+    expect(allAskiChatIds(delayed, scratch)).toEqual(new Set(["legacy", "arriving", "retired"]));
+  });
+
+  it("does not route a Cell to a different machine's Aski when thread ids coincide", () => {
+    const cell = chat("shared", { environmentId: "one", providerInstanceId: "codex" });
+    const aski = chat("shared", { environmentId: "two", providerInstanceId: "codex" });
+    const shells = [cell, aski];
+    noteServerAski("one", null);
+    noteServerAski("two", "shared");
+    expect(askiByMachine(shells).get("one")).toBeUndefined();
+    expect(askiByMachine(shells).get("two")).toBe(aski);
+  });
+
+  it("waits for the Cell's own machine to reconnect even when another is ready", () => {
+    const mac = {
+      environmentId: "mac",
+      isEnabled: true,
+      isRelayManaged: false,
+      connectionState: "connected",
+    };
+    const mini = { ...mac, environmentId: "mini" };
+    const reconnecting = { ...mac, connectionState: "reconnecting" };
+    expect(ensureTarget(null, [reconnecting, mini])).toBe("mini");
+    expect(ensureTarget("mac", [mini, reconnecting])).toBeNull();
+    expect(ensureTarget("mac", [mini, mac])).toBe("mac");
+    expect(ensureTarget("mac", [{ ...mac, isRelayManaged: true }])).toBeNull();
   });
 
   it("ignores a settled unpinned server-reported Aski thread for active selection while keeping it excluded from Cell lists", () => {

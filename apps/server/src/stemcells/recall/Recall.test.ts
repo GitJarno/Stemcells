@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - Cells are placed on the reader's own calendar, as questions name it.
+// oxlint-disable effecttsgo/global-date -- Cells are placed on the reader's own calendar, as questions name it.
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { assert, it } from "@effect/vitest";
 import * as DateTime from "effect/DateTime";

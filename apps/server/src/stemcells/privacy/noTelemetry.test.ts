@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the repository's tracked source on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the repository's tracked source on disk.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
@@ -19,6 +19,13 @@ const repoRoot = NodePath.resolve(
   NodePath.dirname(NodeURL.fileURLToPath(import.meta.url)),
   "../../../../..",
 );
+const SHARED = [
+  "stemcells",
+  ":!stemcells/evals",
+  ":!stemcells/lab",
+  ":!stemcells/scripts",
+  ":!stemcells/site",
+];
 const BUILT_FROM = [
   "apps/server",
   "apps/web",
@@ -26,6 +33,7 @@ const BUILT_FROM = [
   "apps/mobile",
   "packages",
   "scripts",
+  ...SHARED,
 ];
 
 function trackedFiles(): string[] {
@@ -53,6 +61,7 @@ describe("no Stemcells build reports on the person", () => {
 
   it("names no T3 analytics endpoint and carries no PostHog key", () => {
     expect(code.length).toBeGreaterThan(1000);
+    expect(code).toContain("stemcells/privacy/switches.ts");
     expect(filesMatching(code, /ingest\.t3\.codes/)).toEqual([]);
     expect(filesMatching(code, /\bphc_[A-Za-z0-9]{20,}/)).toEqual([]);
   });
@@ -106,6 +115,7 @@ describe("nothing leaves the machine that stemcells/outbound.txt doesn't name", 
     "apps/mobile/src",
     "packages",
     "apps/mobile/app.config.ts",
+    ...SHARED,
   ];
   const NOT_SHIPPED =
     /(?:\.(?:test|spec|testkit)\.[cm]?[jt]sx?$|\/(?:test|tests|__tests__|testing|fixtures?|testUtils)\/|\/scripts\/)/;
@@ -205,8 +215,10 @@ describe("nothing leaves the machine that stemcells/outbound.txt doesn't name", 
   it("reads no variable that switches reporting on, but a closed or a listed one", () => {
     const REPORTING =
       /RELAY_URL|CLERK|OTLP|OTEL|POSTHOG|TELEMETRY|ANALYTICS|SENTRY|DSN|AXIOM|CRASH|UPDATES_ENABLED/;
+    const variables = grep("(T3CODE|OTEL|VITE|EXPO_PUBLIC)_[A-Z0-9_]+", []);
+    expect(variables).toContainEqual(["stemcells/privacy/switches.ts", "T3CODE_TELEMETRY_ENABLED"]);
     const named = new Set([
-      ...grep("(T3CODE|OTEL|VITE|EXPO_PUBLIC)_[A-Z0-9_]+", []).map(([, match]) => match),
+      ...variables.map(([, match]) => match),
       ...grep(
         '(process\\.env\\.|import\\.meta\\.env\\.|Config\\.[A-Za-z]+\\(")[A-Z][A-Z0-9_]+',
         [],

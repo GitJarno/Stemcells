@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 
 import { draftWith, sendDraft, unsendDraft } from "../upstream/pond.testkit";
 import { render } from "../upstream/testRender";
+import { draftHeroBox } from "../upstream/words";
 import { AsciiScene } from "./AsciiScene";
 import { stageLayout } from "./stage";
 
@@ -61,6 +62,9 @@ describe("a new chat's stage", () => {
     const pond = boxOf(overlay.querySelector("[data-stemcells-pond]")!, overlay);
     expect(pond).toEqual({ top: 0, bottom: scene, width: 900 });
     expect(boxOf(headline.element(), overlay).top).toBe(shore);
+    expect(draftHeroBox(overlay.querySelector("textarea")!)?.top).toBe(
+      headline.element().getBoundingClientRect().top,
+    );
     expect(boxOf(screen.getByRole("textbox").element(), overlay).bottom).toBe(800);
     // The headline comes before the composer, for focus and for a reader, as upstream's does.
     expect(overlay.firstElementChild?.hasAttribute("data-stemcells-stage")).toBe(true);

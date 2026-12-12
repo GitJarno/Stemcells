@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - replays a past sync in a scratch git repository.
+// oxlint-disable effecttsgo/node-builtin-import -- replays a past sync in a scratch git repository.
 // A sync writes generated files again instead of merging them (sync-upstream, GENERATED). This
 // replays the sync of 2026-11-08 in a scratch repository that borrows this one's objects and runs
 // the real step on it. The route tree's generator is the real one; `pnpm`, which the others go

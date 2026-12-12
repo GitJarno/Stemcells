@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - writes lab homes on disk and runs the lab's processes.
+// oxlint-disable effecttsgo/node-builtin-import -- writes lab homes on disk and runs the lab's processes.
 /**
  * A desktop lab runs fake provider CLIs only (fakes-only.cjs). A lab once
  * started a real `claude` on the person's plan: its settings named the
@@ -401,7 +401,7 @@ describe("a provider CLI in a lab's processes", () => {
     );
     expect(
       statuses(
-        `${NodePath.join(npm, "bin")}`,
+        NodePath.join(npm, "bin"),
         [
           [version, ["--version"]],
           [program(NodePath.join(person, ".local/share/claude/versions/2.1.305"), false), []],

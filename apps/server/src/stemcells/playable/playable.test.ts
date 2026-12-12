@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off - real files in a temporary folder, some dated in the past.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- real files in a temporary folder, some dated in the past.
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

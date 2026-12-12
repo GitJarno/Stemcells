@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- The boundary check reads the source tree from disk.
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 

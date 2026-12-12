@@ -2,7 +2,7 @@
  * Cell for thread, by rule, in every message a person reads (an i18n literal's text), and each
  * language's catalog keyed by the rewritten text too (`stemcells/docs/fork.md`, The name transform).
  */
-// @effect-diagnostics nodeBuiltinImport:off - a build step: it reads catalogs and sources on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- a build step: it reads catalogs and sources on disk.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";

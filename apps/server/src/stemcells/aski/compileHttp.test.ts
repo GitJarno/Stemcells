@@ -1,5 +1,5 @@
-// @effect-diagnostics anyUnknownInErrorContext:off unsafeEffectTypeAssertion:off - a fake model's answers: values, failures and waits alike.
-// @effect-diagnostics nodeBuiltinImport:off - makes the state folder the learned names live in.
+// oxlint-disable effecttsgo/any-unknown-in-error-context, effecttsgo/unsafe-effect-type-assertion -- a fake model's answers: values, failures and waits alike.
+// oxlint-disable effecttsgo/node-builtin-import -- makes the state folder the learned names live in.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

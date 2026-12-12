@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/node-builtin-import -- The fixture creates a source tree on disk.
 import * as NodePath from "node:path";
 import { describe, expect, it } from "vite-plus/test";
 

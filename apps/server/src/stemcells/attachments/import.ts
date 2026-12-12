@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Plain async over node:fs and undici: bytes stream from a file or the network straight into the attachment store, never through a page.
+// oxlint-disable effecttsgo/node-builtin-import -- Plain async over node:fs and undici: bytes stream from a file or the network straight into the attachment store, never through a page.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's sources on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's sources on disk.
 /**
  * Holds the word table (`wordTable.ts`) to upstream's sources: every entry's file still says its
  * words exactly as often as the entry does, so no swap is dropped quietly, and the builds refuse

@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the phone's stylesheet and its font files.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";

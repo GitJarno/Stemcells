@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - windows are told on the reader's own calendar, as `when.ts` reads them.
+// oxlint-disable effecttsgo/global-date -- windows are told on the reader's own calendar, as `when.ts` reads them.
 import { describe, expect, it } from "vite-plus/test";
 
 import { readWhen } from "./when.ts";

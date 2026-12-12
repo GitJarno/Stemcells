@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the generated theme from disk.
 import * as NodeFS from "node:fs";
 
 import { describe, expect, it } from "vite-plus/test";

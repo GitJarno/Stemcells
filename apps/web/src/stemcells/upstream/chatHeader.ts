@@ -17,6 +17,7 @@ import {
   type EnvironmentId,
   type EnvironmentMachineKind,
 } from "@t3tools/contracts";
+import { useParams } from "@tanstack/react-router";
 import { Atom } from "effect/reactivity";
 import { useState, type MouseEvent as ReactMouseEvent } from "react";
 
@@ -26,20 +27,25 @@ import {
   shouldShowEnvironmentIndicator,
 } from "../../components/BranchToolbar.logic";
 import { resolveRenameCommit } from "../../components/chat/ChatHeader";
+import { useOwnsChatWindowInput } from "../../components/chat/chatWindowInput";
 import { canShareWithGuestAtom } from "../../components/chat/guestShareAvailability";
 import { openThreadFind } from "../../components/chat/threadFindStore";
 import type { ProjectFaviconProject } from "../../components/ProjectFavicon";
 import { isTrailingDoubleClick } from "../../components/Sidebar.logic";
 import { contextMenuSourceOf } from "../../contextMenuSource";
 import { readLocalApi } from "../../localApi";
-import type { ThreadActionMenuId } from "../../components/threadActionMenu.logic";
+import type {
+  ThreadActionMenuId,
+  ThreadActionMenuState,
+} from "../../components/threadActionMenu.logic";
 import { toastManager } from "../../components/ui/toast";
 import { useLogicalProjectEnvironments } from "../../hooks/useLogicalProjectEnvironments";
 import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 import { useClientSettings } from "../../hooks/useSettings";
 import { useThreadActionMenu } from "../../hooks/useThreadActionMenu";
+import { shortcutLabelForCommand } from "../../keybindings";
 import { useProject, useQuietThreadShell } from "../../state/entities";
-import { serverEnvironment } from "../../state/server";
+import { primaryServerKeybindingsAtom, serverEnvironment } from "../../state/server";
 import { readEnvironmentScope, useEnvironmentScope } from "../../state/session";
 import { threadEnvironment } from "../../state/threads";
 import { useOrchestrationCommand } from "../../state/use-orchestration-command";
@@ -127,7 +133,8 @@ export function useCellThreadMenu(cell: CellRef | null) {
     return refused;
   };
 
-  const { openMenu, closeMenu } = useCellActionMenu(cell, startRename);
+  const ownsInput = useOwnsChatWindowInput();
+  const { openMenu, closeMenu } = useCellActionMenu(cell, startRename, ownsInput);
   /** Opens the menu under the clicked element, as upstream's header does. */
   const onClick = (event: ReactMouseEvent<HTMLElement>) => {
     if (isTrailingDoubleClick(event.detail)) return;
@@ -179,7 +186,11 @@ function withWindowActions(
  * environment shares, "Find in thread" for a sent chat on a server that finds, and Stemcells'
  * native window pop-out / merge actions in the desktop app.
  */
-function useCellActionMenu(cell: CellRef | null, onStartRename: (() => void) | undefined) {
+function useCellActionMenu(
+  cell: CellRef | null,
+  onStartRename: () => void,
+  showShortcuts: boolean,
+) {
   const threadRef = cell ? threadRefOf(cell) : null;
   const shell = useQuietThreadShell(threadRef);
   const project = useProject(shell ? scopeProjectRef(shell.environmentId, shell.projectId) : null);
@@ -190,6 +201,10 @@ function useCellActionMenu(cell: CellRef | null, onStartRename: (() => void) | u
     threadRef ? serverEnvironment.configValueAtom(threadRef.environmentId) : NO_CONFIG,
   );
   const canFind = shell !== null && serverConfig?.threadFind === true;
+  const keybindings = useAtomValue(primaryServerKeybindingsAtom);
+  const shortcutLabel: ThreadActionMenuState["shortcutLabel"] = showShortcuts
+    ? (command) => shortcutLabelForCommand(keybindings, command)
+    : undefined;
   const role = useWindowRole();
   const base = useThreadActionMenu({
     threadRef: shell ? threadRef : null,
@@ -197,6 +212,7 @@ function useCellActionMenu(cell: CellRef | null, onStartRename: (() => void) | u
     onStartRename,
     onFind: canFind ? (ref) => openThreadFind(scopedThreadKey(ref)) : undefined,
     canShareWithGuest,
+    shortcutLabel,
   });
 
   const openMenu = (position: { x: number; y: number }, source?: ContextMenuSource) => {
@@ -207,7 +223,7 @@ function useCellActionMenu(cell: CellRef | null, onStartRename: (() => void) | u
     void (async () => {
       const api = readLocalApi();
       if (!api) return;
-      const menu = base.readMenu();
+      const menu = base.readMenu(shortcutLabel);
       if (!menu) {
         base.openMenu(position, source);
         return;
@@ -292,7 +308,14 @@ export function useCellMenuAt(
   onStartRename: () => void,
 ): ((position: { x: number; y: number }, source: ContextMenuSource) => void) | null {
   const shell = useQuietThreadShell(cell ? threadRefOf(cell) : null);
-  const { openMenu } = useCellActionMenu(cell, onStartRename);
+  const active = useParams({
+    strict: false,
+    select: (params) =>
+      cell !== null &&
+      params.environmentId === cell.environmentId &&
+      params.threadId === cell.threadId,
+  });
+  const { openMenu } = useCellActionMenu(cell, onStartRename, active);
   return shell ? openMenu : null;
 }
 

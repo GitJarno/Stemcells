@@ -1,4 +1,4 @@
-// @effect-diagnostics globalTimers:off - the book is plain data outside the Effect runtime; its changes are gathered with a plain timer before one save.
+// oxlint-disable effecttsgo/global-timers -- the book is plain data outside the Effect runtime; its changes are gathered with a plain timer before one save.
 // Keeps Aski's book: read from disk when the server starts, written a moment after each change, and
 // told every Cell's standing as the needs list has it, so a plan's card and Aski's report read how
 // its Cells really stand. It also walks the line (`line.ts`): a queued Cell starts here, by the

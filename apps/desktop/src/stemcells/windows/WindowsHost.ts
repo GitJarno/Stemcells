@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The windows' file is written once more, synchronously, as the app quits.
-// @effect-diagnostics globalTimers:off -- Saving waits for a quiet moment, outside any Effect fiber.
+// oxlint-disable effecttsgo/node-builtin-import -- The windows' file is written once more, synchronously, as the app quits.
+// oxlint-disable effecttsgo/global-timers -- Saving waits for a quiet moment, outside any Effect fiber.
 /**
  * Stemcells: more than one app window. Keeps the book of windows (book.ts) in the desktop state
  * folder, answers each page's boot, publishes and moves (windowsPreload.ts), and opens and closes
@@ -533,7 +533,7 @@ export const layer = Layer.effectDiscard(
           waiting ??
           (lead !== null && free.includes(lead) ? lead : free[0]) ??
           book.add({
-            // @effect-diagnostics-next-line cryptoRandomUUID:off -- A window's id, made in a synchronous IPC answer.
+            // oxlint-disable-next-line effecttsgo/crypto-random-uuid -- A window's id, made in a synchronous IPC answer.
             id: globalThis.crypto.randomUUID(),
             frame: frameOf(window),
             display: displayKey(Electron.screen.getDisplayMatching(frameOf(window))),

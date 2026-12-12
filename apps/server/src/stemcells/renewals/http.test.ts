@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - writes the profiles the route reads.
+// oxlint-disable effecttsgo/node-builtin-import -- writes the profiles the route reads.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

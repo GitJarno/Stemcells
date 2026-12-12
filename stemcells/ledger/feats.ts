@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - a day and a night are the machine's own calendar's, and the phone reads this file too.
+// oxlint-disable effecttsgo/global-date -- a day and a night are the machine's own calendar's, and the phone reads this file too.
 
 // The feats a crew earns: what every Cell on one machine has done together, worked out from the
 // ledger's facts when asked and never stored, so a feat added later is awarded for the past

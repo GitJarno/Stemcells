@@ -467,7 +467,8 @@ export interface AskiAtFire {
 function blinkingAt(seed: number, e: FireEvents, t: number): boolean {
   if (e.poke?.aski && t - e.poke.at >= 0 && t - e.poke.at < 0.35) return true;
   const slot = Math.floor(t / 4.3);
-  return t - slot * 4.3 - hash(seed, slot, 41) * 3.4 < 0.13;
+  const age = t - slot * 4.3 - hash(seed, slot, 41) * 3.4;
+  return age >= 0 && age < 0.13;
 }
 
 /** Where Aski looks at t, in cells off its eyes' rest: at the fire, at the person, up at sparks. */

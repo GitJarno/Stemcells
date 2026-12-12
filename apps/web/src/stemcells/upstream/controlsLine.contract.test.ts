@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's stylesheet on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's stylesheet on disk.
 /**
  * The line the window's controls and the tab strip's row stand on (pages/frame.css,
  * `--stemcells-controls-line`). Upstream draws it: the desktop app seats the traffic lights on

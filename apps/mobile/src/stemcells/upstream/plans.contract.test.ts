@@ -34,8 +34,8 @@ describe("what Aski's plans lean on upstream", () => {
 
   it("writes a dictation into its draft through the session's target, and says who owns it", () => {
     const session = source("../../features/voice-input/voiceInputSession.ts");
-    expect(session).toContain(
-      "commitDraft: (text, selection) => this.target?.commitDraft(text, selection)",
+    expect(session).toMatch(
+      /commitDraft: \(text, selection\) => \{\s*this\.target\?\.commitDraft\(text, selection\);/,
     );
     expect(session).toContain("ownerKey: this.ownerKey,");
     expect(source("../../features/threads/ThreadComposer.tsx")).toContain(

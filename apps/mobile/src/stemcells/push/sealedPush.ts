@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - A config plugin runs in Expo's prebuild, outside any Effect runtime, and writes the extension's files with node's own.
+// oxlint-disable effecttsgo/node-builtin-import -- A config plugin runs in Expo's prebuild, outside any Effect runtime, and writes the extension's files with node's own.
 /**
  * The phone build's notification extension (`app.config.ts` reads this): it opens each push a
  * Mac sealed to this phone (`extension/NotificationService.swift`, with the key code

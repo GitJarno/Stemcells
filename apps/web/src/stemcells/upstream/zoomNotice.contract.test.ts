@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads a style sheet and Base UI's toast store from disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads a style sheet and Base UI's toast store from disk.
 /**
  * What the zoom level's toast relies on upstream. A failure here after a
  * sync names the contract that moved: where a zoom happens and how the page

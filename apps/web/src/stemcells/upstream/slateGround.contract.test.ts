@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the stylesheet on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the stylesheet on disk.
 /**
  * Upstream behaviour the slate's one ground relies on (tabs/workspace.css): a pane's chat is
  * upstream's inset, `bg-background` under its grain, holding ChatView's root and the timeline's

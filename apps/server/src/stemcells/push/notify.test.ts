@@ -167,6 +167,9 @@ describe("what a push says", () => {
     expect(bodyAt({ resetAt: "2026-11-06T01:00:00.000Z", cells: [held("Export pages")] })).toBe(
       "Export pages holds until Friday 01:00, then carries on by itself.",
     );
+    expect(bodyAt({ cells: [held("Deploy TOKEN=sample")] })).toBe(
+      "Deploy TOKEN=… holds until 15:00, then carries on by itself.",
+    );
     expect(bodyAt({ waits: "you" })).toBe("2 Cells hold. The limit resets 15:00.");
     expect(bodyAt({ waits: "you", resetAt: null })).toBe(
       "2 Cells hold. The limit didn't say when it resets.",
@@ -177,13 +180,41 @@ describe("what a push says", () => {
     );
   });
 
+  it("redacts credentials before a title, question, plan or reply reaches the lock screen", () => {
+    expect(
+      alertWords(
+        need({
+          kind: "question",
+          title: 'Deploy API_KEY="two words"',
+          request: request({ questions: [question("Use **token**: `two words` again?")] }),
+        }),
+      ),
+    ).toEqual({ title: "Deploy API_KEY=…", body: "Use token: … again?" });
+    expect(
+      bodyOf({
+        kind: "plan",
+        plan: { id: "p", runId: "r", title: "Set password='two words'", steps: [], markdown: "" },
+      }),
+    ).toBe("Plan ready: Set password=…");
+    expect(
+      bodyOf({ kind: "prose", prose: prose("question", "Done. Use Bearer sample now?") }),
+    ).toBe("Use Bearer … now?");
+    expect(
+      bodyOf({
+        kind: "prose",
+        prose: prose("left", "Basic setup with Authorization: Basic sample"),
+      }),
+    ).toBe("Your step: Basic setup with Authorization: Basic …");
+  });
+
   it("keeps a key out of the command it shows", () => {
     expect(
       bodyOf({
         kind: "permission",
         request: request({
           kind: "command",
-          prompt: 'API_KEY=abc123 curl -H "Authorization: Bearer abc123" --token abc123 my_host',
+          prompt:
+            'API_KEY=abc123 curl -H "Authorization: Bearer abc123" --token "two words" my_host',
         }),
       }),
     ).toBe('Wants to run: API_KEY=… curl -H "Authorization: Bearer … --token … my_host');

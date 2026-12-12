@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's stylesheet on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's stylesheet on disk.
 /**
  * Upstream behaviour every page on the slate relies on (pages/frame.css,
  * pages/SettingsOnSlab.tsx). A failure here after a sync names the contract

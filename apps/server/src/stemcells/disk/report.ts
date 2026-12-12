@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - Formats a stored timestamp; no Effect runs here.
+// oxlint-disable effecttsgo/global-date -- Formats a stored timestamp; no Effect runs here.
 import {
   DISK_KIND_TITLES,
   FINDING_NOTES,

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's stylesheet on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's stylesheet on disk.
 /**
  * What a header-less pane relies on in upstream: the chat's header carries an attribute
  * workspace.css hides its contents by (the element stays, as the thread panel's anchor), and the

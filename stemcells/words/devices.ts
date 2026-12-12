@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-date -- Time labels use the device calendar across clients.
 /**
  * Usage › Devices in words: one copy for the Mac and the phone, so both say the same of the same
  * figures (`stemcells/devices/devices.ts`).

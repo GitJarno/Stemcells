@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-random -- Randomness varies decorative browser animation.
 // A stage: Aski's grid painted behind (the app's painter), a canvas in front for
 // Cells and the characters that travel between them, both on the same device
 // pixels. Characters are drawn in Aski's own font, so one that lands in its skin

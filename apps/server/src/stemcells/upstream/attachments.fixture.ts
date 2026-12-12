@@ -1,5 +1,5 @@
-// @effect-diagnostics effectFnOpportunity:off - a test's harness, spared what a test file is.
-// @effect-diagnostics globalJsonInEffect:off - a test's harness, spared what a test file is.
+// oxlint-disable effecttsgo/effect-fn-opportunity -- a test's harness, spared what a test file is.
+// oxlint-disable effecttsgo/global-json-in-effect -- a test's harness, spared what a test file is.
 /**
  * The import route on upstream's real sign-in and asset signing, for its
  * test (`attachments/http.test.ts`): a caller signs in as the browser does,

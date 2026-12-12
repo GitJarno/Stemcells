@@ -1,7 +1,8 @@
+// oxlint-disable effecttsgo/node-builtin-import -- Read release artifacts and resolve the build script dependencies from the scripts package.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 
-import { describe, expect } from "vitest";
+import { describe, expect } from "vite-plus/test";
 
 import { createBuildConfig } from "../../scripts/build-desktop-artifact.ts";
 import { APP_NAME } from "./name.ts";
@@ -21,17 +22,12 @@ const ConfigProvider = await load("effect/ConfigProvider");
 const NodeServices = await load("@effect/platform-node/NodeServices");
 
 /** The Mac build's config, read with no environment set. */
-const macBuildConfig = createBuildConfig(
-  "mac",
-  "dmg",
-  "0.1.0",
-  false,
-  false,
-  undefined,
-  undefined,
-).pipe(
-  Effect.provide(NodeServices.layer),
-  Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} }))),
+const macBuildConfig = Effect.provide(
+  Effect.provide(
+    createBuildConfig("mac", "dmg", "0.1.0", false, false, undefined, undefined),
+    NodeServices.layer,
+  ),
+  ConfigProvider.layer(ConfigProvider.fromEnv({ env: {} })),
 );
 
 // What electron-builder writes for an Apple silicon build.

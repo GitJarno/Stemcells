@@ -7,15 +7,17 @@
 import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/shell";
 import { describe, expect, expectTypeOf, it } from "vite-plus/test";
 
+import empty from "../../components/ui/empty.tsx?raw";
 import chatView from "../../components/ChatView.tsx?raw";
 import chatCanvas from "../../components/chat/ChatCanvas.tsx?raw";
 import timeline from "../../components/chat/MessagesTimeline.tsx?raw";
 import minimap from "../../components/chat/TimelineMinimap.tsx?raw";
 
 describe("Aski's place in its chat, against upstream", () => {
-  it("the empty transcript's hint is the one paragraph in a centring box, which perch.css hides", () => {
+  it("the empty transcript places its placeholder where perch.css hides it", () => {
+    expect(empty).toContain('data-slot="empty"');
     expect(timeline).toMatch(
-      /className="relative flex h-full min-h-0 items-center justify-center[^"]*"[\s\S]{0,300}?>\s*\{footerStatus === null \? null : \(\s*<div [^>]*>[\s\S]*?<\/div>\s*\)\}\s*\{hideEmptyPlaceholder \? null : \(\s*<p className="[^"]*">\s*<T>Send a message to start the conversation\.<\/T>\s*<\/p>\s*\)\}\s*<\/div>/,
+      /className="relative flex h-full min-h-0 items-center justify-center[^"]*"[\s\S]{0,300}?>\s*\{footerStatus === null \? null : \(\s*<div [^>]*>[\s\S]*?<\/div>\s*\)\}\s*\{hideEmptyPlaceholder \? null : \(\s*<Empty size="compact">[\s\S]*?Send a message to start the conversation\.[\s\S]*?<\/Empty>\s*\)\}\s*<\/div>/,
     );
   });
 

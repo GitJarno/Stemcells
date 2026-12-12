@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalTimers:off - APNs speaks only HTTP/2, which the server's fetch is held from (outboundHttp.ts), so the exchange is node:http2's callbacks with a timer of their own; and Effect's Crypto has no ES256 signer.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-timers -- APNs speaks only HTTP/2, which the server's fetch is held from (outboundHttp.ts), so the exchange is node:http2's callbacks with a timer of their own; and Effect's Crypto has no ES256 signer.
 /**
  * Apple's push service, spoken to straight from this Mac with the person's
  * own APNs key: no relay, no one else's cloud. Upstream's relay

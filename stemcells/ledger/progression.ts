@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - weeks and days follow the machine's own calendar, and the phone bundles this file too.
+// oxlint-disable effecttsgo/global-date -- weeks and days follow the machine's own calendar, and the phone bundles this file too.
 
 // Four-horizon progression engine: Living Colonies (provider hubs), Weekly Cycles,
 // Autonomy & Surface telemetry, smooth Mastery Pillars, Goal-Gradient "In Reach",

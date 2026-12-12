@@ -11228,7 +11228,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 if (hasDeferredBackgroundWork(context, ignoreDetachableCommand)) {
                   return "skipped" as const;
                 }
-                if ((yield* promptInactivityPaused(context, ignoreDetachableCommand)) !== "open") {
+                if (yield* promptInactivityPaused(context, ignoreDetachableCommand)) {
                   return "skipped" as const;
                 }
                 const recorded = yield* checkPromptOutcome(
@@ -11257,7 +11257,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                 if (!stillCurrent() || (yield* Deferred.isDone(context.promptWireSettled))) {
                   return "skipped" as const;
                 }
-                if ((yield* promptInactivityPaused(context, ignoreDetachableCommand)) !== "open") {
+                if (yield* promptInactivityPaused(context, ignoreDetachableCommand)) {
                   return "skipped" as const;
                 }
                 const detachableCommands = canDetachOpenPromptCommands
@@ -11340,7 +11340,7 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           }
           if (yield* Deferred.isDone(context.promptWireSettled)) return;
           if (hasDeferredBackgroundWork(context, ignoreDetachableCommand)) return;
-          if ((yield* promptInactivityPaused(context, ignoreDetachableCommand)) !== "open") return;
+          if (yield* promptInactivityPaused(context, ignoreDetachableCommand)) return;
           const verifyGeneration = context.unsettledReplyVerifyGeneration;
           const runtimeGeneration = yield* Ref.get(runtimeCallbackGeneration);
           const dispatched = context.promptDispatched;
@@ -11425,18 +11425,17 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
           context: ActiveAcpTurn,
           ignoreTool?: (tool: AcpToolCallState) => boolean,
         ) {
-          if (openAgentRequests.size > 0) return "paused" as const;
-          if ((yield* Ref.get(pendingRuntimeRequests)).size > 0) return "paused" as const;
-          for (const subagent of context.subagents.values()) {
-            if (acpSubagentStatusBlocksTurnSettlement(subagent.task.status))
-              return "paused" as const;
+          if (openAgentRequests.size > 0) return true;
+          if ((yield* Ref.get(pendingRuntimeRequests)).size > 0) return true;
+          for (const tool of context.tools.values()) {
+            if (ignoreTool?.(tool) === true) continue;
+            const status = toolStatus(tool.status);
+            if (status === "pending" || status === "running" || status === "waiting") return true;
           }
-          return StemcellsInactivity.acpToolInactivityPause(
-            context.tools.values(),
-            toolStatus,
-            flavor.postSettleCommandHold,
-            ignoreTool,
-          );
+          for (const subagent of context.subagents.values()) {
+            if (acpSubagentStatusBlocksTurnSettlement(subagent.task.status)) return true;
+          }
+          return false;
         });
 
         /**
@@ -11471,16 +11470,16 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
                   activity.progressTokens.some(
                     (token) => previousTokens?.includes(token) !== true,
                   ));
-              const pause = yield* promptInactivityPaused(context);
-              if (backgroundAdvanced || pause === "paused") {
+              const hold = StemcellsInactivity.runningCommandHold(
+                context.tools.values(),
+                toolStatus,
+                flavor.postSettleCommandHold,
+              );
+              if (backgroundAdvanced || (yield* promptInactivityPaused(context, hold?.ignore))) {
                 context.lastProgressAt = now;
                 return "rearm" as const;
               }
-              const effectiveTimeoutMillis = StemcellsInactivity.acpEffectiveInactivityTimeout(
-                pause,
-                timeoutMillis,
-                flavor.postSettleCommandHold,
-              );
+              const effectiveTimeoutMillis = Math.max(timeoutMillis, hold?.millis ?? 0);
               if (context.lastProgressAt + effectiveTimeoutMillis > now) {
                 return context.lastProgressAt + effectiveTimeoutMillis;
               }

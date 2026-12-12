@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - synchronous POSIX stat checks for volume boundaries.
+// oxlint-disable effecttsgo/node-builtin-import -- synchronous POSIX stat checks for volume boundaries.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off - The fixture is real files, made with node:fs as the walk reads them.
+// oxlint-disable effecttsgo/node-builtin-import -- The fixture is real files, made with node:fs as the walk reads them.
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

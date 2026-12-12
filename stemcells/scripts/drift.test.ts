@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - runs drift in a scratch git repository.
+// oxlint-disable effecttsgo/node-builtin-import -- runs drift in a scratch git repository.
 /**
  * drift's guard on hot files: our lines and hunks in a file upstream edits about daily grow
  * only with a seams.md "Hot-file budget" row that says why (stemcells/docs/fork.md, rule 7).

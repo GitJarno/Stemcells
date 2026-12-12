@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Needs statfs and atomic copy/unlink with readdir Dirents for fast streaming offload.
+// oxlint-disable effecttsgo/node-builtin-import -- Needs statfs and atomic copy/unlink with readdir Dirents for fast streaming offload.
 import * as Cause from "effect/Cause";
 import * as Clock from "effect/Clock";
 import * as Context from "effect/Context";
@@ -119,28 +119,20 @@ export interface AttachmentOffloadTools {
 
 const nodeTools: AttachmentOffloadTools = {
   listFiles: (dir) =>
-    Effect.tryPromise({
-      try: async () => {
-        const entries = await NodeFSP.readdir(dir, { withFileTypes: true }).catch(() => []);
-        const files: Array<AttachmentFileEntry> = [];
-        for (let index = 0; index < entries.length; index += 32) {
-          const batch = entries.slice(index, index + 32);
-          const measured = await Promise.all(
-            batch.map(async (entry) => {
-              if (!entry.isFile() || !isOffloadableAttachmentFile(entry.name)) return null;
-              const stats = await NodeFSP.stat(NodePath.join(dir, entry.name)).catch(() => null);
-              if (stats === null || !stats.isFile()) return null;
-              return { name: entry.name, bytes: Number(stats.size) };
+    Effect.promise(() => NodeFSP.readdir(dir, { withFileTypes: true }).catch(() => [])).pipe(
+      Effect.flatMap((entries) =>
+        Effect.forEach(
+          entries.filter((entry) => entry.isFile() && isOffloadableAttachmentFile(entry.name)),
+          ({ name }) =>
+            Effect.promise(async () => {
+              const stats = await NodeFSP.stat(NodePath.join(dir, name)).catch(() => null);
+              return stats?.isFile() ? { name, bytes: Number(stats.size) } : null;
             }),
-          );
-          for (const item of measured) {
-            if (item !== null) files.push(item);
-          }
-        }
-        return files;
-      },
-      catch: () => [] as ReadonlyArray<AttachmentFileEntry>,
-    }).pipe(Effect.orElseSucceed(() => [] as ReadonlyArray<AttachmentFileEntry>)),
+          { concurrency: 32 },
+        ),
+      ),
+      Effect.map((files) => files.filter((file) => file !== null)),
+    ),
   freeBytes: (dir) =>
     Effect.tryPromise({
       try: () => NodeFSP.statfs(dir).then((stats) => Number(stats.bavail) * Number(stats.bsize)),

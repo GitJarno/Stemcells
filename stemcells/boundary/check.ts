@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads our source files on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads our source files on disk.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's components and Base UI's toast store from disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's components and Base UI's toast store from disk.
 /**
  * What the column's undo line relies on upstream: after an unpin, archive or discarded draft,
  * ⌘Z undoes it, even from the composer, said only in the wide sidebar. The column draws it as a

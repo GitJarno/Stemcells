@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-date -- Browser animation samples the local wall clock.
 // Cells as the app draws them: each dealt today's look by its name, playing the
 // kit's scenes, rastered once per frame and drawn on whole device pixels.
 

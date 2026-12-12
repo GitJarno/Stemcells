@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - a fixed moment on the reader's own calendar.
+// oxlint-disable effecttsgo/global-date -- a fixed moment on the reader's own calendar.
 import { describe, expect, it } from "vite-plus/test";
 
 import { asksAboutPast, freeWords, recallAskOf } from "./question.ts";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's sources and catalogs on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's sources and catalogs on disk.
 /**
  * Every message a person reads says Cell, never thread (`cellWords.ts`). The person had to say
  * "thread = cell, remember": the last test is that reminder, kept. If it fails after a sync,
@@ -125,7 +125,7 @@ describe("another language", () => {
     for (const [file, source, ours, context] of [
       [PHONE_DE, "Select a thread", "Select a Cell", undefined],
       [PHONE_DE, sentTo("thread", "threads"), sentTo("Cell", "Cells"), undefined],
-      [WEB_DE, "Thread", "Cell", "copy the thread contents"],
+      [WEB_DE, "Thread link", "Cell link", "copy a link to the thread"],
     ] as const) {
       const options = {
         $format: "MESSAGE_TREE",

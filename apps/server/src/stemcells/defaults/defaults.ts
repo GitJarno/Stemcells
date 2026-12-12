@@ -10,14 +10,12 @@ import * as UpstreamDefaults from "../upstream/defaults.ts";
 // Upstream's switches Stemcells starts the other way, each applied once per server: a person
 // who turns one back keeps it. The settings file keeps only what differs from upstream's
 // defaults, so only our record of what we applied tells "set by choice" from "never set".
-const DEFAULTS: Readonly<Record<UpstreamDefaults.Switch, boolean>> = {
+const DEFAULTS = [
   // Cells merge their own pull requests: settling at the merge would skip the Landed shelf.
-  sidebarAutoSettleOnMerge: false,
+  ["sidebarAutoSettleOnMerge", false],
   // A limit is the provider's wait, not the person's call.
-  autoResumeLimitedThreads: true,
-  // A finished Cell suggests what to say next (stemcells/seams.md, What to say next).
-  promptSuggestionsEnabled: true,
-};
+  ["autoResumeLimitedThreads", true],
+] as const;
 
 const AppliedDefaults = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
 const decodeApplied = Schema.decodeUnknownEffect(AppliedDefaults);
@@ -32,9 +30,7 @@ export const applyDefaults = Effect.fn("Defaults.apply")(function* () {
   const applied = (yield* fs.exists(file))
     ? yield* decodeApplied(yield* fs.readFileString(file))
     : {};
-  const due = Object.entries(DEFAULTS).filter(([key]) => applied[key] === undefined) as Array<
-    [UpstreamDefaults.Switch, boolean]
-  >;
+  const due = DEFAULTS.filter(([key]) => applied[key] === undefined);
   if (due.length === 0) return;
 
   const at = DateTime.formatIso(yield* DateTime.now);

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads server.ts and walks the server's source on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads server.ts and walks the server's source on disk.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";

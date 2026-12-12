@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-timers -- The page schedules visibility updates on its own event loop.
 // 02 · Shown, not told. An agent's reply stands in the app's own pane, a wall of words. It comes
 // apart into dust, and the dust is every page the Cell draws instead, one after another: the same
 // pages (`worlds/`) the real app shows on the real screens under them, here played by the scroll.

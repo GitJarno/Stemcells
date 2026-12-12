@@ -1,4 +1,5 @@
 import * as Effect from "effect/Effect";
+import { constant } from "effect/Function";
 import * as Layer from "effect/Layer";
 
 import * as ServerConfig from "../../config.ts";
@@ -18,11 +19,9 @@ export const noAnalytics: Layer.Layer<AnalyticsService> = Layer.succeed(
   AnalyticsService.of({
     // Untraced: every server feature calls these, and they do nothing to trace.
     // False: nothing is queued to send, as upstream says when its telemetry is off.
-    record: Effect.fnUntraced(function* () {
-      return false;
-    }),
+    record: constant(Effect.succeed(false)),
     flush: Effect.void,
-    recordOwners: Effect.fnUntraced(function* () {}),
+    recordOwners: constant(Effect.void),
   }),
 );
 

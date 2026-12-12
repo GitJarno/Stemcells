@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the stylesheets on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the stylesheets on disk.
 /**
  * The provider's mark in a Cell's composer reads at a glance, not the near-invisible 1% contrast
  * it once had, and stays quieter than the placeholder (about 3:1 on dark glass). Its strength is

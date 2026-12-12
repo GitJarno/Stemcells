@@ -52,7 +52,7 @@ export function Board(props: { compact: boolean }) {
             now={now}
             words={{
               cause: [line.what, account, line.when].filter(Boolean).join(" · "),
-              then: line.then,
+              next: line.next,
             }}
             {...(condition.waits === "you" ? { onContinue: () => continueHeld(condition) } : {})}
           />
@@ -83,7 +83,7 @@ function Stage(props: {
   environmentId: string;
   now: number;
   /** A holding stage's cause and what happens next. */
-  words?: { readonly cause: string; readonly then: string };
+  words?: { readonly cause: string; readonly next: string };
   /** Sends its Cells on, for a stage nothing else will; resolves with why one refused, if one did. */
   onContinue?: () => Promise<string | null>;
 }) {
@@ -101,7 +101,7 @@ function Stage(props: {
       </h3>
       {props.words ? (
         <p data-board-words="">
-          {props.words.then}
+          {props.words.next}
           {onContinue ? (
             <button
               type="button"

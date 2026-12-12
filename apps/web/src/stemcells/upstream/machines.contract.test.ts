@@ -43,7 +43,7 @@ vi.mock("~/connection/runtime", () => {
         rejectedAccessToken?: string,
       ) => Effect.Effect<Dpop>;
     }
-    // @effect-diagnostics-next-line deterministicKeys:off
+    // oxlint-disable-next-line effecttsgo/deterministic-keys -- This stand-in needs the upstream service key to supply its test connection.
   >()("@t3tools/client-runtime/authorization/service/RemoteEnvironmentAuthorization") {}
   const registry = EnvironmentRegistry.EnvironmentRegistry.of({
     run: (_environmentId: EnvironmentId, effect: Effect.Effect<unknown>) =>

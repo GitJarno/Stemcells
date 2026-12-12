@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - local hours, as `history.ts` reads them.
+// oxlint-disable effecttsgo/global-date -- local hours, as `history.ts` reads them.
 import { assert, describe, it } from "@effect/vitest";
 
 import { fromLedger, mergeStores, unheldRecords } from "./history.ts";

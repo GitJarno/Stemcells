@@ -12,6 +12,8 @@ import {
 import { expect, it } from "vite-plus/test";
 import * as Schema from "effect/Schema";
 
+const upload = Schema.is(AttachmentCreateUploadUrlInput);
+const attachment = Schema.is(ChatAttachment);
 const video = (sizeBytes: number) => ({
   type: "file",
   name: "clip.mov",
@@ -28,9 +30,11 @@ it("keeps phone videos within both the phone limit and the route's offer", () =>
   expect(clampFileAttachmentUploadBytes(ordinary)).toBe(ordinary);
   expect(directFileAttachmentUploadBytes(direct, false)).toBe(ordinary);
   expect(directFileAttachmentUploadBytes(direct, true)).toBe(direct);
-  expect(Schema.is(AttachmentCreateUploadUrlInput)(video(phone))).toBe(true);
-  expect(Schema.is(ChatAttachment)({
-    ...video(phone),
-    id: "thread-1-00000000-0000-4000-8000-000000000003-mov",
-  })).toBe(true);
+  expect(upload(video(phone))).toBe(true);
+  expect(
+    attachment({
+      ...video(phone),
+      id: "thread-1-00000000-0000-4000-8000-000000000003-mov",
+    }),
+  ).toBe(true);
 });

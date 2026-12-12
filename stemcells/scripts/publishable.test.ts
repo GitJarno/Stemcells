@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - runs publishable in a scratch git repository.
+// oxlint-disable effecttsgo/node-builtin-import -- runs publishable in a scratch git repository.
 /**
  * publishable stops a push that names something on the person's private list: a commit's author
  * and committer are published with it, as its lines and message are. It also stops a plan, which

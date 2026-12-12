@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-timers -- The browser owns the page timeout.
 // The last scene: the shortest way from a thought to the thing. The words
 // "a thought" come apart and become the three lines that put Stemcells on
 // your Mac, in a terminal of their own. Then the agents you bring land on it,

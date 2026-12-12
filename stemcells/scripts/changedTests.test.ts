@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - checks the selection against this repository's tree.
+// oxlint-disable effecttsgo/node-builtin-import -- checks the selection against this repository's tree.
 /**
  * What `vp run check:changed` adds for a change of ours: the tests that read files they don't sit
  * beside, each of which once let a change pass check:changed and fail check-local.

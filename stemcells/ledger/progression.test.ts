@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-date -- Calendar fixtures use absolute dates.
 import { describe, expect, it } from "vite-plus/test";
 
 import type { Fact } from "./facts.ts";

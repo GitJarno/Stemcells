@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the words the web app sends from its source.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the words the web app sends from its source.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";

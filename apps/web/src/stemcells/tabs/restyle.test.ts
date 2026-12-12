@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the stylesheets on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the stylesheets on disk.
 /**
  * A border dragged between Cells keeps the pointer's pace only if a frame restyles what changed.
  * Chrome restyles all inside an element a `:has()` stands on when anything in it changes, and all

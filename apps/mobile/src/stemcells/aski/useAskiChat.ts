@@ -4,7 +4,7 @@ import { useMemo } from "react";
 
 import { type EnvironmentThreadShell, useThreadShellsSelected } from "../upstream/cells";
 import { useProjects } from "../upstream/plans";
-import { askiChatsOf, useAskiVersion } from "./chat";
+import { askiChatsOf, askiByMachine, useServerAski } from "./chat";
 
 /** Scratch project keys (`environmentId:projectId`) for fallback recovery on pre-upgrade servers. */
 export function useScratchProjectKeys(): ReadonlySet<string> {
@@ -21,22 +21,27 @@ export function useScratchProjectKeys(): ReadonlySet<string> {
 }
 
 /** Whether `threadId` is Aski's own chat on its machine. */
-export function useIsAskiChat(threadId: string): boolean {
-  useAskiVersion();
+export function useIsAskiChat(threadId: string, environmentId?: string): boolean {
+  const reports = useServerAski();
   const scratch = useScratchProjectKeys();
-  return useThreadShellsSelected((threads) => askiChatsOf(threads, scratch).has(threadId));
+  return useThreadShellsSelected((threads) =>
+    environmentId === undefined
+      ? askiChatsOf(threads, scratch, reports).has(threadId)
+      : askiByMachine(threads, scratch, reports).get(environmentId)?.id === threadId,
+  );
 }
 
 /** Aski's chat on `environmentId`'s machine, or on the first machine that has one when none is named. */
 export function useAskiChat(environmentId: string | null): EnvironmentThreadShell | null {
-  useAskiVersion();
+  const reports = useServerAski();
   const scratch = useScratchProjectKeys();
   return useThreadShellsSelected((threads) => {
-    const own = askiChatsOf(threads, scratch);
+    const own = askiByMachine(threads, scratch, reports);
     return (
       threads.find(
         (thread) =>
-          own.has(thread.id) && (environmentId === null || thread.environmentId === environmentId),
+          (environmentId === null || thread.environmentId === environmentId) &&
+          own.get(thread.environmentId) === thread,
       ) ?? null
     );
   });

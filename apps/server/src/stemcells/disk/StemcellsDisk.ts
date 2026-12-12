@@ -223,14 +223,14 @@ const make = Effect.gen(function* () {
           {
             ...(duLeaf === undefined ? {} : { duLeaf }),
             signal,
-            // @effect-diagnostics-next-line globalDate:off -- The walk asks between folders, outside the Effect runtime.
+            // oxlint-disable-next-line effecttsgo/global-date -- The walk asks between folders, outside the Effect runtime.
             cancelled: () => waiting === 0 && Date.now() - lookedAt > UNWATCHED_MS,
             onProgress: (bytes) => {
               counted = bytes;
             },
             onSnapshot: (partialWalk) => {
               liveMap = diskMap(partialWalk, volumeStart, {
-                // @effect-diagnostics-next-line globalDate:off -- Progressive timestamp outside Effect runtime.
+                // oxlint-disable-next-line effecttsgo/global-date -- Progressive timestamp outside Effect runtime.
                 measuredAt: Date.now(),
                 snapshots,
                 runtimes,

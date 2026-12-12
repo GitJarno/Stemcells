@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- Reads upstream's sources as they are on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- Reads upstream's sources as they are on disk.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 

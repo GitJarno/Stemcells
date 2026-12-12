@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Sync attachmentStore contract test over real temp files.
+// oxlint-disable effecttsgo/node-builtin-import -- Sync attachmentStore contract test over real temp files.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

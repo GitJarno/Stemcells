@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads our stylesheets on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads our stylesheets on disk.
 /**
  * The band over the slate drags the window (frame.css). A browser ignores
  * app regions, so nothing on screen shows these going wrong: in the desktop

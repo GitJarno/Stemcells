@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - makes the project folders the lines are read from.
+// oxlint-disable effecttsgo/node-builtin-import -- makes the project folders the lines are read from.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

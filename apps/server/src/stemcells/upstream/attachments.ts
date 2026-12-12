@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a resolved file is read through its open handle, and the store's pending bytes are counted on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- a resolved file is read through its open handle, and the store's pending bytes are counted on disk.
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";
 import type * as NodeStream from "node:stream";

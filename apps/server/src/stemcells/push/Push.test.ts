@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - A throwaway P-256 key for the provider token.
+// oxlint-disable effecttsgo/node-builtin-import -- A throwaway P-256 key for the provider token.
 import * as NodeCrypto from "node:crypto";
 
 import { assert, it } from "@effect/vitest";

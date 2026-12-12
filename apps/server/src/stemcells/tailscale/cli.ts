@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the Tailscale CLI is a command line tool with no Effect counterpart, and `serve` has to be read while it runs.
+// oxlint-disable effecttsgo/node-builtin-import -- the Tailscale CLI is a command line tool with no Effect counterpart, and `serve` has to be read while it runs.
 import * as NodeChildProcess from "node:child_process";
 
 /**
