@@ -61,10 +61,6 @@ export function openLinkedThreadRead(input: Parameters<typeof openUpstreamLinked
   openUpstreamLinkedThreadRead({ ...input, panelRef: panelHost(input.panelRef) });
 }
 
-export function resolveThreadOpenRoute(
-  ...[threadRef, thread]: Parameters<typeof resolveUpstreamThreadOpenRoute>
-) {
-  return isCellOpen(cellOf(threadRef))
-    ? threadRef
-    : resolveUpstreamThreadOpenRoute(threadRef, thread);
+export function resolveThreadOpenRoute(...args: Parameters<typeof resolveUpstreamThreadOpenRoute>) {
+  return isCellOpen(cellOf(args[0])) ? args[0] : resolveUpstreamThreadOpenRoute(...args);
 }

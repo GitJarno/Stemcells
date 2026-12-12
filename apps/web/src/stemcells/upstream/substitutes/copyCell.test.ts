@@ -83,6 +83,35 @@ describe("Copy Cell", () => {
     }
   });
 
+  it("copies a local Cell link from an empty browser tab and the target machine's link from a linked tab", () => {
+    const thread = { threadRef: ref, title: "Fix the login" };
+    expect(
+      resolveActiveReferenceCopyTarget({
+        activeSurface: { id: "browser:new", kind: "preview", resourceId: null },
+        browserUrl: null,
+        thread,
+      }),
+    ).toMatchObject({ kind: "thread", value: CELL_LINK, successTitle: "Cell copied" });
+    expect(
+      resolveActiveReferenceCopyTarget({
+        activeSurface: {
+          id: "linked-thread:env-1:env-2:remote",
+          kind: "linked-thread",
+          viaEnvironmentId: ref.environmentId,
+          environmentId: EnvironmentId.make("env-2"),
+          threadId: ThreadId.make("remote"),
+          label: "Studio",
+          title: "Read the notes",
+        },
+        thread,
+      }),
+    ).toMatchObject({
+      kind: "thread",
+      value: "[Read the notes](t3-thread://v2/env-2/remote)",
+      successTitle: "Cell copied",
+    });
+  });
+
   it("the shortcut and palette copy the active panel first, then the Cell or its PR", () => {
     expect(commandPalette).toMatch(
       /value: "action:copy-thread-reference",\s*searchTerms: \[\.\.\.activeThreadReferenceCopyTarget\.paletteSearchTerms\],\s*title: activeThreadReferenceCopyTarget\.paletteTitle,/,

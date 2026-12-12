@@ -48,6 +48,7 @@ import {
   SharedTooltipTrigger,
   shouldShowInstanceBadge,
   useEnvironmentModelPreferences,
+  useOwnerWindow,
   useProviderWorkspaceSnapshotRefresh,
   useToggleEnvironmentModelFavorite,
 } from "../upstream/modelPick";
@@ -132,6 +133,7 @@ const pickKey = (instanceId: ProviderInstanceId, slug: string) => `${instanceId}
 
 export function PickLineup(props: PickLineupProps) {
   const { searchInputRef } = props;
+  const view = useOwnerWindow();
   const messages = useMessages();
   const navigate = useNavigate();
   const slots = use(PickSlots);
@@ -141,7 +143,7 @@ export function PickLineup(props: PickLineupProps) {
   const [query, setQuery] = useState("");
   const linesRef = useRef<HTMLDivElement>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- tells T3's global shortcuts the picker is open, as its list does
-  useLayoutEffect(() => registerModelPickerContent(), []);
+  useLayoutEffect(() => registerModelPickerContent(view.document), [view]);
   useProviderWorkspaceSnapshotRefresh({
     environmentId: props.environmentId,
     gitCwd: props.workspaceCwd ?? null,
@@ -360,7 +362,7 @@ export function PickLineup(props: PickLineupProps) {
     if (event.defaultPrevented || event.repeat || event.isComposing || event.keyCode === 229) {
       return;
     }
-    if (isCommandPaletteOpen()) return;
+    if (isCommandPaletteOpen(view)) return;
     const command = resolveShortcutCommand(event, props.keybindings ?? serverKeybindings, {
       platform: navigator.platform,
       context: {
@@ -374,7 +376,7 @@ export function PickLineup(props: PickLineupProps) {
       event.stopPropagation();
       const lines = lineElements().filter((line) => chipsIn(line).length > 0);
       if (lines.length === 0) return;
-      const focused = document.activeElement?.closest("[data-pick-line]");
+      const focused = view.document.activeElement?.closest("[data-pick-line]");
       const from = lines.findIndex((line) =>
         focused ? line === focused : line.querySelector('[aria-pressed="true"]'),
       );
@@ -391,9 +393,9 @@ export function PickLineup(props: PickLineupProps) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- listens on the window for T3's picker shortcuts while the pick is open, as its list did
   useEffect(() => {
     const listener = (event: globalThis.KeyboardEvent) => onWindowKeyDown(event);
-    window.addEventListener("keydown", listener, true);
-    return () => window.removeEventListener("keydown", listener, true);
-  }, []);
+    view.addEventListener("keydown", listener, true);
+    return () => view.removeEventListener("keydown", listener, true);
+  }, [view]);
 
   const activeLine = lines.find(
     (line) =>

@@ -30,6 +30,7 @@ export {
   hasProviderSetup,
 } from "../../components/chat/ProviderStatusBanner";
 export { useProviderWorkspaceSnapshotRefresh } from "../../components/chat/useProviderWorkspaceSnapshotRefresh";
+export { useOwnerWindow } from "../../lib/ownerWindow";
 export { registerModelPickerContent } from "../../modelPickerVisibility";
 export {
   isProviderInstancePickerReady,

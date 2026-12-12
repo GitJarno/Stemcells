@@ -1,3 +1,5 @@
+import * as NodeOS from "node:os";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as FileSystem from "effect/FileSystem";
 import * as Layer from "effect/Layer";
@@ -6,6 +8,19 @@ import * as ServerConfig from "../../config.ts";
 import * as DirectEndpoints from "../../environment/DirectEndpoints.ts";
 import type * as ServerEnvironment from "../../environment/ServerEnvironment.ts";
 import { onMarkPath } from "./tailscale.ts";
+
+// SSH discovery runs on client connect. Only Firefox profile locks need hostname aliases.
+const interfaceAddresses = Layer.succeed(
+  HostProcess.Addresses,
+  Effect.sync(
+    () =>
+      new Set(
+        Object.values(NodeOS.networkInterfaces()).flatMap(
+          (entries) => entries?.map((entry) => entry.address) ?? [],
+        ),
+      ),
+  ),
+);
 
 // Upstream names this computer's Tailscale address to clients only behind its own Tailscale
 // switch, which relaunches the app. Phones over Tailscale are ours (`tailscale/StemcellsTailscale.ts`):
@@ -45,4 +60,4 @@ export const directEndpoints = <E, R>(
         }),
       });
     }),
-  ).pipe(Layer.provide(environment));
+  ).pipe(Layer.provide(environment), Layer.merge(interfaceAddresses));

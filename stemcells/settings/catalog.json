@@ -1100,6 +1100,12 @@
       "page": "/settings/keybindings"
     },
     {
+      "id": "keybinding-thread.popout",
+      "title": "Cell: Pop Out into Window",
+      "page": "/settings/keybindings",
+      "anchor": "keybindings"
+    },
+    {
       "id": "keybinding-thread.previous",
       "title": "Cell: Previous",
       "page": "/settings/keybindings"

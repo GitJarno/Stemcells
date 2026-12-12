@@ -69,7 +69,7 @@ describe("Look's contracts with upstream's right panel", () => {
   it("closing keeps the panel's surfaces, and reopening shows the one it showed", () => {
     const ref = threadRefOf(thread);
     useRightPanelStore.getState().openFile(ref, "src/garden.ts");
-    useRightPanelStore.getState().toggle(ref, "diff");
+    useRightPanelStore.getState().open(ref, "diff");
     expect(panel(thread).isOpen).toBe(true);
 
     closeCellPanel(thread);
@@ -135,7 +135,7 @@ describe("Look's contracts with upstream's right panel", () => {
   });
 
   it("a draft's panel is its thread's, so sending the draft keeps Look's Cell", () => {
-    useRightPanelStore.getState().toggle(threadRefOf(asDraft), "files");
+    useRightPanelStore.getState().open(threadRefOf(asDraft), "files");
     expect(panel(thread).isOpen).toBe(true);
   });
 
@@ -155,7 +155,9 @@ describe("Look's contracts with upstream's right panel", () => {
     expect(selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, ref)).toBe(
       null,
     );
-    expect(chatView).toContain("selectActiveRightPanelSurface(state.byThreadKey, activeThreadRef)");
+    expect(chatView).toMatch(
+      /const activeRightPanelSurface = rightPanelState\.isOpen\s*\? \(rightPanelState\.surfaces\.find\(\(surface\) => surface\.id === rightPanelState\.activeSurfaceId\) \?\?\s*null\)\s*: null;/,
+    );
     expect(chatView).toContain("activeSurfaceId={renderedRightPanelSurface?.id ?? null}");
     expect(rightPanelTabs).toMatch(/props\.activeSurfaceId === null \? \(\s*<RightPanelEmptyState/);
 
@@ -219,7 +221,10 @@ describe("Look's contracts with upstream's right panel", () => {
     expect(RIGHT_PANEL_INLINE_LAYOUT_MEDIA_QUERY).toBe("(max-width: 980px)");
     expect(chatView).toContain("const prefersPlanSidebarSheet = useRightPanelSheetLayout();");
     expect(chatView).toMatch(
-      /const rightPanelState = useRightPanelStore\(\(state\) =>\s*selectThreadRightPanelState\(state\.byThreadKey, activeThreadRef\),?\s*\);/,
+      /const storedRightPanelState = useRightPanelStore\(\(state\) =>\s*selectThreadRightPanelState\(state\.byThreadKey, activeThreadRef\),?\s*\);/,
+    );
+    expect(chatView).toMatch(
+      /const rightPanelState = poppedOut\s*\? withoutConversationSurfaces\(storedRightPanelState\)\s*: storedRightPanelState;/,
     );
     expect(chatView).toContain(
       "const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;",

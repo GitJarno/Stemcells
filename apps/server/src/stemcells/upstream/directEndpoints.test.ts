@@ -1,3 +1,5 @@
+import * as NodeOS from "node:os";
+import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { it } from "@effect/vitest";
 import * as Effect from "effect/Effect";
@@ -73,6 +75,17 @@ const onLoopback = Layer.effect(
   Effect.map(ServerConfig.ServerConfig, (config) => ({ ...config, host: "127.0.0.1" })),
 ).pipe(Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "sc-direct-" })));
 
+const layer = (asked: Ref.Ref<number>) =>
+  directEndpoints(
+    DirectEndpoints.make,
+    Layer.mock(ServerEnvironment.ServerEnvironment)({
+      getEnvironmentId: Effect.succeed(EnvironmentId.make("serve-test")),
+    }),
+  ).pipe(
+    Layer.provideMerge(Layer.mergeAll(onLoopback, tailscaleUp(asked), serveAnswers)),
+    Layer.provideMerge(NodeServices.layer),
+  );
+
 /** What the server tells clients, with phones over Tailscale `on` or not, and how often it asked Tailscale. */
 const told = (on: boolean) =>
   Effect.gen(function* () {
@@ -87,23 +100,24 @@ const told = (on: boolean) =>
       }
       const service = yield* DirectEndpoints.DirectEndpoints;
       return yield* service.resolve();
-    }).pipe(
-      Effect.provide(
-        directEndpoints(
-          DirectEndpoints.make,
-          Layer.mock(ServerEnvironment.ServerEnvironment)({
-            getEnvironmentId: Effect.succeed(EnvironmentId.make("serve-test")),
-          }),
-        ).pipe(
-          Layer.provideMerge(Layer.mergeAll(onLoopback, tailscaleUp(asked), serveAnswers)),
-          Layer.provideMerge(NodeServices.layer),
-        ),
-      ),
-    );
+    }).pipe(Effect.provide(layer(asked)));
     return { endpoints, asked: yield* Ref.get(asked) };
   });
 
 describe("the server's addresses for clients", () => {
+  it.effect("discovers SSH targets from the interfaces without resolving the machine name", () =>
+    Effect.gen(function* () {
+      const byName = yield* HostProcess.Addresses;
+      const asked = yield* Ref.make(0);
+      const addresses = yield* HostProcess.Addresses.pipe(Effect.provide(layer(asked)));
+      expect(addresses).not.toBe(byName);
+      const here = Object.values(NodeOS.networkInterfaces()).flatMap(
+        (entries) => entries?.map((entry) => entry.address) ?? [],
+      );
+      expect(yield* addresses).toEqual(new Set(here));
+    }),
+  );
+
   it.effect("names this computer's Tailscale address while phones over Tailscale are on", () =>
     Effect.gen(function* () {
       expect((yield* told(true)).endpoints).toEqual([

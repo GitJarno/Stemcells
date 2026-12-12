@@ -78,3 +78,6 @@ apps/web/src/components/ChatView.bootstrapThreadModel.browser.test.tsx | the emp
 apps/web/src/components/ChatView.bootstrapThreadModel.browser.test.tsx | keeps Codex while it is still being checked | reads the model button as "GPT-5.4", which our names read "GPT 5.4" (stemcells/models/names.ts)
 apps/web/src/components/Sidebar.search.browser.test.tsx | reopens and clears recent searches | types in upstream's sidebar search ("Search threads"), which Stemcells' column replaces with its own
 apps/web/src/components/Sidebar.search.browser.test.tsx | shares recent searches across tabs and keeps them for the session when storage is full | types in upstream's sidebar search ("Search threads"), which Stemcells' column replaces with its own
+apps/web/src/hooks/useCopyToClipboard.test.ts | falls back to the thread reference when a browser tab is blank | expects a hosted link. Copy Cell returns a local link (copyCell.test.ts).
+apps/web/src/hooks/useCopyToClipboard.test.ts | copies side chat and linked thread references when open in the right panel | expects hosted links. Copy Cell names the Cell and its machine (copyCell.test.ts).
+apps/web/src/hooks/useCopyToClipboard.test.ts | preserves thread and linked PR fallback when the right panel is closed | expects a hosted link. Copy Cell keeps the PR target and copies a local Cell link otherwise (copyCell.test.ts).
