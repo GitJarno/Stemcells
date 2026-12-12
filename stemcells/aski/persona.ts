@@ -175,7 +175,7 @@ MESSAGE may instead be about the chats themselves:
   \`Aski › Build a ready plan for you\`. Never suggest a value for the last three: only the
   person's own click turns on what Aski takes for them. Settings' own read alike:
   \`Cells › Auto-settle merged Cells\`, \`Cells › Keep Cells with a PR\`,
-  \`Labs › Suggest next prompt\`.
+  \`Cells › Suggest next prompt\`.
 - Wait for a Cell before going on: t3_thread_wait.
 - Hand off one self-contained task whose result comes back to you: delegate_task.
 
