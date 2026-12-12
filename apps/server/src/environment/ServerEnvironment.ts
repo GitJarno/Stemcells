@@ -1,7 +1,7 @@
 import {
   EnvironmentId,
   ORCHESTRATION_PROTOCOL_VERSION,
-  FILE_ATTACHMENT_MAX_UPLOAD_BYTES,
+  PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   type ExecutionEnvironmentDescriptor,
 } from "@t3tools/contracts";
 import * as HostProcess from "@t3tools/shared/HostProcess";
@@ -160,12 +160,8 @@ const makeIdentity = Effect.gen(function* () {
     ),
   );
 
-  const environmentIdRaw = yield* Effect.gen(function* () {
-    const persisted = yield* readPersistedEnvironmentId;
-    if (persisted) {
-      return persisted;
-    }
-
+  let environmentIdRaw = yield* readPersistedEnvironmentId;
+  if (!environmentIdRaw) {
     const generated = yield* random.uuidV4();
     yield* persistEnvironmentId(generated, "create");
     let winner = yield* readPersistedEnvironmentId;
@@ -179,8 +175,8 @@ const makeIdentity = Effect.gen(function* () {
         environmentIdPath: serverConfig.environmentIdPath,
       });
     }
-    return winner;
-  });
+    environmentIdRaw = winner;
+  }
 
   const environmentId = EnvironmentId.make(environmentIdRaw);
   return ServerEnvironmentIdentity.of({
@@ -233,7 +229,7 @@ export const make = Effect.gen(function* () {
       accessTokenRenewal: true,
       sessionKeyPairing: true,
       questionAttachments: true,
-      fileAttachments: { maxUploadBytes: FILE_ATTACHMENT_MAX_UPLOAD_BYTES },
+      fileAttachments: { maxUploadBytes: PROVIDER_SEND_TURN_MAX_FILE_BYTES },
       pullRequests: true,
       pullRequestChecks: true,
       issues: true,
@@ -250,6 +246,7 @@ export const make = Effect.gen(function* () {
       storageCleanupRun: true,
       databaseStorage: true,
       otlpEndpointCheck: true,
+      textGeneratorUpdates: true,
       secretSourceCheck: true,
       projectWorktreeCleanup: true,
       settledWorktreeCleanup: true,
@@ -295,9 +292,11 @@ export const make = Effect.gen(function* () {
       oneTimeSchedules: true,
       freshContext: true,
       scheduledTaskThreadModes: true,
+      scheduledTaskGateScripts: true,
       npmReleaseLookup: true,
       voiceTranscription: isSpeechPlatformSupported(hostPlatform, hostArchitecture, hostLibc),
       cloudVoiceTranscription: true,
+      voicePcm16: true,
       ...(serverSelfUpdate === null ? {} : { serverSelfUpdate }),
       ...(serverInstallation === null ? {} : { serverInstallation }),
       ...(serverSelfUpdate === "boot-service" || desktopAppUpdate

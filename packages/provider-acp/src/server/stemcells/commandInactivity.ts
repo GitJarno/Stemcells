@@ -18,9 +18,11 @@ export function acpToolInactivityPause(
   tools: Iterable<AcpToolCallState>,
   statusOf: (status: AcpToolCallState["status"]) => string,
   commandHold: CommandHoldPolicy | undefined,
+  ignoreTool?: (tool: AcpToolCallState) => boolean,
 ): PromptInactivityPause {
   let runningCommand = false;
   for (const tool of tools) {
+    if (ignoreTool?.(tool)) continue;
     const status = statusOf(tool.status);
     if (status !== "pending" && status !== "running" && status !== "waiting") continue;
     if (status === "running" && commandHold?.isCommand(tool) === true) {

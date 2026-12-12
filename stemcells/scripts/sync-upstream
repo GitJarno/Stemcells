@@ -39,12 +39,12 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$(git rev-parse --show-toplevel)"
 
-GATES=(drift outbound typecheck lint ours upstream-packages upstream-web upstream-server build boot outbound-live workflows)
+GATES=(outbound drift typecheck lint ours upstream-packages upstream-web upstream-server build boot outbound-live workflows)
 # What a pull request must pass before it merges (stemcells/scripts/check-local):
 # the one list, for check-local and the check workflow alike. The build is in
 # it: a change can pass every test and still leave install-app nothing to
 # build, as the name check (nameTransform.ts) runs only in a build.
-CHECK=(drift outbound typecheck lint ours build)
+CHECK=(outbound drift typecheck lint ours build)
 summary=${SYNC_SUMMARY:-/dev/null}
 mode=${1:-}
 
@@ -70,8 +70,9 @@ gate_outbound() {
     apps/server/src/stemcells/upstream/analytics.contract.test.ts &&
     pnpm exec vp test run --project root stemcells/privacy
 }
-gate_typecheck() { pnpm exec vp run -r --concurrency-limit 4 typecheck; }
-gate_lint() { pnpm lint; }
+# Marketing is the only separate type check. Upstream checks all other types in Oxlint.
+gate_typecheck() { pnpm exec vp run --filter @t3tools/marketing typecheck; }
+gate_lint() { pnpm exec effect-tsgo vp lint; }
 # Our layer: each app's tests run with its own config, which carries our
 # substitutes for upstream modules. Upstream's React Compiler coverage holds
 # our components too, beyond what lint sees, so it runs here, on every pull

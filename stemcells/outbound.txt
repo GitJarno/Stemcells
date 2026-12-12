@@ -35,7 +35,6 @@ host platform.openai.com doc links in the generated Codex schema
 host developers.openai.com a comment citing image-cost docs
 host platform.claude.com a comment citing vision docs
 host www.w3.org XML and SVG namespaces
-host a.dev an example in a comment
 host poke.com Settings' use-it-in-another-app list: a link the person opens themselves, never fetched
 host claude.com Settings' use-it-in-another-app list: a link the person opens themselves, never fetched
 host x.ai Settings' use-it-in-another-app list: a link the person opens themselves, never fetched

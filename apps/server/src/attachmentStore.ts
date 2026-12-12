@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off
 import * as StemcellsOffload from "./stemcells/upstream/attachmentsOffload.ts";
+// oxlint-disable effecttsgo/node-builtin-import -- attachment ids and lookups are synchronous helpers: sha256 and randomUUID ids plus existsSync probes
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
