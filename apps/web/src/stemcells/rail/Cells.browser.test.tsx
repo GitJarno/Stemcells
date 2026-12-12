@@ -3,7 +3,7 @@ import "../tokens/stemcells.css";
 
 import type { ReactElement, ReactNode } from "react";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { page, userEvent } from "vite-plus/test/browser";
+import { cdp, page, userEvent } from "vite-plus/test/browser";
 
 import {
   clearPlannedRows,
@@ -399,6 +399,27 @@ function Column() {
 }
 
 describe("the Cells' column", () => {
+  it("gives Search and New Cell separate full-sized touch targets", async () => {
+    const touch = async (enabled: boolean) => {
+      await cdp().send("Emulation.setTouchEmulationEnabled", { enabled, maxTouchPoints: 1 });
+    };
+    await touch(true);
+    await using _touch = { [Symbol.asyncDispose]: () => touch(false) };
+    setup(null);
+    await using screen = await render(<Column />);
+    const search = screen.getByRole("button", { name: /^Search/ }).element();
+    const create = screen.getByRole("button", { name: "New Cell" }).element();
+    for (const button of [search, create]) {
+      const box = button.getBoundingClientRect();
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+      for (const x of [box.left + 2, box.right - 2]) {
+        expect(document.elementFromPoint(x, box.top + box.height / 2)?.closest("button")).toBe(
+          button,
+        );
+      }
+    }
+  });
+
   it("opens on every Cell active, pins first then by the time each row shows, each saying where it stands", async () => {
     setup(null);
     await using screen = await render(<Column />);
