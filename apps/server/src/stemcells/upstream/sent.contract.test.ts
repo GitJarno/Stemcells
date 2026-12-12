@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the repository's source on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the repository's source on disk.
 /**
  * Usage › Devices relies on upstream twice. Its projection keeps each message's `createdBy` and
  * `creationSource`, which say who sent it and from which app; and its socket reads the client's

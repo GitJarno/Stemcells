@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the phone's sources.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
@@ -65,7 +64,7 @@ const SAID = {
   ],
   "thread-work-log.tsx": ["? gt`Opens this Subcell. Long press to copy.`"],
   "ProviderSubagentBar.tsx": ["gt`${{ modelDescription }} Subcell, ${{ statusLabel }}."],
-  "SubagentStopButton.tsx": [
+  "useSubagentStop.ts": [
     ": gt`Could not stop Subcell`",
     "? gt`Stopping Subcell ${{ label }}`",
     ": gt`Stop Subcell ${{ label }}`",

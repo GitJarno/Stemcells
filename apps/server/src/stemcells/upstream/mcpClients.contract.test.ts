@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads McpOAuth's source.
+// oxlint-disable effecttsgo/node-builtin-import -- reads McpOAuth's source.
 /**
  * An outside MCP client's thread links are the `t3-thread://` links Stemcells' own clients read,
  * never one through T3's hosted app (`mcpClients.ts`). A failure after a sync names what moved:

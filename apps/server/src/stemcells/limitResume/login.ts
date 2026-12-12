@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - `security` and `claude auth status` are command line tools with no Effect counterpart, and a hash keeps the account out of memory.
+// oxlint-disable effecttsgo/node-builtin-import -- `security` and `claude auth status` are command line tools with no Effect counterpart, and a hash keeps the account out of memory.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";

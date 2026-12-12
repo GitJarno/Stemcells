@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - runs check-local in a scratch git repository.
+// oxlint-disable effecttsgo/node-builtin-import -- runs check-local in a scratch git repository.
 /**
  * check-local's guard: it runs only our own, a pull request the account running it opened from a
  * branch of this repository, or a commit on one of origin's branches. Anyone else's never runs on

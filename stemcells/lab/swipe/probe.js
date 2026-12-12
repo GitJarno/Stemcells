@@ -51,12 +51,12 @@
   // Each on its own, not the subtree: a chat streaming on a page writes styles all the time.
   const hold = proxy?.querySelector("[data-stemcells-hold]");
   const strip = proxy?.querySelector("[data-stemcells-strip]");
-  proxy && writes.observe(proxy, { attributes: true, attributeFilter: ["data-moving"] });
-  hold && writes.observe(hold, { attributes: true, attributeFilter: ["data-knots"] });
-  strip && writes.observe(strip, { attributes: true, attributeFilter: ["style"] });
+  if (proxy) writes.observe(proxy, { attributes: true, attributeFilter: ["data-moving"] });
+  if (hold) writes.observe(hold, { attributes: true, attributeFilter: ["data-knots"] });
+  if (strip) writes.observe(strip, { attributes: true, attributeFilter: ["style"] });
   // The tab turning: its page comes on stage.
   const stage = { attributes: true, subtree: true, attributeFilter: ["data-on-stage"] };
-  strip && writes.observe(strip, stage);
+  if (strip) writes.observe(strip, stage);
   // Where the main thread has the strip, in pages.
   lab.position = () => {
     const pages = document.querySelector("[data-stemcells-pages]");

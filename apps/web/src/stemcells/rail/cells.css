@@ -87,6 +87,11 @@
   gap: var(--sc-space-xs);
   padding: 0 var(--sc-space-md) var(--sc-space-md);
 }
+@media (pointer: coarse) {
+  [data-cells-top] {
+    --stemcells-rail-plate: max(44px, 2rem);
+  }
+}
 [data-cells-search] {
   display: flex;
   flex: 1;

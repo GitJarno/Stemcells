@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - The phone's side of HPKE, rebuilt from node:crypto's ECDH and AES-GCM.
+// oxlint-disable effecttsgo/node-builtin-import -- The phone's side of HPKE, rebuilt from node:crypto's ECDH and AES-GCM.
 import * as NodeCrypto from "node:crypto";
 
 import { AES_256_GCM, keyScheduleOf, SEAL_INFO } from "./seal.ts";

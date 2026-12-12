@@ -132,7 +132,12 @@ export function StillImage(props: {
             data-thread-find-ignore
             className="flex size-full items-center justify-center gap-1.5 p-2 text-center text-xs text-muted-foreground"
           >
-            <TriangleAlertIcon aria-hidden className="size-3.5 shrink-0" />
+            <TriangleAlertIcon
+              aria-hidden={!name}
+              aria-label={name || undefined}
+              role={name ? "img" : undefined}
+              className="size-3.5 shrink-0"
+            />
             {[gt`Image unavailable`, props.unavailableDetail].filter(Boolean).join(" · ")}
           </span>
         ) : src !== null ? (

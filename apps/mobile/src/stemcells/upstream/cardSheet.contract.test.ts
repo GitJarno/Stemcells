@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's file: Node can't load React Native.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";

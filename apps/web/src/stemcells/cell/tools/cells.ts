@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - a command line: it reads arguments and writes files.
+// oxlint-disable effecttsgo/node-builtin-import -- a command line: it reads arguments and writes files.
 // `stemcells/scripts/cells`: draw, check and lay out Cell art from a
 // worktree, with no dev server. Usage: `stemcells/docs/cell-art.md`.
 

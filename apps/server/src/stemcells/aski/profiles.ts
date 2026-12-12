@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the person's global CLAUDE.md from their home folder when present.
 import * as NodeOS from "node:os";
 
 import * as Clock from "effect/Clock";

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's launch handler from its source.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's launch handler from its source.
 /**
  * What the read scope leans on, driven through upstream's own toolkits on its orchestrator. A
  * failure means a Cell reads another repository's chats, or lost one it should reach.

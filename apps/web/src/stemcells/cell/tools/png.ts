@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - the tools write files from node.
 // PNG and animated PNG, written by hand: eight-bit RGBA, no filter, one
 // deflate stream a frame. Enough for pixel art, and no dependency.
 

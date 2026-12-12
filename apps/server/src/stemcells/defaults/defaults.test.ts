@@ -17,13 +17,13 @@ const layerServer = () =>
 
 it.layer(NodeServices.layer)("Stemcells' defaults, on start", (it) => {
   it.effect(
-    "turn settling on merge off, auto-resume and prompt suggestions on, recorded as applied",
+    "turn settling on merge off and auto-resume on, leaving prompt suggestions to upstream",
     () =>
       Effect.gen(function* () {
         const fs = yield* FileSystem.FileSystem;
         assert.isTrue(yield* UpstreamDefaults.readSwitch("sidebarAutoSettleOnMerge"));
         assert.isFalse(yield* UpstreamDefaults.readSwitch("autoResumeLimitedThreads"));
-        assert.isFalse(yield* UpstreamDefaults.readSwitch("promptSuggestionsEnabled"));
+        assert.isTrue(yield* UpstreamDefaults.readSwitch("promptSuggestionsEnabled"));
 
         yield* applyDefaults();
         assert.isFalse(yield* UpstreamDefaults.readSwitch("sidebarAutoSettleOnMerge"));
@@ -34,7 +34,16 @@ it.layer(NodeServices.layer)("Stemcells' defaults, on start", (it) => {
         );
         assert.isString(applied.sidebarAutoSettleOnMerge);
         assert.isString(applied.autoResumeLimitedThreads);
+        assert.isUndefined(applied.promptSuggestionsEnabled);
       }).pipe(Effect.provide(layerServer())),
+  );
+
+  it.effect("keep a prompt suggestion opt-out even before the first start", () =>
+    Effect.gen(function* () {
+      yield* UpstreamDefaults.setSwitch("promptSuggestionsEnabled", false);
+      yield* applyDefaults();
+      assert.isFalse(yield* UpstreamDefaults.readSwitch("promptSuggestionsEnabled"));
+    }).pipe(Effect.provide(layerServer())),
   );
 
   it.effect("keep what the person turns back", () =>

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's source files on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's source files on disk.
 /**
  * What the chat's scroll indicator (`scrollIndicator/`) relies on in upstream: T3's ask marks
  * (its timeline minimap), found by the attributes upstream's own code and tests use, whichever

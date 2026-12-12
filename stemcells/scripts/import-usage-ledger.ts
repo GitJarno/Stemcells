@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-console, effecttsgo/node-builtin-import -- The standalone importer reads the ledger from disk and prints its result.
 // Copies the original app's usage ledger into Stemcells' usage history, for transcripts the Usage
 // page's scan no longer finds. Rerun freely: the newest ledger replaces each transcript it
 // names. Reads only the ledger, writes only the history.

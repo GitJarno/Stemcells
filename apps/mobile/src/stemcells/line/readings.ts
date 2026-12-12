@@ -46,7 +46,8 @@ function publish(environmentId: string, next: Reading | null) {
     forgetServerAski(environmentId);
   } else {
     map.set(environmentId, next);
-    if (next.state !== "none" && next.list?.askiThreadId !== undefined) {
+    // An unreachable machine repeats the old list, which can predate a successful Fresh Aski.
+    if (next.state === "read" && next.list.askiThreadId !== undefined) {
       noteServerAski(environmentId, next.list.askiThreadId, next.list.askiPastThreadIds ?? []);
     }
   }

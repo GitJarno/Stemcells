@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads our files on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads our files on disk.
 /**
  * Every way our part of the repo starts Electron goes through
  * stemcells/lab/electron, which loads never-shown.cjs: a lab script or

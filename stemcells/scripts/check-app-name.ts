@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-console, effecttsgo/node-builtin-import -- The standalone verifier reads built files and prints diagnostics.
 // Whether a built Stemcells says "T3 Code" only inside words stemcells/brand/nameTransform.ts
 // keeps, and holds none of T3's own identifiers (stemcells/privacy/built.ts), in what an install
 // ships: a folder whole, or the server, web and desktop main inside an archive. Exits 1 on either.

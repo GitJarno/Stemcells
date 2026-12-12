@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads t3_thread_send's service source.
+// oxlint-disable effecttsgo/node-builtin-import -- reads t3_thread_send's service source.
 /**
  * No Cell runs on Aski's provider instance, whose launch arguments carry Aski's persona. The
  * server refuses a Cell started there, and a message to a Cell made there before runs on the

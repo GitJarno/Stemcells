@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - hashes frames the way the fixture was made.
+// oxlint-disable effecttsgo/node-builtin-import -- hashes frames the way the fixture was made.
 import * as NodeAssert from "node:assert/strict";
 import * as NodeCrypto from "node:crypto";
 import { test } from "vite-plus/test";

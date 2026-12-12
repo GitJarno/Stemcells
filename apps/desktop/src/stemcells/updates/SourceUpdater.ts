@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The updater runs git, the build and the swap, each a Node child process.
+// oxlint-disable effecttsgo/node-builtin-import -- The updater runs git, the build and the swap, each a Node child process.
 /**
  * Takes only electron-updater's place beneath upstream's `DesktopUpdates`, with git and
  * `stemcells/scripts/install-app`: check fetches the channel's tip, download stages a build,

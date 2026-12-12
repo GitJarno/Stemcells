@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - "yesterday" and "last week" are the reader's own calendar's, and the phone reads this file too.
+// oxlint-disable effecttsgo/global-date -- "yesterday" and "last week" are the reader's own calendar's, and the phone reads this file too.
 /**
  * The time a question names ("two days ago", "last week", "on Tuesday", "in March"), read by
  * code against the reader's own clock and calendar. A loose phrase gets a loose window: a Cell

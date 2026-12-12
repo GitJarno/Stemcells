@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - runs Node children with the lab's network hook.
+// oxlint-disable effecttsgo/node-builtin-import -- runs Node children with the lab's network hook.
 /**
  * The outbound gate's runtime half (outbound-live.mjs) sees every contact the running app makes
  * and lets none leave: Node lookups and sockets beyond loopback are logged and fail

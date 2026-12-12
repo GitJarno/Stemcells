@@ -7,8 +7,8 @@
 export const TAKEN = 1.4;
 /** A scene's clock starts here, so every episode before the visit has a whole past. */
 export const CLOCK_START = 1000;
-/** The moment Reduce Motion holds. */
-export const STILL_AT = 1003.1;
+/** The moment Reduce Motion holds, clear of both scenes' blinks. */
+export const STILL_AT = 1005.8;
 
 /** The scenes the page plays: the koi pond for a project, the fireside for a casual chat. */
 export type SceneName = "pond" | "fireside";

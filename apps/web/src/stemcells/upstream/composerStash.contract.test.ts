@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the stylesheet on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the stylesheet on disk.
 /**
  * What the stash on the Cell's ledge (`composer/LineStash.tsx`, via the `ComposerStashBadge`
  * substitute) relies on in upstream. A failure after a sync names the contract that moved; the

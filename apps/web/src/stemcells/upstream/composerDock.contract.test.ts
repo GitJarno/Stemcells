@@ -1,9 +1,7 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the stylesheet on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the stylesheet on disk.
 /**
- * What the dock's CSS (`tabs/workspace.css`) relies on in upstream's composer: an approval drops
- * the controls row, whose height the box keeps; T3's banners attach above the box inside the
- * form as insets with their own outline colour, over a box with its own rounded outline. A
- * failure after a sync: the box shrinks under an approval, or a banner and box read as two.
+ * The dock's CSS (`tabs/workspace.css`) relies on upstream keeping the controls row during
+ * approvals and attaching banners inside the form, above the box's own rounded outline.
  */
 import * as NodeFS from "node:fs";
 
@@ -18,10 +16,9 @@ const workspaceCss = NodeFS.readFileSync(new URL("../tabs/workspace.css", import
 
 describe("the composer's dock and upstream", () => {
   it("an approval keeps the controls row, so the box keeps its height with no help", () => {
-    // Only a collapsed phone composer, while no dictation runs, drops the row;
-    // workspace.css no longer pads the field for a missing row while an approval waits.
-    expect(chatComposer).toMatch(
-      /\{isComposerCollapsedMobile && speechInput\.state\.phase === "idle" \? null : \(\s*<div\s*data-chat-composer-footer="true"/,
+    // A collapsed phone composer keeps the footer for dictation, downloads and setup.
+    expect(chatComposer.replace(/^\s*\/\/[^\n]*/gm, "")).toMatch(
+      /\{isComposerCollapsedMobile &&\s*speechInput\.state\.phase === "idle" &&\s*speechDownload === null &&\s*!speechInput\.setup\.open \? null : \(\s*<div\s+data-chat-composer-footer="true"/,
     );
     expect(chatComposer).toMatch(/data-chat-composer-surface="true"/);
     expect(chatComposer).toMatch(/data-chat-composer-body="true"/);

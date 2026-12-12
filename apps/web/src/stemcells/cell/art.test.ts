@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the art's folder, as the kit's tools do.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the art's folder, as the kit's tools do.
 import * as NodeFS from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 

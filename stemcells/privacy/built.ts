@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - parses upstream's .env.example, outside any runtime.
 import * as NodeUtil from "node:util";
 
 import { isCloudSwitch } from "./switches.ts";

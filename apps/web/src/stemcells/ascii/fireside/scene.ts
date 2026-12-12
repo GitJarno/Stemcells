@@ -65,8 +65,10 @@ export class Fireside implements Scene {
    * How many casual chats came before this one: a star each. Once words are sent, this chat's own
    * star is on its way, and the count that now includes it is not taken.
    */
-  remembers(past: number): void {
-    if (this.#events.sent.length === 0) this.#past = past;
+  remembers(past: number): boolean {
+    if (this.#events.sent.length > 0 || this.#past === past) return false;
+    this.#past = past;
+    return true;
   }
 
   writes(t: number, on: boolean): void {
@@ -101,6 +103,10 @@ export class Fireside implements Scene {
     if (what === "mug") this.#events = pours(this.#events, t);
     else if (what === "wish") this.#events = wishes(this.#events, t);
     return what !== undefined;
+  }
+
+  clearSend(): void {
+    this.#events = { ...this.#events, sent: [] };
   }
 
   sends(t: number, words: string): void {

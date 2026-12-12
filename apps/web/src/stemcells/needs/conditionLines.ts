@@ -12,7 +12,7 @@ export interface ConditionLine {
   /** Its reset, as far as the provider said. */
   readonly when: string;
   /** What happens next, in a sentence. */
-  readonly then: string;
+  readonly next: string;
 }
 
 export function conditionLineOf(
@@ -28,7 +28,7 @@ export function conditionLineOf(
     return {
       ...base,
       when: "no reset stated",
-      then: one ? "Nothing carries it on." : "Nothing carries them on.",
+      next: one ? "Nothing carries it on." : "Nothing carries them on.",
     };
   }
   const at = whenOf(condition.resetAt, now, locale, timeZone);
@@ -39,13 +39,13 @@ export function conditionLineOf(
     return {
       ...base,
       when: past ? `reset ${at}` : `resets ${at}`,
-      then: left === 0 ? goes : `${goes.slice(0, -1)}, except ${left} you turned off.`,
+      next: left === 0 ? goes : `${goes.slice(0, -1)}, except ${left} you turned off.`,
     };
   }
   return {
     ...base,
     when: past ? `reset ${at}` : `resets ${at}`,
-    then: past
+    next: past
       ? one
         ? "It is still stopped."
         : "They are still stopped."

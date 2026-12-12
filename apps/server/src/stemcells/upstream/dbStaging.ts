@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Needs statfs to check local free space before deciding to stage VACUUM externally.
+// oxlint-disable effecttsgo/node-builtin-import -- Needs statfs to check local free space before deciding to stage VACUUM externally.
 import * as HostProcess from "@t3tools/shared/HostProcess";
 import * as Effect from "effect/Effect";
 import * as NodeFSP from "node:fs/promises";

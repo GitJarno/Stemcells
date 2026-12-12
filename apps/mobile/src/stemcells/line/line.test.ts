@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 
 import type { CellStanding, Need } from "./kit";
-import { askCount, chatAskIn, countsOf, lineOf, readsNextPage } from "./line";
+import { askCount, chatAskIn, countsOf, lineOf, nextAskOf, readsNextPage } from "./line";
 import type { Reading } from "./read";
 
 const NOW = "2026-10-27T12:00:00.000Z";
@@ -118,6 +118,7 @@ describe("the phone's home on the Cells' line", () => {
     expect(line.states.get("mini:m-done")?.stage).toBe("done");
     expect(line.unread.map((each) => each.id)).toEqual(["m-asks"]);
     expect(askCount(line)).toBe(1);
+    expect(nextAskOf(line)).toEqual({ first: line.unread[0], count: 1 });
   });
 
   it("lists every machine's asks oldest first, but the ones just answered", () => {
@@ -204,6 +205,7 @@ describe("the phone's home on the Cells' line", () => {
       since: each.id === "unread" ? "2026-10-27T09:30:00.000Z" : null,
     }));
     expect(line.needs.map((each) => each.id)).toEqual(["oldest", "parent", "recent"]);
+    expect(nextAskOf(line)).toEqual({ first: cell("oldest"), count: 4 });
     // Still awake, in its time slot: Input is a lens.
     expect(line.awake.map((each) => each.id)).toContain("answered");
   });

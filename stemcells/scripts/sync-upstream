@@ -39,12 +39,12 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 cd "$(git rev-parse --show-toplevel)"
 
-GATES=(drift outbound typecheck lint ours upstream-packages upstream-web upstream-server build boot outbound-live workflows)
+GATES=(outbound drift typecheck lint ours upstream-packages upstream-web upstream-server build boot outbound-live workflows)
 # What a pull request must pass before it merges (stemcells/scripts/check-local):
 # the one list, for check-local and the check workflow alike. The build is in
 # it: a change can pass every test and still leave install-app nothing to
 # build, as the name check (nameTransform.ts) runs only in a build.
-CHECK=(drift outbound typecheck lint ours build)
+CHECK=(outbound drift typecheck lint ours build)
 summary=${SYNC_SUMMARY:-/dev/null}
 mode=${1:-}
 
@@ -70,8 +70,9 @@ gate_outbound() {
     apps/server/src/stemcells/upstream/analytics.contract.test.ts &&
     pnpm exec vp test run --project root stemcells/privacy
 }
-gate_typecheck() { pnpm exec vp run -r --concurrency-limit 4 typecheck; }
-gate_lint() { pnpm lint; }
+# Marketing is the only separate type check. Upstream checks all other types in Oxlint.
+gate_typecheck() { pnpm exec vp run --filter @t3tools/marketing typecheck; }
+gate_lint() { pnpm exec effect-tsgo vp lint; }
 # Our layer: each app's tests run with its own config, which carries our
 # substitutes for upstream modules. Upstream's React Compiler coverage holds
 # our components too, beyond what lint sees, so it runs here, on every pull
@@ -229,7 +230,11 @@ gate_upstream_server() {
     # `git ls-files --deleted` runs in the deleted nested workspace before
     # `recreateWorkspace` recreates it (3a227f1ec, 2026-12-10; GitVcsDriver.ts
     # and its test are upstream's own, unchanged).
-    skip=$(skip_pattern "accepts the agy CLI without a harness sibling" \
+    # AssetAccess creates a 3,200-byte directory before it signs a URL.
+    # macOS has PATH_MAX 1024 and fails in mkdir. The phone exercises the
+    # long wire values without creating that directory.
+    skip=$(skip_pattern "issues URLs the contracts accept for images in deeply nested folders" \
+      "accepts the agy CLI without a harness sibling" \
       "opens the Linux and Windows Kiro IDE launchers without ide" \
       "explains that the linux-arm64 runtime needs 4 KiB pages when it aborts on a 16 KiB kernel" \
       "gives a synced namespace to an installed plugin, then the first synced row" \

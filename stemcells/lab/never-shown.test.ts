@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - loads the CommonJS lab helper.
+// oxlint-disable effecttsgo/node-builtin-import -- loads the CommonJS lab helper.
 /**
  * The lab helper's guard (never-shown.cjs), against a stand-in Electron: a
  * window it makes never shows or lands on a display, and one that does

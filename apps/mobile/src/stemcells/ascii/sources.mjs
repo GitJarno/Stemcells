@@ -4,7 +4,11 @@ import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 
-const ROOTS = ["apps/web/src/stemcells/ascii", "apps/web/src/stemcells/aski/math.ts"];
+const ROOTS = [
+  "apps/web/src/stemcells/ascii",
+  "apps/web/src/stemcells/aski/canon.ts",
+  "apps/web/src/stemcells/aski/math.ts",
+];
 
 function files(path) {
   if (NodeFS.statSync(path).isFile()) return [path];

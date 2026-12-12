@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off - Plain async over node:fs: a copy is made in the background by child processes, and upstream's asset route streams the file chosen here.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- Plain async over node:fs: a copy is made in the background by child processes, and upstream's asset route streams the file chosen here.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFSP from "node:fs/promises";
 import * as NodePath from "node:path";

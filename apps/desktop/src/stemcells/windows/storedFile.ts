@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The windows' file is read once, synchronously, as the app starts.
+// oxlint-disable effecttsgo/node-builtin-import -- The windows' file is read once, synchronously, as the app starts.
 /**
  * Stemcells: the windows' file as the app last left it. One the app can't
  * read (not readable at all, not JSON, or a book it doesn't know) is moved

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - runs the command line as node runs it, and reads what it writes.
+// oxlint-disable effecttsgo/node-builtin-import -- runs the command line as node runs it, and reads what it writes.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

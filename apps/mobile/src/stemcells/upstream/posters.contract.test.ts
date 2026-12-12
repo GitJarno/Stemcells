@@ -19,9 +19,7 @@ describe("a draft video's first frame", () => {
       new URL("../../components/VideoAttachmentTile.tsx", import.meta.url),
       "utf8",
     );
-    expect(tray).toContain(
-      `const sourceIdentifier = ${"`"}${trayPosterKey("${attachment.id}")}${"`"};`,
-    );
+    expect(tray).toContain(`const sourceIdentifier = \`${trayPosterKey("${attachment.id}")}\`;`);
     expect(tile).toContain("cacheKey={props.sourceIdentifier}");
   });
 });

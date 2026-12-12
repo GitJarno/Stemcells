@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's source files on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's source files on disk.
 /**
  * What scrollbars.css relies on in upstream to draw no scroll bar anywhere.
  * A failure here after a sync names the contract that moved: a bar may

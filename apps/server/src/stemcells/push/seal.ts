@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - HPKE is built from node:crypto's ECDH, HMAC and AES-GCM; Effect's Crypto has none of the three.
+// oxlint-disable effecttsgo/node-builtin-import -- HPKE is built from node:crypto's ECDH, HMAC and AES-GCM; Effect's Crypto has none of the three.
 /**
  * Seals a push so only the phone can read it: HPKE (RFC 9180) in base mode with
  * DHKEM(P-256, HKDF-SHA256), HKDF-SHA256 and AES-256-GCM, the suite CryptoKit's

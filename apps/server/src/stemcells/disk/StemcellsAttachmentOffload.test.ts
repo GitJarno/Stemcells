@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Uses real temp dirs for attachment copy/verify tests.
+// oxlint-disable effecttsgo/node-builtin-import -- Uses real temp dirs for attachment copy/verify tests.
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";

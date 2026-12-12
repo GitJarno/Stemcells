@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads our token sheet on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads our token sheet on disk.
 import * as NodeFS from "node:fs";
 import * as NodeURL from "node:url";
 import { describe, expect, it } from "vite-plus/test";

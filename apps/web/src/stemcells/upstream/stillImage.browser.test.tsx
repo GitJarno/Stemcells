@@ -48,6 +48,12 @@ async function arrive(box: StillBoxKind, src: string) {
 }
 
 describe("a chat's picture keeps its box", () => {
+  it("keeps the image description available when decoding fails", async () => {
+    await using screen = await render(<Picture box="frame" src="data:image/png;base64,AA==" />);
+    await expect.element(screen.getByRole("alert")).toBeVisible();
+    await expect.element(screen.getByRole("img", { name: "Shot" })).toBeInTheDocument();
+  });
+
   it("holds a reply's 16:9 frame from before its URL until it loads, the picture inside", async () => {
     const { screen, column, before, image } = await arrive("frame", "/favicon-32x32.png?frame");
     await using _ = screen;

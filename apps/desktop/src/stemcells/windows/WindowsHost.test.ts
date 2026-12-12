@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The test reads the windows' file the host writes.
+// oxlint-disable effecttsgo/node-builtin-import -- The test reads the windows' file the host writes.
 /**
  * The windows' host against a stand-in for Electron: pages boot, publish
  * and move over the windows' channels, windows open, fail and close, and

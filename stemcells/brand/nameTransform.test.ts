@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - sweeps upstream's sources on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- sweeps upstream's sources on disk.
 /**
  * Holds the name transform (`nameTransform.ts`) to the sources: it renames the exact words and
  * nothing else, and still finds some; every line it leaves is kept on purpose and still there;

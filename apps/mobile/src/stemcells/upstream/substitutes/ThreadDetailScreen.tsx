@@ -147,7 +147,7 @@ const Chat = memo(function Chat(props: ThreadDetailScreenProps) {
     [threadEnvironmentId, threadId, canOperateThread],
   );
   useClosesOnReturn(chat);
-  const aski = useIsAskiChat(threadId);
+  const aski = useIsAskiChat(threadId, threadEnvironmentId);
   const feed = usePlanFeed(
     useRecallFeed(props.selectedThreadFeed, threadEnvironmentId, aski),
     threadEnvironmentId,

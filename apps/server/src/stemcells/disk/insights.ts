@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Native `du` fast-path and lightweight read-only macOS probes (`tmutil`, `simctl`) run as short-lived child processes off the event loop.
+// oxlint-disable effecttsgo/node-builtin-import -- Native `du` fast-path and lightweight read-only macOS probes (`tmutil`, `simctl`) run as short-lived child processes off the event loop.
 import * as NodeChildProcess from "node:child_process";
 
 // Fast host-level signals that a plain directory walk misses or takes too long to compute:

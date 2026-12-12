@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads and writes the shared catalog.
+// oxlint-disable effecttsgo/node-builtin-import -- reads and writes the shared catalog.
 // The shared catalog the Mac and the phone read paths with is upstream's settings index and our
 // rows. When upstream adds, moves or renames a setting this fails; run it again with
 // STEMCELLS_WRITE_CATALOG=1 to write the catalog, which the formatter then lays out.
@@ -10,6 +10,7 @@ import { cellPlain } from "../../../../../stemcells/brand/cellWords.ts";
 import { withStemcellsName } from "../../../../../stemcells/brand/upstreamName.ts";
 import { WORD_TABLE } from "../../../../../stemcells/brand/wordTable.ts";
 import { BINDINGS, controlOf } from "../../../../../stemcells/settings/controls.ts";
+import { readSettingFence } from "../../../../../stemcells/settings/fence.ts";
 import {
   placeKey,
   placeOf,
@@ -58,6 +59,23 @@ describe("the settings catalog", () => {
       expect(placeKey(place)).toMatch(/^[a-z0-9_-]{1,128}$/i);
       expect(placeOf(placeKey(place), catalog)).toEqual(place);
     }
+  });
+
+  it("offers prompt suggestions in Cells and opens linked environments without a Labs switch", () => {
+    expect(
+      readSettingFence(
+        "Cells › Suggest next prompt = off\nEnvironments › Linked environments",
+        catalog,
+      ),
+    ).toMatchObject([
+      { place: { page: "/settings/threads", id: "prompt-suggestions" }, suggested: "off" },
+      { place: { page: "/settings/connections", id: "linked-environments" } },
+    ]);
+    expect(BINDINGS["prompt-suggestions"]).toEqual({
+      store: "server",
+      key: "promptSuggestionsEnabled",
+    });
+    expect(BINDINGS["linked-environments"]).toBeUndefined();
   });
 
   it("binds a card's control to a row it has, and to a key with a switch or a choice", () => {

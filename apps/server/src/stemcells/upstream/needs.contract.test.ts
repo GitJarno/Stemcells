@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the Claude adapter's source on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the Claude adapter's source on disk.
 /**
  * Upstream shapes Aski's needs list reads. A failure here after a sync
  * names what moved: a request kind with no card, a run status the list

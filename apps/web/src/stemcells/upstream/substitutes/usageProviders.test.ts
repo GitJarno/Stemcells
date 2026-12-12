@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the test reads the token sheet.
+// oxlint-disable effecttsgo/node-builtin-import -- the test reads the token sheet.
 import * as NodeFS from "node:fs";
 
 import { ProviderDriverKind } from "@t3tools/contracts";

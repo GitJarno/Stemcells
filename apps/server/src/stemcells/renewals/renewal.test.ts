@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - dates as `renewal.ts` counts them.
+// oxlint-disable effecttsgo/global-date -- dates as `renewal.ts` counts them.
 import { describe, expect, it } from "vite-plus/test";
 
 import { nextRenewal, subscriptionStartOf } from "./renewal.ts";

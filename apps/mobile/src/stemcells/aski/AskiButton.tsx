@@ -24,6 +24,11 @@ import { placeOf } from "../../../../../stemcells/settings/places.ts";
 import { ASKI_BUTTON } from "../../../../../stemcells/words/aski.ts";
 import { ThreadCell } from "../cell/ThreadCell";
 import { DockItemSize, dockKey, useDockAski, useHasDock } from "../dock/askiDock";
+import { useMinute } from "../home/state";
+import { inTab } from "../home/tabs";
+import { answering } from "../line/answer";
+import { lineOf, nextAskOf } from "../line/line";
+import { useReadings } from "../line/readings";
 import { askiStandsIn } from "../home/copies";
 import { usePlansShown } from "../limits/sheet";
 import { useMachinesShown } from "../machines/sheet";
@@ -37,6 +42,7 @@ import {
   useNativeLayoutMetrics,
   useStartNewCell,
   useToolCalls,
+  useWorkspaceEnvironments,
 } from "../upstream/askiTurn";
 import {
   readThreadShell,
@@ -66,9 +72,8 @@ import { standing } from "./plan/standing";
 import { PIPE } from "./pipe";
 import { askiPlace, askiStands, railHolds, useRail, useRailAski } from "./rail";
 import { arrivedAt, beginTurn, keyOf, turning, usePipeStyle, useTurn } from "./turning";
-import { useSavedRemoteConnections } from "../upstream/push";
-import { noteServerAski } from "./chat";
-import { useAskiChat } from "./useAskiChat";
+import { askiByMachine, ensureTarget, noteServerAski, useServerAski } from "./chat";
+import { useAskiChat, useScratchProjectKeys } from "./useAskiChat";
 
 /** The button, points across. */
 const SIZE = 52;
@@ -78,8 +83,6 @@ const SIDE = 16;
 
 /** Each show is acted on once, however often its chat's items come round. */
 const shown = new Set<string>();
-/** Each machine is asked to ensure Aski at most once per launch when none is found yet. */
-const ensured = new Set<string>();
 
 /**
  * Over the composer: on iOS a layer over the whole window, which stays mounted, so a sheet or a
@@ -95,24 +98,26 @@ export function AskiButton(props: { readonly pathname: string; readonly routeNam
   const stands = askiStands(here, metrics, SIZE);
   const railed = railHolds(metrics, SIZE);
   const Layer = railed ? Fragment : Above;
-  const near = useAskiChat(here?.kind === "cell" ? here.environmentId : null);
-  const anywhere = useAskiChat(null);
-  const aski = near ?? anywhere;
-  const { savedConnectionsById } = useSavedRemoteConnections();
-  const targetEnvId =
-    here?.kind === "cell" ? here.environmentId : (Object.keys(savedConnectionsById)[0] ?? null);
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- When a connected machine has no Aski chat yet, ask its server once to ensure one.
+  const environmentId = here?.kind === "cell" ? here.environmentId : null;
+  const aski = useAskiChat(environmentId);
+  const machines = useWorkspaceEnvironments();
+  const targetEnvId = aski === null ? ensureTarget(environmentId, machines) : null;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Ask once when the machine connects, and again if it reconnects without Aski.
   useEffect(() => {
-    if (aski !== null || targetEnvId === null || ensured.has(targetEnvId)) return;
-    ensured.add(targetEnvId);
+    if (targetEnvId === null) return;
+    let current = true;
     void askMachine(targetEnvId, ASKI_ENSURE_PATH, { method: "POST" })
       .then(async (answer) => {
         if (answer?.ok !== true) return;
         const body = (await answer.json()) as { threadId?: unknown };
-        if (typeof body.threadId === "string") noteServerAski(targetEnvId, body.threadId);
+        if (current && typeof body.threadId === "string")
+          noteServerAski(targetEnvId, body.threadId);
       })
       .catch(() => undefined);
-  }, [aski, targetEnvId]);
+    return () => {
+      current = false;
+    };
+  }, [targetEnvId]);
   const keyboardUp = useKeyboardUp();
   // The layer stands over a sheet too, where the button would cover what the sheet lists.
   const plansShown = usePlansShown();
@@ -142,13 +147,29 @@ function Button(props: {
   const startNewCell = useStartNewCell();
   const ink = useResolveClassNames("text-foreground").color;
   const ground = useResolveClassNames("bg-card").backgroundColor;
-  // A string, so the selector's answer is equal from one read to the next.
+  const readings = useReadings();
+  const reports = useServerAski();
+  const scratch = useScratchProjectKeys();
+  const now = useMinute();
+  const { answered } = useSyncExternalStore(answering.subscribe, answering.read);
+  // A string keeps unrelated shell updates from redrawing the button.
   const waiting = useThreadShellsSelected((threads) => {
-    const asking = threads.filter(
-      (thread) => thread.hasPendingApprovals || thread.hasPendingUserInput,
+    const own = askiByMachine(threads, scratch, reports);
+    const cells = threads.filter(
+      (thread) =>
+        thread.archivedAt === null &&
+        thread.deletedAt === null &&
+        thread.lineage.relationshipToParent !== "subagent" &&
+        own.get(thread.environmentId) !== thread &&
+        !reports.get(thread.environmentId)?.past.includes(thread.id),
     );
-    const first = asking[0];
-    return first === undefined ? "" : `${asking.length}\n${first.environmentId}\n${first.id}`;
+    const next = nextAskOf(
+      lineOf(cells, readings, now, answered, (cell) => ({
+        stage: inTab(cell, "input", now) ? "needs-you" : "done",
+        since: null,
+      })),
+    );
+    return next === null ? "" : `${next.count}\n${next.first.environmentId}\n${next.first.id}`;
   });
   const [waitingCount, nextEnvironmentId, nextThreadId] = waiting.split("\n");
   const next =

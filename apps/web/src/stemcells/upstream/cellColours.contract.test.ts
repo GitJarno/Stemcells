@@ -4,7 +4,7 @@
  * names the contract that moved; the fix goes in `providers.tsx`,
  * `tokens/providers.ts` or `cell/cast.ts`, not in the views.
  */
-// @effect-diagnostics nodeBuiltinImport:off - the test reads the token sheet.
+// oxlint-disable effecttsgo/node-builtin-import -- the test reads the token sheet.
 import * as NodeFS from "node:fs";
 
 import { providerClients } from "@t3tools/client-runtime/provider-clients";

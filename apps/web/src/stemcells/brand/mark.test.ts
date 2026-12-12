@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the brand's SVG files.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the brand's SVG files.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";

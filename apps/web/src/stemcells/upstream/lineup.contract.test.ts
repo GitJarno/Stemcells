@@ -21,7 +21,7 @@ const labels = (entries: ReadonlyArray<{ label: string }>) => entries.map((entry
 describe("lineup", () => {
   it.each([
     ["claudeAgent", ["Opus", "Sonnet", "Fable", "Haiku"]],
-    ["codex", ["Sol", "Astra", "Luna"]],
+    ["codex", ["Astra", "Sol", "Luna"]],
     ["antigravity", ["Carbon", "Argon", "Flash"]],
   ] as const)("lines %s up as its current families, by name alone", (provider, expected) => {
     expect(labels(lineup(modelsOf(provider)))).toEqual(expected);

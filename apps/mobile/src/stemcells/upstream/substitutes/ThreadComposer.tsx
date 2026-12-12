@@ -68,7 +68,7 @@ export const ThreadComposer: typeof Upstream.ThreadComposer = (props) => {
   const sides = useRailBleed();
   const ground = useResolveClassNames("bg-screen").backgroundColor;
   const thread = props.selectedThread;
-  const askis = useIsAskiChat(thread.id);
+  const askis = useIsAskiChat(thread.id, thread.environmentId);
   const modelSelection = askis
     ? thread.modelSelection
     : cellSelection(props.serverConfig, thread.modelSelection);

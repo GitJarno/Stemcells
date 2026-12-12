@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Node's own server, which reads bodies as the app's does.
+// oxlint-disable effecttsgo/node-builtin-import -- Node's own server, which reads bodies as the app's does.
 import * as NodeHttpServer from "@effect/platform-node/NodeHttpServer";
 import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";

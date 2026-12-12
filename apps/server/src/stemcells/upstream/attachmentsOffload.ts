@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Matches upstream attachmentStore's synchronous resolution contract.
+// oxlint-disable effecttsgo/node-builtin-import -- Matches upstream attachmentStore's synchronous resolution contract.
 import * as NodeFS from "node:fs";
 
 import { resolveAttachmentRelativePath } from "../../attachmentPaths.ts";

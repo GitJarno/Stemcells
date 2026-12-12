@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads Tiptap's build to pin how its editor is found.
+// oxlint-disable effecttsgo/node-builtin-import -- reads Tiptap's build to pin how its editor is found.
 /**
  * What the composer's ink relies on in upstream: how it finds the editor
  * and joins it, and how it reads the providers' models. A failure here
@@ -123,9 +123,15 @@ describe("Enter can't send before the words are read", () => {
     expect(chatComposer).toMatch(
       /const noProviderAvailable =\s*selectedProviderEntry === undefined && multipleModelSelections === null;/,
     );
+    const beforeSend = chatComposer.match(
+      /const submitComposer = \([\s\S]*?const submission = submitComposerDraft\(\{/,
+    )?.[0];
     // A send during dictation waits for it, then comes back through the same check.
-    expect(chatComposer).toMatch(
-      /const submitComposer = \([\s\S]{0,300}?\) => \{\s*if \(voiceInputActive && !options\?\.afterDictation\) \{\s*event\?\.preventDefault\(\);[\s\S]{0,1500}?submitAfterDictation\(\(transcribedText\) => \{[\s\S]{0,300}?if \(stillLive\) \{\s*submitComposerRef\.current\(dispatchMode, submissionIntent, \{ afterDictation: true \}\);[\s\S]{0,3000}?return false;\s*\}\s*if \(submissionBlocked \|\|/,
+    expect(beforeSend).toMatch(
+      /if \(voiceInputActive && !options\?\.afterDictation\) \{\s*event\?\.preventDefault\(\);[\s\S]*?submitAfterDictation\(\(transcribedText\) => \{[\s\S]*?if \(stillLive\) \{\s*submitComposerRef\.current\(dispatchMode, submissionIntent, \{ afterDictation: true \}\);\s*return;/,
+    );
+    expect(beforeSend).toMatch(
+      /return false;\s*\}\s*if \(\s*\(activePendingProgress\?\.isLastQuestion && otherQuestionVoiceActive\) \|\|\s*submissionBlocked \|\|\s*!readEnvironmentScope\(environmentId, AuthOrchestrationOperateScope\)\s*\) \{\s*event\?\.preventDefault\(\);\s*return false;/,
     );
     expect(chatComposer).toMatch(
       /const submissionBlocked = isComposerSubmissionBlocked\(\{\s*submissionTarget,\s*noProviderAvailable,/,

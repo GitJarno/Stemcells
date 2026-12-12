@@ -2,10 +2,12 @@
  * Where a Subcell, a side chat or a linked thread opens in our workspace. Upstream's own rules
  * (the setting, the modifier, what a panel can show) keep their test, `lib/sideChatPane.test.ts`.
  */
+import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 
 import { selectThreadRightPanelState, useRightPanelStore } from "../../../rightPanelStore";
+import { type ThreadPopout, useThreadPopoutStore } from "../../../threadPopoutStore";
 import { seatAski } from "../../tabs/askiTab";
 import { cellPlaces } from "../../tabs/cellPlaces";
 import { provideCellBeside, provideCellPlaces } from "../../tabs/commands";
@@ -116,8 +118,18 @@ describe("opening a Subcell or a side chat", () => {
 it("a side chat open as a Cell is its own route; any other shows in its parent's panel", () => {
   using at = setup();
   const sideChat = { lineage: { sideChat: true, parentThreadId: ref("parent").threadId } } as never;
-  expect(resolveThreadOpenRoute(ref("other"), sideChat)).toEqual(ref("other"));
+  expect(resolveThreadOpenRoute(ref("other"), sideChat, true)).toEqual(ref("other"));
   expect(at.surfaces("parent")).toEqual([]);
-  expect(resolveThreadOpenRoute(ref("child"), sideChat)).toEqual(ref("parent"));
+  const child = ref("child");
+  const popouts = useThreadPopoutStore.getState().popouts;
+  const popout = { key: scopedThreadKey(child), threadRef: child } as ThreadPopout;
+  useThreadPopoutStore.setState({ popouts: [popout] });
+  try {
+    expect(resolveThreadOpenRoute(child, sideChat, true)).toEqual(child);
+    expect(at.surfaces("parent")).toEqual([]);
+  } finally {
+    useThreadPopoutStore.setState({ popouts });
+  }
+  expect(resolveThreadOpenRoute(ref("child"), sideChat, false)).toEqual(ref("parent"));
   expect(at.surfaces("parent")).toEqual(["thread:child"]);
 });

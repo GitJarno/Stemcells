@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - A stranger's P-256 key, and the compressed form of a phone's.
+// oxlint-disable effecttsgo/node-builtin-import -- A stranger's P-256 key, and the compressed form of a phone's.
 import * as NodeCrypto from "node:crypto";
 
 import { assert, it } from "vite-plus/test";

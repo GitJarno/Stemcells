@@ -268,7 +268,7 @@ async function main() {
   const phases = [{ at: started, step: "boot" }];
   const stepAt = (at) => phases.findLast((phase) => phase.at <= at)?.step ?? "boot";
   const seen = new Map(); // host -> { by: Set, who: Set, at }
-  const note = (host, by, who, at = Date.now(), url = undefined) => {
+  const note = (host, by, who, at = Date.now(), url) => {
     if (!host || isLoopback(host)) return;
     const entry = seen.get(host) ?? {
       by: new Set(),

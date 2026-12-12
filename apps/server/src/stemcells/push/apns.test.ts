@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - A throwaway P-256 key to sign with and its public half to check what Apple would, and an HTTP/2 server standing in for Apple.
+// oxlint-disable effecttsgo/node-builtin-import -- A throwaway P-256 key to sign with and its public half to check what Apple would, and an HTTP/2 server standing in for Apple.
 import * as NodeCrypto from "node:crypto";
 import * as NodeHttp2 from "node:http2";
 import type * as NodeNet from "node:net";

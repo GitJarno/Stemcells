@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - a day is the machine's own calendar's, as the person reads it.
+// oxlint-disable effecttsgo/global-date -- a day is the machine's own calendar's, as the person reads it.
 /**
  * The cards a question found, in words for Aski (`stemcells_recall`): one Cell a line, linked,
  * with what was asked, what came of it and what shows it. A digest (no free words) goes by

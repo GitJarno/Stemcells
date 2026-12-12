@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the brand files and the build script on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the brand files and the build script on disk.
 /**
  * The DMG's background (`stemcells/brand/dmg/`), which the desktop build stages over upstream's
  * (`scripts/build-desktop-artifact.ts`, one seam) before rendering. Fails when upstream ships a

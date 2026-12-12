@@ -130,6 +130,10 @@ export class KoiPond implements Scene {
     return what !== undefined;
   }
 
+  clearSend(): void {
+    this.#events = { ...this.#events, sent: null };
+  }
+
   sends(t: number, words: string, tone: Rgb | null): void {
     if (tone) this.#colours = { ...this.#colours, tone };
     this.#events = sends(this.#events, t, words);
@@ -146,17 +150,22 @@ export class KoiPond implements Scene {
    */
   #swim(t: number, P: Pond, wanted: readonly [number, number][]): Swimmer {
     const [head, neck] = [wanted[0]!, wanted[1]!];
-    if (this.#koi === null || this.#koi.pond !== P || t < this.#koi.at)
+    if (this.#koi === null || this.#koi.pond !== P || t < this.#koi.at) {
+      // A resize can rebuild the swim while its target is circling a touch beyond the bank.
+      const x = head[0] - P.cx;
+      const y = head[1] - P.cy;
+      const scale = Math.max(1, Math.hypot(x / P.rx, y / P.ry) / 0.8);
       this.#koi = {
         pond: P,
         swimmer: swimmerAt(
-          head[0],
-          head[1],
+          P.cx + x / scale,
+          P.cy + y / scale,
           Math.atan2(head[1] - neck[1], head[0] - neck[0]),
           P.len,
         ),
         at: t,
       };
+    }
     const koi = this.#koi;
     // It makes for a point a little ahead of where it is wanted, so it follows and never circles.
     const ahead = Math.hypot(head[0] - neck[0], head[1] - neck[1]) || 1;
@@ -166,7 +175,7 @@ export class KoiPond implements Scene {
     ] as const;
     for (let left = Math.min(t - koi.at, GAP); left > 1e-6; left -= STEP) {
       const far = Math.hypot(to[0] - koi.swimmer.x, to[1] - koi.swimmer.y);
-      swims(koi.swimmer, to, far > P.len * 1.6 ? 1 : 0.25, P.len, Math.min(STEP, left));
+      swims(koi.swimmer, to, far > P.len * 1.6 ? 1 : 0.25, P.len, Math.min(STEP, left), P);
     }
     koi.at = t;
     return koi.swimmer;

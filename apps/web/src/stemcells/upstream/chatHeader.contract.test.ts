@@ -19,7 +19,7 @@ describe("the line's contracts with upstream's chat header", () => {
   it("the header's title opens the thread menu, opens it at once, and renames through one commit rule", () => {
     expect(chatHeader).toContain("export function resolveRenameCommit(");
     expect(chatHeader).toMatch(
-      /useThreadActionMenu\(\{\s*threadRef: isServerThread \? activeThreadRef : null,\s*projectCwd: activeProjectCwd,\s*onStartRename: startRename,\s*onFind: onFindInThread,\s*canShareWithGuest,?\s*\}\)/,
+      /useThreadActionMenu\(\{\s*threadRef: isServerThread \? activeThreadRef : null,\s*projectCwd: activeProjectCwd,\s*onStartRename: startRename,\s*onFind: onFindInThread,\s*canShareWithGuest,\s*shortcutLabel: \(command\) => shortcutLabelForCommand\(keybindings, command\),?\s*\}\)/,
     );
     // `useCellThreadMenu` offers "Find in thread" and "Share with guest" by the same rules.
     expect(chatView).toContain(

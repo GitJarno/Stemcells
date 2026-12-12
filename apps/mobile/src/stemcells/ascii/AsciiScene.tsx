@@ -6,8 +6,8 @@
 import { useIsFocused } from "@react-navigation/native";
 import * as Haptics from "expo-haptics";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { AppState, type LayoutChangeEvent, View } from "react-native";
-import Animated, { useAnimatedStyle, useReducedMotion, withTiming } from "react-native-reanimated";
+import { type LayoutChangeEvent, View } from "react-native";
+import Animated, { useAnimatedStyle, withTiming } from "react-native-reanimated";
 import { useResolveClassNames } from "uniwind";
 import { WebView, type WebViewMessageEvent } from "react-native-webview";
 
@@ -22,7 +22,7 @@ import { rgbOf } from "../glow/colour";
 import { toneTokenOf } from "../glow/kit";
 import { ENTER } from "../home/listMotion";
 import { CODE_FONT, NEEDS_YOU, TONES } from "../tokens";
-import { useChatsIn, useNewTaskFlow } from "../upstream/pond";
+import { useAppActive, useChatsIn, useNewTaskFlow, useReduceMotionEnabled } from "../upstream/pond";
 import { PAGE_SCRIPT } from "./page.generated";
 
 /** The scenes' type: small, so their characters read as texture and their figures as drawings. */
@@ -37,24 +37,14 @@ const pageOf = (setup: PageSetup) =>
   `<body><script>window.__ASCII__=${JSON.stringify(setup)};</script>` +
   `<script>${PAGE_SCRIPT.replace(/<\/script/gi, "<\\/script")}</script></body></html>`;
 
-function useInFront(): boolean {
-  const [front, setFront] = useState(AppState.currentState === "active");
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Follows the app in and out of the front, so the pond holds while it's away.
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (next) => setFront(next === "active"));
-    return () => subscription.remove();
-  }, []);
-  return front;
-}
-
 export function AsciiScene(props: { readonly height: number; readonly onFailed: () => void }) {
   const flow = useNewTaskFlow();
   const scene: SceneName = flow.isScratchDraft ? "fireside" : "pond";
   // The casual chats before this one: a star each over the fire.
   const past = useChatsIn(flow.isScratchDraft ? flow.selectedProject : null);
   const focused = useIsFocused();
-  const front = useInFront();
-  const reduced = useReducedMotion();
+  const front = useAppActive();
+  const reduced = useReduceMotionEnabled();
   const ink: Rgb = rgbOf(useResolveClassNames("text-foreground").color) ?? [236, 236, 238];
   const tone: Rgb = rgbOf(
     TONES[toneTokenOf(flow.selectedModelOption?.providerDriver ?? null)] ?? TONES["--sc-accent"],
@@ -125,7 +115,7 @@ export function AsciiScene(props: { readonly height: number; readonly onFailed: 
   // Clear until its first frame, then in as anything new comes in. (An entering animation would
   // own the view's opacity and keep it clear.)
   const shown = useAnimatedStyle(() => ({
-    opacity: withTiming(ready ? 1 : 0, { duration: ENTER.duration, easing: ENTER.easing }),
+    opacity: reduced ? Number(ready) : withTiming(ready ? 1 : 0, ENTER),
   }));
 
   return (

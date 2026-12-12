@@ -1,4 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off - runs the site's own build and typecheck.
+/// <reference types="node" />
+// oxlint-disable effecttsgo/node-builtin-import -- runs the site's own build and typecheck.
 /**
  * The site imports Aski and the Cells from the app (`src/app*.ts`) but is no workspace package,
  * so no other gate builds or typechecks it: an app export it used was once removed and the page

@@ -122,6 +122,12 @@ export function lineOf<S extends Shell>(
   return { ...line, needs: inputOf(line.awake, cellKey, asked), states };
 }
 
+/** Aski opens Input's oldest waiting Cell. An unread machine can still have local requests. */
+export function nextAskOf<S extends Shell>(line: Line<S>) {
+  const first = line.needs[0] ?? line.unread[0];
+  return first === undefined ? null : { first, count: line.needs.length + line.unread.length };
+}
+
 const askKeyOf = (environmentId: string, need: Need) => `${environmentId}:${need.key}`;
 
 /** The ask a Cell's chat docks (`ChatAsk.tsx`): what `chatAskOf` picks, less those just answered. */

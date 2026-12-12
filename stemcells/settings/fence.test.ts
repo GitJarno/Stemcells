@@ -101,7 +101,6 @@ describe("a setting's control", () => {
       "default-permissions",
       "device-hub",
       "guest-links",
-      "linked-environments-beta",
       "simlock-hosts",
     ]);
     // A reply may name one, but its suggestion never becomes an Apply.

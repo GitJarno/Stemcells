@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - the test serves real files from its own web server.
+// oxlint-disable effecttsgo/node-builtin-import -- the test serves real files from its own web server.
 import * as NodeFS from "node:fs";
 import * as NodeHttp from "node:http";
 import type * as NodeNet from "node:net";

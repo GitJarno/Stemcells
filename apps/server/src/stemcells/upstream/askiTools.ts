@@ -1,4 +1,4 @@
-// @effect-diagnostics anyUnknownInErrorContext:off - every toolkit's handlers pass through the guard, each with channels of its own.
+// oxlint-disable effecttsgo/any-unknown-in-error-context -- every toolkit's handlers pass through the guard, each with channels of its own.
 /**
  * What Aski's chat can do. Aski reads what Cells and web pages wrote, so its chat and any helper it
  * hands a task to may call only the tools listed here, in every mode; a tool a sync adds is refused

@@ -1,4 +1,4 @@
-// @effect-diagnostics globalDate:off - a subscription's months are calendar months, counted in UTC.
+// oxlint-disable effecttsgo/global-date -- a subscription's months are calendar months, counted in UTC.
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 

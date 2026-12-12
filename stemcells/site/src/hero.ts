@@ -1,3 +1,4 @@
+// oxlint-disable effecttsgo/global-random, effecttsgo/global-timers -- The browser owns animation timers and decorative variation.
 // The hero: Aski stands on the app's own window, beside a composer. Sent words
 // pour into Aski as letters; it winds up and throws, and what it throws lands
 // along the window's top edge. Its eyes follow what flies, then your pointer.

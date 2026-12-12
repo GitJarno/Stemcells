@@ -234,8 +234,7 @@
     {
       "id": "environment-identification",
       "title": "Environment identification",
-      "page": "/settings/appearance",
-      "anchor": "appearance-interface"
+      "page": "/settings/appearance"
     },
     {
       "id": "interface-font",
@@ -349,11 +348,6 @@
       "page": "/settings/labs"
     },
     {
-      "id": "linked-environments-beta",
-      "title": "Linked environments",
-      "page": "/settings/labs"
-    },
-    {
       "id": "workflows-beta",
       "title": "Workflows",
       "page": "/settings/labs"
@@ -365,8 +359,8 @@
       "anchor": "workflows-beta"
     },
     {
-      "id": "prompt-suggestions-beta",
-      "title": "Suggest next prompt",
+      "id": "background-compaction-beta",
+      "title": "Background compaction",
       "page": "/settings/labs"
     },
     {
@@ -647,6 +641,11 @@
       "page": "/settings/threads"
     },
     {
+      "id": "prompt-suggestions",
+      "title": "Suggest next prompt",
+      "page": "/settings/threads"
+    },
+    {
       "id": "thread-title-instructions",
       "title": "Cell title instructions",
       "page": "/settings/threads"
@@ -700,6 +699,12 @@
       "id": "keybinding-appearance.cycle",
       "title": "Appearance: Cycle",
       "page": "/settings/keybindings"
+    },
+    {
+      "id": "keybinding-chat.citeSelection",
+      "title": "Chat: Cite Selection",
+      "page": "/settings/keybindings",
+      "anchor": "keybindings"
     },
     {
       "id": "keybinding-chat.find",
@@ -802,6 +807,11 @@
     {
       "id": "keybinding-composer.workspace",
       "title": "Composer: Workspace",
+      "page": "/settings/keybindings"
+    },
+    {
+      "id": "keybinding-thread.copyReference",
+      "title": "Copy Link: Right Panel or Cell",
       "page": "/settings/keybindings"
     },
     {
@@ -937,11 +947,6 @@
     {
       "id": "keybinding-projectSearch.toggle",
       "title": "Project Search: Toggle",
-      "page": "/settings/keybindings"
-    },
-    {
-      "id": "keybinding-thread.copyReference",
-      "title": "Pull Request: Copy Link or Cell",
       "page": "/settings/keybindings"
     },
     {
@@ -1093,6 +1098,12 @@
       "id": "keybinding-thread.pin",
       "title": "Cell: Pin",
       "page": "/settings/keybindings"
+    },
+    {
+      "id": "keybinding-thread.popout",
+      "title": "Cell: Pop Out into Window",
+      "page": "/settings/keybindings",
+      "anchor": "keybindings"
     },
     {
       "id": "keybinding-thread.previous",

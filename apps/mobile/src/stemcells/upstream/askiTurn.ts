@@ -21,6 +21,7 @@ import {
 import { environmentThreadDetails, environmentThreadShells } from "../../state/threads";
 import { takesCell } from "../aski/carried";
 
+export { useWorkspaceEnvironments } from "../../state/workspace";
 export { GlassSurface } from "../../components/ui/GlassSurface";
 export { Menu } from "../../components/ui/Menu";
 export * as Dialog from "../../components/ui/Dialog";

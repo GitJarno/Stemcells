@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the stylesheets on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the stylesheets on disk.
 /**
  * Only the composer's box is glass: the halo round the dock is a plain fade in the page's
  * colour and the Cell's ledge is solid, since a blur under either reads as a second pane. The

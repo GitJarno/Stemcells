@@ -12,7 +12,11 @@ import type {
 import type { UploadChatAttachment } from "@t3tools/contracts";
 import { threadContextsOutsideEnvironment } from "@t3tools/shared/composerContextReferences";
 
-import { fileAttachmentCapabilityBlockReason } from "../../components/chat/composerAttachmentFiles";
+import { readPreparedConnection } from "../../state/session";
+import {
+  environmentFileAttachmentBytes,
+  fileAttachmentCapabilityBlockReason,
+} from "../../components/chat/composerAttachmentFiles";
 import {
   type ComposerFileAttachment,
   type ComposerImageAttachment,
@@ -100,10 +104,13 @@ export function readCarry(draftId: string): Carry | null {
     const uploading = config?.environment.capabilities.attachmentUploads === true;
     const blocked = fileAttachmentCapabilityBlockReason({
       files,
+      environmentId,
       attachmentUploadsCapabilityKnown: config !== null,
       supportsAttachmentUploads: uploading,
-      maxFileAttachmentBytes:
-        config?.environment.capabilities.fileAttachments?.maxUploadBytes ?? null,
+      maxFileAttachmentBytes: environmentFileAttachmentBytes(
+        config,
+        readPreparedConnection(environmentId),
+      ),
     });
     if (blocked !== null) return { ok: false, error: blocked };
     const kept = files.find((file) => file.file === null);

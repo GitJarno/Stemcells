@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads style sheets from disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads style sheets from disk.
 /**
  * What bold in a reply relies on upstream. A failure here after a sync
  * names the contract that moved: bold may read at the body's ink again, as

@@ -23,6 +23,7 @@ vi.mock("../../composerDraftStore", () => ({
   useComposerDraftStore: { getState: () => ({ getComposerDraft: () => state.draft }) },
 }));
 vi.mock("../../rpc/atomRegistry", () => ({ appAtomRegistry: { get: () => state.configs } }));
+vi.mock("../../state/session", () => ({ readPreparedConnection: () => null }));
 vi.mock("../../state/server", () => ({ environmentServerConfigsAtom: {} }));
 vi.mock("../../lib/imageCompression", () => ({
   readFileAsDataUrl: async () => "data:image/png;base64,AAAA",

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's hot files on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's hot files on disk.
 /**
  * Contract: each upstream hot file we edit reads all of ours through one import on its first
  * line: `import * as Stemcells from "…/stemcells/upstream/seams/<File>"`. Upstream edits import

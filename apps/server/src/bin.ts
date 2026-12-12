@@ -1,5 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The service launcher starts before the CLI runtime.
 import "./stemcells/privacy/closed.ts";
+// oxlint-disable effecttsgo/node-builtin-import -- The service launcher starts before the CLI runtime.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodeSea from "node:sea";

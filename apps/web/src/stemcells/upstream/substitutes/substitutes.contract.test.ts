@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's files and builds the app.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's files and builds the app.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as NodeURL from "node:url";
@@ -1155,13 +1155,10 @@ const CASES: Readonly<Record<string, Case>> = {
         "@t3tools/client-runtime/thread-reference",
         ["threadChipCopyTarget"],
       ],
-      "apps/web/src/components/ChatView.tsx": [
+      // The shortcut and palette share a resolver for both the open panel and the main Cell.
+      "apps/web/src/lib/copyThreadReference.ts": [
         "@t3tools/client-runtime/thread-reference",
-        ["resolveThreadReferenceCopyTarget"],
-      ],
-      "apps/web/src/components/CommandPalette.tsx": [
-        "@t3tools/client-runtime/thread-reference",
-        ["resolveThreadReferenceCopyTarget"],
+        ["resolveThreadReferenceCopyTarget", "threadChipCopyTarget"],
       ],
     },
   },
@@ -1175,7 +1172,7 @@ const CASES: Readonly<Record<string, Case>> = {
       ],
       "apps/web/src/components/Sidebar.tsx": [
         "./threadActionMenu.logic",
-        ["buildThreadActionMenuItems"],
+        ["buildSidebarThreadMenuItems"],
       ],
     },
   },
@@ -1263,6 +1260,20 @@ describe("Stemcells' substitutes for upstream modules", () => {
         );
       }
     }
+  });
+
+  it("the chat shortcut and palette both reach the active reference resolver", () => {
+    const source = (path: string) => NodeFS.readFileSync(fromRepo(`apps/web/src/${path}`), "utf8");
+    const hook = "../hooks/useActiveCopyReferenceTarget";
+    expect(importedNames(source("components/ChatView.tsx"), hook)).toContain(
+      "useActiveCopyReferenceReader",
+    );
+    expect(importedNames(source("components/CommandPalette.tsx"), hook)).toContain(
+      "useActiveCopyReferenceTarget",
+    );
+    expect(
+      importedNames(source("hooks/useActiveCopyReferenceTarget.ts"), "../lib/copyThreadReference"),
+    ).toContain("resolveActiveReferenceCopyTarget");
   });
 
   it("a module upstream's tests automock is re-exported by name: Vitest can't automock `export *`", () => {

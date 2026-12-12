@@ -37,7 +37,6 @@ describe("native surfaces' contracts with upstream", () => {
         resolveHostedBrowserWebviewWrapperStyle({
           active: false,
           renderingActive,
-          keepPaintableWhenInactive: true,
           rect,
           hiddenSize: hidden,
         }),

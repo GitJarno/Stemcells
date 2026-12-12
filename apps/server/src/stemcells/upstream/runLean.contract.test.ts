@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the arguments a fake CLI wrote down.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the arguments a fake CLI wrote down.
 // Contract: Aski's planner runs lean (seams.md, Aski's planner). A `runLean` call starts the CLI
 // without the person's settings, rules or a saved session, and upstream's own operations keep
 // them. Each CLI here is a fake that writes its arguments down and answers.

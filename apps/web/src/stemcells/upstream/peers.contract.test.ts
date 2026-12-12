@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads our stylesheet on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads our stylesheet on disk.
 /**
  * A Cell's note (`peers/PeerCard.tsx`) folds a long message by upstream's rule for the person's
  * own: `useTallEnoughToFold` folds what stands at least twice the fold's height. A failure here

@@ -21,6 +21,7 @@ import { isAskisInstance } from "../aski/setup";
 import type { CellRef } from "../tabs/layout";
 import type { WordsCatalog, WordsProvider } from "../words/catalog";
 import type { WordsPlace } from "../words/places";
+import { composerOverlayOf } from "./askiPerch";
 import { useRailProjects } from "./rail";
 
 /** Upstream's resize watch: what it sets lands in the same frame. */
@@ -31,13 +32,12 @@ export { observeResize } from "~/lib/observeResize";
  * plays a spawn; null when the chat shows none.
  */
 export function draftHeroBox(editor: HTMLElement): DOMRect | null {
-  const stack = '[data-chat-composer-stack="true"]';
-  const hero = editor
-    .closest(stack)
-    ?.querySelector("[data-draft-project-trigger]")
-    ?.closest(`${stack} > div`);
+  // The scene portals the headline into the overlay, beside the stack's lane.
+  const hero =
+    composerOverlayOf(editor)?.querySelector("[data-stemcells-stage-headline]") ??
+    editor.closest('[data-chat-composer-stack="true"]')?.querySelector(":scope > .bottom-full");
   const box = hero?.getBoundingClientRect();
-  return box && box.width > 0 ? box : null;
+  return box && box.width > 0 && box.height > 0 ? box : null;
 }
 
 /**

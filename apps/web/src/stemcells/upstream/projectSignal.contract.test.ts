@@ -10,7 +10,7 @@ import draftHeroHeadline from "../../components/chat/DraftHeroHeadline.tsx?raw";
 describe("a project's row in the Mac's new chat picker", () => {
   it("ends with ours after its name, for each project of a group", () => {
     expect(draftHeroHeadline).toMatch(
-      /<DraftProjectName value=\{item\.label\} \/>\s*<\/SharedTooltipTrigger>\s*\{entry \? <ProjectSignal refs=\{entry\.group\.memberProjectRefs\} \/> : null\}/,
+      /<DraftProjectName value=\{label\} \/>\s*<\/SharedTooltipTrigger>\s*\{entry \? <ProjectSignal refs=\{entry\.group\.memberProjectRefs\} \/> : null\}/,
     );
   });
 });

@@ -3,7 +3,7 @@
 // when it is called it turns, darts and glides in on a curve, and its body lies along the water
 // it actually swam. Pure: the same steps give the same swim.
 
-import type { Stroke } from "./motion.ts";
+import type { Pond, Stroke } from "./motion.ts";
 
 export interface Swimmer {
   x: number;
@@ -57,6 +57,7 @@ export function swims(
   urgency: number,
   len: number,
   dt: number,
+  pond?: Pond,
 ): void {
   const dx = target[0] - s.x,
     dy = target[1] - s.y,
@@ -75,6 +76,19 @@ export function swims(
     s.turning += (wanted - s.turning) * (1 - Math.exp(-dt * 7));
   }
   s.heading += s.turning * dt;
+  if (pond) {
+    // At the bank, steer along the ellipse before a dart can carry the koi out of the picture.
+    const x = (s.x - pond.cx) / pond.rx;
+    const y = (s.y - pond.cy) / pond.ry;
+    const room = (1 - Math.hypot(x, y)) * Math.min(pond.rx, pond.ry) - pond.half;
+    const radius = len * SWIM.tightest + s.speed * 0.12;
+    if (room < radius) {
+      const out = Math.atan2(y / pond.ry, x / pond.rx);
+      const angle = turnTo(out, s.heading);
+      const bank = Math.asin(Math.min(1, 1 - room / radius));
+      if (Math.abs(angle) < bank) s.heading += Math.sign(angle || s.turning || 1) * bank - angle;
+    }
+  }
   s.x += Math.cos(s.heading) * s.speed * dt;
   s.y += Math.sin(s.heading) * s.speed * dt;
   s.beat += dt * (2.6 + 7.5 * (s.speed / len));

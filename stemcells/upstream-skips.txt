@@ -7,12 +7,10 @@
 #
 #   <test file> | <the test's name, or how it starts> | <why>
 
-apps/server/src/environment/ServerEnvironment.test.ts | persists the environment id across service restarts | pins the 50 MB upload advertisement; a Stemcells server advertises 1 GB (seams/packages.md), which apps/server/src/stemcells/upstream/uploads.contract.test.ts pins
 apps/web/src/components/ChatView.browser.test.tsx | a new draft does not load its reserved thread before the server lists it | waits for upstream's sidebar to list the project, which Stemcells' column replaces (#62)
 apps/web/src/components/Sidebar.shortcuts.browser.test.tsx | leaves thread shortcuts and their hints to the preview when their rules exclude it | waits for upstream's sidebar to list the threads, which Stemcells' column replaces (#62)
 apps/web/src/components/chat/MessagesTimeline.browser.test.tsx | folds a message from another agent into a one-line preview | pins upstream's fold of another agent's message, which our TimelineUserMessageRow substitute draws as a Cell's mail (peers/PeerCard.tsx)
 apps/web/src/components/chat/MessagesTimeline.browser.test.tsx | reveals a find match inside a folded agent message | the same fold, which a Cell's mail replaces
-packages/contracts/src/chatAttachment.test.ts | rejects malformed known attachment types instead of tolerating them | its oversized file is 50 MB and a byte, which the 1 GB upload cap takes; uploads.contract.test.ts pins the new edge
 apps/server/src/cli/theme.test.ts | sets the theme of a dev server running in the default home | writes its dev server's state under `~/.t3/dev`; Stemcells' default home is `~/.stemcells` (the `os-jank.ts` seam)
 apps/web/src/components/ChatView.browser.test.tsx | opens the thread actions menu for an older settled thread the shell leaves out | clicks upstream's header title button, which a Cell's pane hides (tabs/workspace.css, `[data-chat-header]`); the line over its composer holds the Cell's menu (composer/CellComposerLine.tsx), and upstream's family fix reaches it through ThreadRouteView
 apps/web/src/components/ChatView.browser.test.tsx | a stashed prompt ending in a file chip restores with the chip | waits for upstream's sidebar to list the project, which Stemcells' column replaces (#62); the only "render" left is in the hidden header
@@ -80,3 +78,8 @@ apps/web/src/components/ChatView.bootstrapThreadModel.browser.test.tsx | the emp
 apps/web/src/components/ChatView.bootstrapThreadModel.browser.test.tsx | keeps Codex while it is still being checked | reads the model button as "GPT-5.4", which our names read "GPT 5.4" (stemcells/models/names.ts)
 apps/web/src/components/Sidebar.search.browser.test.tsx | reopens and clears recent searches | types in upstream's sidebar search ("Search threads"), which Stemcells' column replaces with its own
 apps/web/src/components/Sidebar.search.browser.test.tsx | shares recent searches across tabs and keeps them for the session when storage is full | types in upstream's sidebar search ("Search threads"), which Stemcells' column replaces with its own
+apps/web/src/hooks/useCopyToClipboard.test.ts | falls back to the thread reference when a browser tab is blank | expects a hosted link. Copy Cell returns a local link (copyCell.test.ts).
+apps/web/src/hooks/useCopyToClipboard.test.ts | copies side chat and linked thread references when open in the right panel | expects hosted links. Copy Cell names the Cell and its machine (copyCell.test.ts).
+apps/web/src/hooks/useCopyToClipboard.test.ts | preserves thread and linked PR fallback when the right panel is closed | expects a hosted link. Copy Cell keeps the PR target and copies a local Cell link otherwise (copyCell.test.ts).
+apps/web/src/components/ChatView.browser.test.tsx | a draft opened with a pull request chip starts with the caret after the chip | waits for the upstream project row. draftHandoff.browser.test.tsx types after the chip in the draft editor and checks the stored prompt.
+apps/web/src/components/Sidebar.search.browser.test.tsx | widens the header icon buttons' touch targets without covering each other | looks for Projects and New thread. Cells.browser.test.tsx measures and hit-tests Search and New Cell on touch screens.

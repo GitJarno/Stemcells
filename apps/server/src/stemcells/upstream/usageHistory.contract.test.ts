@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off - the test writes a transcript tree on disk.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- the test writes a transcript tree on disk.
 /**
  * The history joins the Usage page in `UsageService.collectDirs`: a transcript the page holds
  * counts once, from the page; one it never saw, from the history, for providers the person let

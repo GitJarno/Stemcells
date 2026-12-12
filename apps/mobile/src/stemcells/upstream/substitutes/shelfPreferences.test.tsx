@@ -1,4 +1,4 @@
-import { act, type ReactNode } from "react";
+import { act, type ReactNode, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import type { SharedValue } from "react-native-reanimated";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -24,7 +24,10 @@ let latest: ReturnType<typeof useThreadListV2ShelfPreferences> | null = null;
 const lift = { get: () => 0, set: () => undefined } as unknown as SharedValue<number>;
 
 function Probe() {
-  latest = useThreadListV2ShelfPreferences();
+  const preferences = useThreadListV2ShelfPreferences();
+  useLayoutEffect(() => {
+    latest = preferences;
+  }, [preferences]);
   return null;
 }
 

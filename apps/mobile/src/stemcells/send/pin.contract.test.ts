@@ -1,4 +1,3 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the list's build and upstream's feed: Node can't load React Native.
 import * as NodeFS from "node:fs";
 import * as NodeModule from "node:module";
 import * as NodePath from "node:path";

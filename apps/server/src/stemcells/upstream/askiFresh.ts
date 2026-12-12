@@ -36,7 +36,7 @@ import * as AskiIdentity from "./askiIdentity.ts";
 /** Aski's chat's title. */
 const ASKI_TITLE = "Aski";
 /** Preferred driver order when no server default model is set. */
-const PREFERRED_DRIVERS = ["claudeAgent", "codex", "antigravity", "opencode"] as const;
+const PREFERRED_DRIVERS = ["codex", "claudeAgent", "antigravity", "opencode"] as const;
 
 export class AskiFreshError extends Schema.TaggedError<AskiFreshError>()("AskiFreshError", {
   /** `no-aski`: there is no Aski chat yet; `no-provider`: no usable provider; `refused`: upstream said no. */

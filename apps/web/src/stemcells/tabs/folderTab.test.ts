@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads the stylesheet on disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads the stylesheet on disk.
 /**
  * The tab on stage reaches down to the slate by the strip's air under it,
  * which workspace.css works out from the strip's row (pages/frame.css) and

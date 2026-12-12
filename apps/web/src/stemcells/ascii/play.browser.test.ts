@@ -34,6 +34,7 @@ describe("the scenes' frames", () => {
     expect(said).toEqual([{ type: "ready" }]);
     expect(vi.getTimerCount()).toBe(1);
 
+    canvas.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 1 }));
     scenes!.hear({ type: "hold", on: true });
     vi.advanceTimersToNextFrame();
     expect(vi.getTimerCount()).toBe(0);
@@ -42,6 +43,17 @@ describe("the scenes' frames", () => {
     expect(vi.getTimerCount()).toBe(1);
 
     scenes!.hear({ type: "send", words: "hello", tone: null });
+    scenes!.hear({ type: "reduced", on: true });
+    vi.advanceTimersToNextFrame();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.advanceTimersByTime(TAKEN * 1000);
+    expect(said.map((m) => m.type)).toEqual(["ready", "taken", "gone"]);
+    scenes!.hear({ type: "reduced", on: false });
+    expect(vi.getTimerCount()).toBe(0);
+    scenes!.hear({ type: "writing", on: true });
+    expect(vi.getTimerCount()).toBe(1);
+
+    scenes!.hear({ type: "send", words: "again", tone: null });
     scenes!.stop();
     expect(vi.getTimerCount()).toBe(0);
     expect(canvas.getContext("webgl2")?.isContextLost()).toBe(true);
@@ -89,6 +101,8 @@ describe("a scene's answers", () => {
       scenes.run(2);
       expect(scenes.said).toEqual(["ready", "taken", "gone"]);
       expect(scenes.leaving).toBe(false);
+      expect(scenes.pond.events.sent).toBeNull();
+      expect(scenes.fireside.events.sent).toEqual([]);
       // Left, it answers no finger; words again bring it back.
       scenes.press(160, 100);
       expect(scenes.said).toHaveLength(3);
@@ -96,6 +110,21 @@ describe("a scene's answers", () => {
       scenes.run(2);
       scenes.press(160, 100);
       expect(scenes.said.at(-1)).toBe("touched");
+    },
+  );
+
+  it.each(["pond", "fireside"] as const)(
+    "leaves no sent text in a resumed %s, even at the fixed still time",
+    (scene) => {
+      using scenes = playing(scene);
+      scenes.run(1);
+      scenes.hear({ type: "send", words: "previous draft", tone: null });
+      scenes.hear({ type: "hold", on: true });
+      scenes.hear({ type: "hold", on: false });
+      scenes.hear({ type: "reduced", on: true });
+      expect(scenes.said).toEqual(["ready", "taken", "gone"]);
+      expect(scenes.pond.events.sent).toBeNull();
+      expect(scenes.fireside.events.sent).toEqual([]);
     },
   );
 
@@ -110,10 +139,23 @@ describe("a scene's answers", () => {
     scenes.hold(null);
     expect(scenes.pond.events.held).toBeNull();
     expect(scenes.said.filter((type) => type === "touched")).toHaveLength(2);
+    scenes.hold([200, 80]);
     scenes.hear({ type: "hold", on: true });
+    expect(scenes.pond.events.held).toBeNull();
     scenes.press(160, 100);
     scenes.flick([60, 100], [140, 90]);
     expect(scenes.said.filter((type) => type === "touched")).toHaveLength(2);
+  });
+
+  it("releases a held koi on a switch and keeps the still fire current as chats arrive", () => {
+    using scenes = playing("pond");
+    scenes.hold([160, 100]);
+    scenes.hear({ type: "scene", name: "fireside", past: 0 });
+    expect(scenes.pond.events.held).toBeNull();
+    scenes.hear({ type: "reduced", on: true });
+    const before = scenes.motor.inks();
+    scenes.hear({ type: "scene", name: "fireside", past: 8 });
+    expect(scenes.motor.inks()).not.toEqual(before);
   });
 
   it("answers a word when it is written, once, and again after it was rubbed out", () => {

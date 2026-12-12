@@ -57,25 +57,28 @@ export const SAID_CAP = 160;
 
 const oneLine = (text: string) => text.replace(/\s+/g, " ").trim();
 
+// A quoted value can span words. Redact it before dropping code ticks or clipping a preview.
+const VALUE = /"(?:\\.|[^"\\])*(?:"|$)|'(?:\\.|[^'\\])*(?:'|$)|`[^`]*(?:`|$)|\S+/;
+const after = (prefix: RegExp) => new RegExp(`(${prefix.source})(?:${VALUE.source})`, "gi");
+const FLAG = after(/--?[\w-]*(?:key|token|secret|password|passwd)[\w-]*\s+/);
+const ASSIGNMENT = after(/\b\w*(?:key|token|secret|password|passwd)\w*["'`]?\s*[=:]\s*/);
+const AUTH = after(/\b(?:bearer|basic)\s+/);
+// In prose, "basic setup" is ordinary text. Basic credentials follow an authorization header.
+const PROSE_AUTH = after(/\b(?:bearer|authorization["'`]?\s*:\s*basic)\s+/);
+
+const literal = (text: string, auth = AUTH) =>
+  oneLine(text).replace(auth, "$1…").replace(ASSIGNMENT, "$1…").replace(FLAG, "$1…");
+
 /** Prose as a lock screen shows it: one line, no markup. A name keeps its underscores. */
 const plain = (text: string) =>
-  oneLine(
+  literal(
     text
       .replace(/\[([^\]\n]+)\]\((?:<[^>\n]+>|[^)\s]+)\)/g, "$1")
-      .replace(/`/g, "")
       .replace(/(?<!\w)[*_]{1,2}(?=\S)|(?<=\S)[*_]{1,2}(?!\w)/g, ""),
-  );
+    PROSE_AUTH,
+  ).replace(/`/g, "");
 
-/** A push leaves the Mac for the phone, so a key written into a command stays here. */
-const KEYS: ReadonlyArray<RegExp> = [
-  /\b(\w*(?:key|token|secret|password|passwd)\w*\s*[=:]\s*)\S+/gi,
-  /(--?[\w-]*(?:key|token|secret|password)[\w-]*\s+)\S+/gi,
-  /\b((?:bearer|basic)\s+)\S+/gi,
-];
-
-/** A command, a path or an error: word for word on one line, without the keys in it. */
-const literal = (text: string) =>
-  KEYS.reduce((kept, key) => kept.replace(key, "$1…"), oneLine(text));
+const cellTitle = (title: string) => plain(title) || "A Cell";
 
 function clipped(text: string, cap = SAID_CAP): string {
   if (text.length <= cap) return text;
@@ -85,7 +88,8 @@ function clipped(text: string, cap = SAID_CAP): string {
 
 /** A paragraph's own question: its last sentence that asks, else the whole of it. */
 function askIn(paragraph: string): string {
-  const sentences = paragraph.split(/(?<=[.!?…])\s+/);
+  // An ellipsis can stand for a credential in the middle of the question.
+  const sentences = paragraph.split(/(?<=[.!?])\s+/);
   return sentences.findLast((sentence) => /\?["'”’)\]]*$/.test(sentence)) ?? paragraph;
 }
 
@@ -132,7 +136,7 @@ export function alertWords(need: Need): { readonly title: string; readonly body:
   const own = said(need);
   const kind =
     need.kind === "prose" && need.prose !== null ? CUES[need.prose.cue] : ASKS[need.kind];
-  return { title: need.title.trim() || "A Cell", body: own === "" ? kind : clipped(own) };
+  return { title: cellTitle(need.title), body: own === "" ? kind : clipped(own) };
 }
 
 const TITLE = "Usage limit reached";
@@ -157,7 +161,7 @@ export function conditionWords(
 ): { readonly title: string; readonly body: string } {
   const [only] = condition.cells;
   const one = condition.cells.length === 1 && only !== undefined;
-  const who = one ? only.title.trim() || "A Cell" : `${condition.cells.length} Cells`;
+  const who = one ? cellTitle(only.title) : `${condition.cells.length} Cells`;
   const resetAt = Date.parse(condition.resetAt ?? "");
   const holds = `${who} ${one ? "holds" : "hold"}`;
   if (Number.isNaN(resetAt)) {

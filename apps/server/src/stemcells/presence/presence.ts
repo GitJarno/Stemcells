@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off - Two quick reads of macOS's I/O registry through `ioreg`, a command line tool with no Effect counterpart.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- Two quick reads of macOS's I/O registry through `ioreg`, a command line tool with no Effect counterpart.
 import * as NodeChildProcess from "node:child_process";
 import * as NodeUtil from "node:util";
 

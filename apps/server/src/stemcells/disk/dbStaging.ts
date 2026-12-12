@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Needs statfs/access/readdir over mounted volumes and node:sqlite's own temp directory.
+// oxlint-disable effecttsgo/node-builtin-import -- Needs statfs/access/readdir over mounted volumes and node:sqlite's own temp directory.
 import * as NodeCrypto from "node:crypto";
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";

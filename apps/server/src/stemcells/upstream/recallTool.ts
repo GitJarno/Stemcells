@@ -102,6 +102,7 @@ const handlers = McpToolAccess.toLayer(
             : yield* threads.getThreadShell(caller.thread.threadId).pipe(
                 Effect.mapError(
                   () =>
+                    // oxlint-disable-next-line t3code/require-error-cause -- The caller receives a public MCP error with only a code and message.
                     new OrchestratorMcpFailure({
                       code: "orchestration_error",
                       message: "Could not read the calling Cell's project.",

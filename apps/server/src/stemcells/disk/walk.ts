@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off globalDate:off - The walk is plain async over node:fs: it needs lstat (a link is never followed) and folder entry types, which Effect's FileSystem lacks.
+// oxlint-disable effecttsgo/node-builtin-import, effecttsgo/global-date -- The walk is plain async over node:fs: it needs lstat (a link is never followed) and folder entry types, which Effect's FileSystem lacks.
 import * as NodeFS from "node:fs";
 import * as NodeFSP from "node:fs/promises";
 import * as NodeOS from "node:os";

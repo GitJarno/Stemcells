@@ -139,7 +139,7 @@ const handlers = McpToolAccess.toLayer(
             }
             const now = DateTime.toEpochMillis(yield* DateTime.now);
             const plan = proposedPlan({
-              // @effect-diagnostics-next-line cryptoRandomUUIDInEffect:off -- A plan's id only has to be new; the pure checks take plain values.
+              // oxlint-disable-next-line effecttsgo/crypto-random-uuid-in-effect -- A plan's id only has to be new; the pure checks take plain values.
               id: crypto.randomUUID(),
               cells: input.cells.map((cell) => ({
                 projectId: cell.projectId,
@@ -158,7 +158,7 @@ const handlers = McpToolAccess.toLayer(
                       },
                     }),
               })),
-              // @effect-diagnostics-next-line cryptoRandomUUID:off -- The pure checks take a plain function to mint with.
+              // oxlint-disable-next-line effecttsgo/crypto-random-uuid -- The pure checks take a plain function to mint with.
               mint: () => crypto.randomUUID(),
             });
             putPlan({

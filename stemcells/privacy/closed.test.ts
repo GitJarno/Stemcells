@@ -1,4 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads upstream's .env.example and the entry points on disk.
+// oxlint-disable effecttsgo/global-fetch -- The test exercises the network guard on the global fetch function.
+// oxlint-disable effecttsgo/node-builtin-import -- reads upstream's .env.example and the entry points on disk.
 import * as NodeDns from "node:dns";
 import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";

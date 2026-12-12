@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads style sheets and pele's build from disk.
+// oxlint-disable effecttsgo/node-builtin-import -- reads style sheets and pele's build from disk.
 /**
  * What a Mermaid diagram in a reply relies on upstream: pele draws it, reading its colours,
  * type and corners from `--pele-*` variables. A failure after a sync names what moved: a

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 
+import { pondOf } from "./motion.ts";
 import { spineOf, startles, SWIM, swimmerAt, swims } from "./swim.ts";
 
 describe("a koi called across the pond", () => {
@@ -19,6 +20,19 @@ describe("a koi called across the pond", () => {
       nearest = Math.min(nearest, Math.hypot(koi.x - spot[0], koi.y - spot[1]));
     }
     expect(nearest).toBeLessThan(LEN * 0.3);
+  });
+
+  it("turns along the bank when a finger calls it past the water", () => {
+    const pond = pondOf({ cols: 80, rows: 42, aspect: 2 }, 7);
+    const { cx, cy, rx, ry, len } = pond;
+    const koi = swimmerAt(cx, cy, 0, len);
+    let farthest = 0;
+    for (let t = 0; t < 8; t += STEP) {
+      swims(koi, [t < 4 ? pond.W : 0, 0], 1, len, STEP, pond);
+      farthest = Math.max(farthest, Math.hypot((koi.x - cx) / rx, (koi.y - cy) / ry));
+    }
+    expect(farthest).toBeGreaterThan(0.8);
+    expect(farthest).toBeLessThan(1);
   });
 
   it("its body lies along the water it swam, a fixed length from head to tail", () => {

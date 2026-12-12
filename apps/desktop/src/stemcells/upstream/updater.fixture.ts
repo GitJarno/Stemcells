@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off -- The app's resources sit beside its code, by path.
+// oxlint-disable effecttsgo/node-builtin-import -- The app's resources sit beside its code, by path.
 /**
  * Upstream's real `DesktopUpdates` over an updater of ours (`updater.ts`),
  * with the rest of its desktop app stood in, for the updater's test.

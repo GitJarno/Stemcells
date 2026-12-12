@@ -1,4 +1,5 @@
-// @effect-diagnostics nodeBuiltinImport:off - reads stdin in a gate.
+// oxlint-disable effecttsgo/global-console -- The test runner pipes failed test names to its shell.
+// oxlint-disable effecttsgo/node-builtin-import -- reads stdin in a gate.
 // Reads a Vitest run's output on stdin. When every failure in it is a timeout
 // (a test's, a hook's, a browser action's or poll's), prints the files that failed, one a line, and exits 0;
 // otherwise exits 1. The gates run those files again alone (sync-upstream,

@@ -1,4 +1,4 @@
-// @effect-diagnostics nodeBuiltinImport:off - Synchronous attachment resolution in upstream attachmentStore needs fast cached fs checks.
+// oxlint-disable effecttsgo/node-builtin-import -- Synchronous attachment resolution in upstream attachmentStore needs fast cached fs checks.
 import * as NodeFS from "node:fs";
 import * as NodePath from "node:path";
 import * as Schema from "effect/Schema";

@@ -31,6 +31,7 @@ interface Living extends Scene {
   /** A word in the draft: whether the scene answers it. */
   spell(t: number, word: string): boolean;
   sends(t: number, words: string, tone: Rgb | null): void;
+  clearSend(): void;
   /** Its way out once words are sent, how long after the send it starts, and where from (shares of the stage). */
   readonly exit: { readonly name: ExitName; readonly after: number };
   heart(): readonly [number, number];
@@ -79,7 +80,8 @@ export function play(setup: PageSetup, host: Host) {
     seed,
     hour: setup.hour ?? now.getHours() + now.getMinutes() / 60,
   });
-  const fireside = new Fireside(colours, seed, setup.past ?? 0);
+  let past = setup.past ?? 0;
+  const fireside = new Fireside(colours, seed, past);
   const scenes: Record<SceneName, Living> = { pond, fireside };
   let showing: SceneName = setup.scene ?? "pond";
   let motor: Motor;
@@ -112,6 +114,7 @@ export function play(setup: PageSetup, host: Host) {
     takenAt = Infinity,
     cast = new Set<string>(),
     finger: {
+      readonly id: number;
       readonly x: number;
       readonly y: number;
       readonly at: number;
@@ -126,6 +129,14 @@ export function play(setup: PageSetup, host: Host) {
     }, ms);
     timers.add(timer);
     return timer;
+  };
+  const release = () => {
+    if (finger) {
+      clearTimeout(finger.rest);
+      timers.delete(finger.rest);
+      finger = null;
+    }
+    scenes[showing].holds(clock(), null);
   };
   /** The stage's box on the page, and a place on the page as a place in the grains, in points. */
   const boxOf = () => {
@@ -151,10 +162,31 @@ export function play(setup: PageSetup, host: Host) {
       far: Math.hypot(Math.max(origin[0], wide - origin[0]), Math.max(origin[1], tall - origin[1])),
     };
   };
+  let takeTimer = 0;
   const taken = () => {
     if (takenAt === Infinity) return;
+    clearTimeout(takeTimer);
+    timers.delete(takeTimer);
     takenAt = Infinity;
     say({ type: "taken" });
+  };
+  const takeBy = (t: number, seconds: number) => {
+    if (t + seconds >= takenAt) return;
+    takenAt = t + seconds;
+    if (host.clock) return;
+    clearTimeout(takeTimer);
+    timers.delete(takeTimer);
+    takeTimer = later(taken, seconds * 1000);
+  };
+  const finishSend = () => {
+    gone = true;
+    moving = false;
+    bodies.body.fill(0);
+    // A resumed draft may draw the same instant again under Reduce Motion.
+    leaving?.scene.clearSend();
+    fireside.remembers(past);
+    taken();
+    say({ type: "gone" });
   };
   /** One passage's step up to its age now, in short steps, so a grain keeps to its path at any frame rate. */
   const pass = (passage: Exit, age: number, dt: number) => {
@@ -162,6 +194,7 @@ export function play(setup: PageSetup, host: Host) {
     for (let k = 1; k <= steps; k++) passage.step(bodies, age - dt + (dt * k) / steps, dt / steps);
   };
   const draw = () => {
+    if (stopped) return;
     const t = reduced ? STILL_AT : clock();
     const dt = Math.min(0.05, Math.max(0, t - drawnAt));
     drawnAt = t;
@@ -178,19 +211,12 @@ export function play(setup: PageSetup, host: Host) {
         rest(bodies);
         for (let i = 0; i < bodies.n; i++) bodies.mass[i] = inks[i]! / 255;
         leaving.exit = exitOf(leaving.scene.exit.name, heartOf(leaving.scene));
-        takenAt = Math.min(takenAt, t + leaving.exit.crossed + LINGER);
-        if (!host.clock) later(taken, (leaving.exit.crossed + LINGER) * 1000);
+        if (takenAt !== Infinity) takeBy(t, leaving.exit.crossed + LINGER);
       }
       const age = t - leaving.at;
       pass(leaving.exit, age, dt);
       moving = true;
-      if (age >= leaving.exit.lasts) {
-        gone = true;
-        moving = false;
-        bodies.body.fill(0);
-        taken();
-        say({ type: "gone" });
-      }
+      if (age >= leaving.exit.lasts) finishSend();
     } else if (arriving && !gone) {
       arriving.passage ??= arrivalOf(scenes[showing].exit.name, heartOf(scenes[showing]));
       const age = t - arriving.at;
@@ -204,6 +230,7 @@ export function play(setup: PageSetup, host: Host) {
       shocks = shocks.filter((s) => t - s.at < SHOCK.life);
       moving = settle(bodies, { shocks }, t, dt);
     }
+    if (stopped) return;
     motor.draw(t, moving || gone ? bodies : null);
     if (host.clock && t >= takenAt) taken();
     if (!ready) {
@@ -218,7 +245,7 @@ export function play(setup: PageSetup, host: Host) {
       last = now;
       draw();
     }
-    frame = requestAnimationFrame(loop);
+    run();
   };
   const run = () => {
     if (host.clock) return;
@@ -235,16 +262,13 @@ export function play(setup: PageSetup, host: Host) {
   };
   /** Whatever is in motion is over at once: a scene that may not move shows whole, or not at all. */
   const still = () => {
-    if (leaving && !gone) {
-      gone = true;
-      bodies.body.fill(0);
-      taken();
-      say({ type: "gone" });
-    } else if (!gone) rest(bodies);
+    release();
+    motor.show(scenes[showing]);
+    if (leaving && !gone) finishSend();
+    else if (!gone) rest(bodies);
     arriving = null;
     shocks = [];
     moving = false;
-    finger = null;
   };
   if (setup.whole) rest(bodies);
   else arrive();
@@ -261,6 +285,7 @@ export function play(setup: PageSetup, host: Host) {
       return;
     }
     if (name === showing) return;
+    release();
     showing = name;
     rest(bodies);
     arriving = null;
@@ -281,7 +306,11 @@ export function play(setup: PageSetup, host: Host) {
         writing = m.on;
         scene.writes(t, m.on);
         // Words again after a send that left: the draft is still here, and so is its scene.
-        if (m.on && gone) arrive();
+        if (m.on && gone) {
+          arrive();
+          draw();
+          run();
+        }
         break;
       case "words": {
         // A word is cast when it is first written, and again once it has been rubbed out.
@@ -299,14 +328,12 @@ export function play(setup: PageSetup, host: Host) {
           break;
         }
         if (leaving) break;
-        scene.holds(t, null);
-        finger = null;
+        release();
         scene.sends(t, m.words, m.tone);
         sentAt = t;
         leaving = { exit: null, scene, at: t + scene.exit.after };
         // A harness's own time has no timers: it hears at the frame that passes the moment.
-        takenAt = t + TAKEN;
-        if (!host.clock) later(taken, TAKEN * 1000);
+        takeBy(t, TAKEN);
         run();
         break;
       case "hold": {
@@ -330,8 +357,10 @@ export function play(setup: PageSetup, host: Host) {
           s.paint({ ink: m.ink, living: m.living, tone: m.tone });
         draw();
         break;
-      case "scene":
-        fireside.remembers(m.past);
+      case "scene": {
+        past = m.past;
+        const changed = fireside.remembers(past);
+        if (changed && showing === "fireside" && m.name === showing && (reduced || held)) draw();
         if (gone && m.name !== showing && t - sentAt >= SENDING) {
           showing = m.name;
           motor.show(scenes[m.name]);
@@ -340,6 +369,7 @@ export function play(setup: PageSetup, host: Host) {
           run();
         } else change(m.name, t);
         break;
+      }
     }
   };
   /** A place on the page as shares of the stage, or null off it. */
@@ -385,7 +415,7 @@ export function play(setup: PageSetup, host: Host) {
   const down = (event: PointerEvent) => {
     if (quiet() || finger) return;
     const [x, y] = [event.clientX, event.clientY];
-    const mine = { x, y, at: performance.now(), rest: 0, holding: false };
+    const mine = { id: event.pointerId, x, y, at: performance.now(), rest: 0, holding: false };
     mine.rest = later(() => {
       if (finger !== mine) return;
       mine.holding = true;
@@ -395,7 +425,7 @@ export function play(setup: PageSetup, host: Host) {
     finger = mine;
   };
   const moved = (event: PointerEvent) => {
-    if (!finger) return;
+    if (finger?.id !== event.pointerId) return;
     if (finger.holding) hold([event.clientX, event.clientY]);
     else if (Math.hypot(event.clientX - finger.x, event.clientY - finger.y) > GESTURE.still) {
       // On the move before it rested: it can still be a flick, never a hold.
@@ -405,12 +435,9 @@ export function play(setup: PageSetup, host: Host) {
   };
   const up = (event: PointerEvent) => {
     const was = finger;
-    if (!was) return;
-    finger = null;
-    clearTimeout(was.rest);
-    timers.delete(was.rest);
-    if (was.holding) return hold(null);
-    if (event.type === "pointercancel") return;
+    if (was?.id !== event.pointerId) return;
+    release();
+    if (was.holding || event.type !== "pointerup") return;
     const far = Math.hypot(event.clientX - was.x, event.clientY - was.y),
       quick = (performance.now() - was.at) / 1000 < GESTURE.quick;
     if (far > GESTURE.flick && quick) flick([was.x, was.y], [event.clientX, event.clientY]);
@@ -421,6 +448,7 @@ export function play(setup: PageSetup, host: Host) {
   canvas.addEventListener("pointermove", moved);
   canvas.addEventListener("pointerup", up);
   canvas.addEventListener("pointercancel", up);
+  canvas.addEventListener("pointerleave", up);
   /** Ends the scenes for good: no frame, no timer, and the canvas's GPU context let go. */
   const stop = () => {
     stopped = true;
@@ -433,6 +461,7 @@ export function play(setup: PageSetup, host: Host) {
     canvas.removeEventListener("pointermove", moved);
     canvas.removeEventListener("pointerup", up);
     canvas.removeEventListener("pointercancel", up);
+    canvas.removeEventListener("pointerleave", up);
     motor.release();
   };
   return {
@@ -448,9 +477,7 @@ export function play(setup: PageSetup, host: Host) {
     get leaving() {
       return leaving !== null && !gone;
     },
-    draw: () => {
-      if (!stopped) draw();
-    },
+    draw,
     stop,
   };
 }
