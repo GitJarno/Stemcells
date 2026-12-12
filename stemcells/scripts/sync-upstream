@@ -230,7 +230,11 @@ gate_upstream_server() {
     # `git ls-files --deleted` runs in the deleted nested workspace before
     # `recreateWorkspace` recreates it (3a227f1ec, 2026-12-10; GitVcsDriver.ts
     # and its test are upstream's own, unchanged).
-    skip=$(skip_pattern "accepts the agy CLI without a harness sibling" \
+    # AssetAccess creates a 3,200-byte directory before it signs a URL.
+    # macOS has PATH_MAX 1024 and fails in mkdir. The phone exercises the
+    # long wire values without creating that directory.
+    skip=$(skip_pattern "issues URLs the contracts accept for images in deeply nested folders" \
+      "accepts the agy CLI without a harness sibling" \
       "opens the Linux and Windows Kiro IDE launchers without ide" \
       "explains that the linux-arm64 runtime needs 4 KiB pages when it aborts on a 16 KiB kernel" \
       "gives a synced namespace to an installed plugin, then the first synced row" \
